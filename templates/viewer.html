@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>모바일 실시간 라이브 점수판</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}?v={{ app_version }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/favicon.png') }}?v={{ app_version }}">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            background-color: #0d1117;
+            color: #ffffff;
+            font-family: 'Pretendard', 'Malgun Gothic', -apple-system, BlinkMacSystemFont, sans-serif;
+            min-height: 100vh;
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            padding: 12px;
+        }
+        .viewer-wrap {
+            width: 100%;
+            max-width: 640px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            flex: 1;
+        }
+        .header-card {
+            background: #161b22;
+            border: 1.5px solid #30363d;
+            border-radius: 14px;
+            padding: 14px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+        }
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .match-title {
+            font-size: 1.15rem;
+            font-weight: 900;
+            color: #00e676;
+            word-break: keep-all;
+        }
+        .live-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(229, 57, 53, 0.18);
+            color: #ff6b6b;
+            border: 1px solid #e53935;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+        .live-pill.finished {
+            background: rgba(148, 163, 184, 0.16);
+            color: #cbd5e1;
+            border-color: #64748b;
+        }
+        .live-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #ff5252;
+            animation: blink 1.4s infinite;
+        }
+        .live-pill.finished .live-dot {
+            background: #94a3b8;
+            animation: none;
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.25; }
+        }
+        .header-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .rule-badge {
+            background: rgba(56, 189, 248, 0.15);
+            color: #38bdf8;
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            padding: 3px 10px;
+            border-radius: 8px;
+            font-size: 0.84rem;
+            font-weight: 800;
+        }
+        .inning-badge {
+            background: #21262d;
+            color: #ffdf33;
+            border: 1px solid #30363d;
+            padding: 3px 11px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 900;
+        }
+        .players-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            flex: 1;
+        }
+        .players-grid.single-col {
+            grid-template-columns: 1fr;
+        }
+        .player-card {
+            background: #161b22;
+            border: 2px solid #2b333e;
+            border-radius: 14px;
+            padding: 14px 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            text-align: center;
+            position: relative;
+            transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+        }
+        .player-card.active-turn {
+            border-color: #00e676;
+            background: #15241c;
+            box-shadow: 0 0 18px rgba(0, 230, 118, 0.25);
+        }
+        .turn-tag {
+            position: absolute;
+            top: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #00e676;
+            color: #000000;
+            font-size: 0.74rem;
+            font-weight: 900;
+            padding: 2px 10px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+        .player-name {
+            font-size: 1.15rem;
+            font-weight: 900;
+            margin-top: 4px;
+            word-break: keep-all;
+            line-height: 1.25;
+        }
+        .ball-white .player-name {
+            color: #ffffff;
+        }
+        .ball-yellow .player-name {
+            color: #ffdf33;
+        }
+        .score-box {
+            margin: 14px 0;
+            padding: 10px 0;
+            width: 100%;
+            border-radius: 12px;
+            font-size: clamp(3.2rem, 11vw, 4.6rem);
+            font-weight: 900;
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
+        }
+        .ball-white .score-box {
+            background: #ffffff;
+            color: #000000;
+        }
+        .ball-yellow .score-box {
+            background: #ffdf33;
+            color: #000000;
+        }
+        .target-info {
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            background: #0d1117;
+            border: 1px solid #262e38;
+            border-radius: 8px;
+            padding: 7px 6px;
+            font-size: 0.84rem;
+            color: #94a3b8;
+        }
+        .target-info strong {
+            color: #e2e8f0;
+            font-size: 0.96rem;
+        }
+        .progress-track {
+            width: 100%;
+            height: 6px;
+            background: #21262d;
+            border-radius: 999px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+        .progress-fill {
+            height: 100%;
+            background: #00e676;
+            transition: width 0.25s ease;
+        }
+        .ball-yellow .progress-fill {
+            background: #ffdf33;
+        }
+        .empty-state {
+            background: #161b22;
+            border: 1.5px solid #30363d;
+            border-radius: 14px;
+            padding: 36px 18px;
+            text-align: center;
+            color: #94a3b8;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+        }
+        .footer-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: #64748b;
+            font-size: 0.78rem;
+            padding: 4px 2px;
+        }
+        .refresh-btn {
+            background: #21262d;
+            color: #cbd5e1;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 4px 10px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .refresh-btn:active {
+            transform: scale(0.96);
+        }
+    </style>
+</head>
+<body>
+    <div class="viewer-wrap">
+        <div class="header-card">
+            <div class="header-top">
+                <div class="match-title" id="viewerTitle">🎱 실시간 라이브 점수판</div>
+                <span class="live-pill" id="liveStatusPill">
+                    <span class="live-dot"></span>
+                    <span id="liveStatusText">연결 중</span>
+                </span>
+            </div>
+            <div class="header-meta">
+                <span class="rule-badge" id="viewerRuleLabel">경기방식 확인 중...</span>
+                <span class="inning-badge" id="viewerInningBadge">1 이닝</span>
+            </div>
+        </div>
+
+        <div id="viewerContentArea" class="players-grid">
+            <div class="empty-state" style="grid-column: 1 / -1;">
+                <div style="font-size: 2rem;">🎱</div>
+                <div style="font-size: 1.05rem; font-weight: 800; color: #e2e8f0;">실시간 경기 정보를 불러오는 중입니다...</div>
+            </div>
+        </div>
+
+        <div class="footer-bar">
+            <span id="lastSyncText">2초마다 자동 동기화</span>
+            <button type="button" class="refresh-btn" onclick="fetchLiveViewerData()">🔄 즉시 새로고침</button>
+        </div>
+    </div>
+
+    <script>
+        const pathParts = window.location.pathname.split('/').filter(Boolean);
+        const fallbackMatchId = parseInt(pathParts[pathParts.length - 1], 10) || 1;
+        const matchId = Number("{{ match_id or 0 }}") || fallbackMatchId;
+        const urlParams = new URLSearchParams(window.location.search);
+        const clubParam = (urlParams.get('club') || '').trim();
+
+        const BUILTIN_LABELS = {
+            '2p_4ball_1cushion': '개인전 2인 4구',
+            '2p_4ball_100': '개인전 2인 4구 100알치기',
+            '3p_4ball_1cushion': '개인전 3인 4구',
+            '4p_3ball_1cushion': '개인전 4인 4구',
+            'team_2v2_special': '팀전 2대2 특수전'
+        };
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function fetchLiveViewerData() {
+            const qs = new URLSearchParams({ t: String(Date.now()) });
+            if (clubParam) {
+                qs.set('club', clubParam);
+            }
+
+            fetch(`/api/viewer/${encodeURIComponent(matchId)}/live?${qs.toString()}`, { cache: 'no-store' })
+                .then(res => res.json())
+                .then(data => {
+                    renderViewerState(data);
+                })
+                .catch(() => {
+                    renderWaitingState('서버와 연결을 확인하는 중입니다...');
+                });
+        }
+
+        function renderWaitingState(msg) {
+            const pill = document.getElementById('liveStatusPill');
+            const statusText = document.getElementById('liveStatusText');
+            const contentArea = document.getElementById('viewerContentArea');
+
+            if (pill) pill.classList.add('finished');
+            if (statusText) statusText.innerText = '대기 중';
+
+            if (contentArea) {
+                contentArea.className = 'players-grid single-col';
+                contentArea.innerHTML = `
+                    <div class="empty-state">
+                        <div style="font-size: 2.2rem;">⏸️</div>
+                        <div style="font-size: 1.05rem; font-weight: 800; color: #e2e8f0;">${escapeHtml(msg || '현재 진행 중인 경기가 없습니다.')}</div>
+                        <div style="font-size: 0.85rem; color: #64748b;">경기가 시작되면 자동으로 점수가 표시됩니다.</div>
+                    </div>
+                `;
+            }
+        }
+
+        function renderViewerState(data) {
+            if (!data || !data.success) {
+                renderWaitingState((data && data.message) || '진행 중인 경기 정보를 찾을 수 없습니다.');
+                return;
+            }
+
+            const titleEl = document.getElementById('viewerTitle');
+            const pill = document.getElementById('liveStatusPill');
+            const statusText = document.getElementById('liveStatusText');
+            const ruleEl = document.getElementById('viewerRuleLabel');
+            const inningEl = document.getElementById('viewerInningBadge');
+            const contentArea = document.getElementById('viewerContentArea');
+            const syncEl = document.getElementById('lastSyncText');
+
+            if (titleEl) {
+                if (data.type === 'tournament') {
+                    titleEl.innerText = `🏆 대회 매치 #${data.match_id}`;
+                } else {
+                    const cName = data.club_name || clubParam || '동호회';
+                    const tNo = data.table_no || matchId;
+                    titleEl.innerText = `🎱 ${cName} · ${tNo}번 당구대`;
+                }
+            }
+
+            const isPlaying = (data.status === 'playing');
+            if (pill) {
+                if (isPlaying) pill.classList.remove('finished');
+                else pill.classList.add('finished');
+            }
+            if (statusText) {
+                statusText.innerText = isPlaying ? 'LIVE 진행 중' : '경기 종료';
+            }
+
+            if (ruleEl) {
+                const label = data.game_rule_label || BUILTIN_LABELS[data.game_rule] || data.game_rule || '개인전 2인 4구';
+                ruleEl.innerText = `🎯 ${label}`;
+            }
+
+            if (inningEl) {
+                inningEl.innerText = `${data.current_inning || 1} 이닝`;
+            }
+
+            const players = Array.isArray(data.players) && data.players.length > 0
+                ? data.players
+                : [data.player1, data.player2].filter(Boolean);
+
+            const globalUnlimited = Boolean(data.is_unlimited);
+
+            if (contentArea) {
+                contentArea.className = players.length === 1 ? 'players-grid single-col' : 'players-grid';
+                contentArea.innerHTML = players.map((p, idx) => {
+                    const isTurn = isPlaying && (Number(p.turn_no) === Number(data.current_turn));
+                    const isYellow = (idx % 2 === 1);
+                    const ballClass = isYellow ? 'ball-yellow' : 'ball-white';
+                    const ballIcon = isYellow ? '🟡' : '⚪';
+
+                    const targetNum = Number(p.target) || 0;
+                    const scoreNum = Number(p.current_score) || 0;
+                    const isUnlim = globalUnlimited || Boolean(p.is_unlimited) || targetNum >= 999999;
+
+                    const targetStr = isUnlim ? '무제한' : `${targetNum}점`;
+                    const remStr = isUnlim ? '-' : `${Math.max(0, Number(p.remaining ?? (targetNum - scoreNum)))}점`;
+                    const pct = isUnlim
+                        ? 100
+                        : Math.min(100, Math.max(0, Math.round((scoreNum / Math.max(1, targetNum)) * 100)));
+
+                    return `
+                        <div class="player-card ${ballClass} ${isTurn ? 'active-turn' : ''}">
+                            ${isTurn ? '<div class="turn-tag">▶ 공격 차례</div>' : ''}
+                            <div class="player-name">${ballIcon} ${escapeHtml(p.name || `선수 ${idx + 1}`)}</div>
+                            <div class="score-box">${scoreNum}</div>
+                            <div class="target-info">
+                                <span>목표 <strong>${targetStr}</strong></span>
+                                <span>남은 <strong>${remStr}</strong></span>
+                            </div>
+                            ${isUnlim ? '' : `<div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>`}
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            if (syncEl) {
+                const nowStr = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                syncEl.innerText = `최근 동기화: ${nowStr}`;
+            }
+        }
+
+        fetchLiveViewerData();
+        setInterval(fetchLiveViewerData, 2000);
+    </script>
+</body>
+</html>

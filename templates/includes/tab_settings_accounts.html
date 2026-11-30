@@ -1,0 +1,178 @@
+<!-- templates/includes/tab_settings_accounts.html -->
+<!-- 설정 탭 (시스템 관리자 · 당구대 사용자 ID · 동호회별 특수목적 ID · 동호회 · 선수 관리) -->
+
+<!-- 1. 시스템 관리자 계정 설정 (기본 숨김 · 최고 관리자 전용) -->
+<div class="card" data-settings-card="system_admin" data-default-open="false" style="border: 2px solid var(--accent); background: #181818; margin-top: 15px;">
+    <div class="settings-card-header">
+        <h2 style="color: var(--accent);">👑 시스템 관리자 계정 설정</h2>
+        <div class="settings-card-header-right">
+            <span class="settings-card-toggle-pill">▶ 숨김</span>
+        </div>
+    </div>
+    <div class="settings-card-body">
+        <div id="systemAdminDefaultPwdWarn" style="display: none; background: rgba(255, 82, 82, 0.14); border: 1px solid #ff5252; color: #fca5a5; padding: 8px 12px; border-radius: 6px; font-size: 0.86em; font-weight: bold; margin-bottom: 10px; line-height: 1.45;">
+            ⚠️ 초기 비밀번호(<code>0031</code>)가 그대로 설정된 최고 관리자 계정이 있습니다. 보안을 위해 아래 목록에서 <strong>[비번변경]</strong>을 누르거나 사용하지 않는 초기 계정을 삭제하세요.
+        </div>
+        <div class="form-group">
+            <input type="text" id="adminIdInput" placeholder="변경/추가할 관리자 ID" autocomplete="off" style="width: 170px;">
+            <input type="password" id="adminPasswordInput" placeholder="새 관리자 비밀번호" autocomplete="new-password" style="width: 190px;">
+            <button type="button" onclick="updateSystemAdmin()" style="background: var(--accent); color: #000; font-weight: bold;">관리자 계정 변경/추가 💾</button>
+            <button type="button" onclick="loadSystemAdmins()" style="background: #334155; color: #fff; font-size: 0.88em; padding: 8px 12px;">🔄 목록 새로고침</button>
+        </div>
+        <div id="systemAdminsList" class="player-grid" style="margin-top: 12px; margin-bottom: 0;"></div>
+    </div>
+</div>
+
+<!-- 2. 사용자 ID (당구대) 관리 및 게임 방식 편집 (자주 사용 · 기본 펼침) -->
+<div class="card" data-settings-card="table_users" data-default-open="true" style="margin-top: 15px;">
+    <div class="settings-card-header">
+        <h2>👥 사용자 ID (당구대) 관리 및 게임 방식 편집</h2>
+        <div class="settings-card-header-right">
+            <button type="button" onclick="bulkLogoutIdleTables()" style="background: #ff9800; color: #000; font-size: 0.85em; padding: 6px 12px; font-weight: bold;">🧹 미사용 당구대 일괄 로그아웃</button>
+            <span class="settings-card-toggle-pill">▼ 펼침</span>
+        </div>
+    </div>
+    <div class="settings-card-body">
+        <p style="color: #aaa; font-size: 0.9em; margin-bottom: 10px;">사용자 ID(당구대)별로 소속 동호회, 테이블 번호, 게임 룰 및 마무리 쿠션 수(화살표로 조절)를 설정할 수 있습니다.</p>
+        <div class="form-group" style="flex-wrap: wrap; gap: 8px;">
+            <input type="text" id="newUserIdInput" placeholder="사용자 ID" style="width: 120px;">
+            <input type="password" id="newUserPasswordInput" placeholder="비밀번호" style="width: 100px;">
+            <select id="newUserClubSelect" style="width: 130px;"></select>
+            <div style="display: flex; align-items: center; gap: 5px;">
+                <span>테이블:</span>
+                <input type="number" id="newUserTableNoInput" value="1" min="1" max="20" style="width: 50px; text-align: center;">
+            </div>
+            <select id="newUserGameRuleSelect" onchange="onGameRuleChange('newUser')" style="width: 195px; font-weight: bold; color: var(--accent);">
+                <option value="2p_4ball_1cushion">개인전 2인 4구</option>
+                <option value="2p_4ball_100">개인전 2인 4구 100알치기</option>
+                <option value="3p_4ball_1cushion">개인전 3인 4구</option>
+                <option value="4p_3ball_1cushion">개인전 4인 4구</option>
+                <option value="team_2v2_special">팀전 2대2 특수전</option>
+            </select>
+            <div style="display: flex; align-items: center; gap: 6px; background: #222; padding: 4px 8px; border-radius: 6px; border: 1px solid #444;">
+                <span style="font-size: 0.85em; color: var(--accent);">3쿠션:</span>
+                <input type="number" id="newUserC3Input" value="1" min="0" max="10" style="width: 45px; text-align: center; font-weight: bold;">
+                <span style="font-size: 0.85em; color: #ff9800;">빈쿠션:</span>
+                <input type="number" id="newUserFreeInput" value="0" min="0" max="10" style="width: 45px; text-align: center; font-weight: bold;">
+            </div>
+            <button onclick="addTableUser()">사용자 ID 추가</button>
+        </div>
+        <div id="tableUsersList" class="player-grid" style="margin-top: 15px;"></div>
+    </div>
+</div>
+
+<!-- 3. 특수목적 사용자 ID 관리 (동호회 전용 운영·관리 ID / 동호회별 TV 모니터링 ID · 최고 관리자 전용) -->
+<div class="card" data-settings-card="special_users" data-default-open="true" style="border: 2px solid #ff9800; background: #181818; margin-top: 15px;">
+    <div class="settings-card-header">
+        <h2 style="color: #ff9800;">🔑 특수목적 사용자 ID 추가 및 편집 (동호회 전용 운영자 · TV 모니터링)</h2>
+        <div class="settings-card-header-right">
+            <span class="settings-card-toggle-pill">▼ 펼침</span>
+        </div>
+    </div>
+    <div class="settings-card-body">
+        <p style="color: #aaa; font-size: 0.9em; margin-bottom: 10px; line-height: 1.5;">
+            동호회별로 전용 ID를 발급합니다. <strong>[🏢 동호회 전용 운영·관리]</strong>로 등록하면 로그인 시 <strong>해당 동호회만 입장</strong>되며, 해당 동호회의 모든 기능(관제·원격보정·출석·회비장부·전적수정·수지승급·회원/당구대/대진표 관리) 권한을 사용할 수 있습니다. <strong>[📺 TV 실시간 모니터링]</strong>은 대형 TV 전광판 전용 계정입니다.</p>
+        <div class="form-group" style="flex-wrap: wrap; gap: 8px;">
+            <input type="text" id="newSpecialUserIdInput" placeholder="특수목적 ID (예: club_gwangju, tv_gwangju)" style="width: 240px;">
+            <input type="password" id="newSpecialUserPasswordInput" placeholder="비밀번호" style="width: 120px;">
+            <select id="newSpecialUserClubSelect" style="width: 165px; font-weight: bold; color: #ff9800;"></select>
+            <select id="newSpecialUserPurposeSelect" style="width: 215px; font-weight: bold; color: var(--accent);">
+                <option value="club_admin" selected>🏢 동호회 전용 운영·관리</option>
+                <option value="tv_monitor">📺 TV 실시간 모니터링</option>
+            </select>
+            <input type="text" id="newSpecialUserDescInput" placeholder="설명 (예: 광주모임 회장/총무, 메인 TV)" style="width: 200px;">
+            <button type="button" onclick="addSpecialUser()" style="background: #ff9800; color: #000; font-weight: bold;">특수목적 ID 추가 💾</button>
+        </div>
+        <div id="specialUsersList" class="player-grid" style="margin-top: 15px;"></div>
+    </div>
+</div>
+
+<!-- 4. 동호회 관리 및 등록 (최고 관리자 전용) -->
+<div class="card" data-settings-card="clubs_create" data-default-open="true" style="margin-top: 15px;">
+    <div class="settings-card-header">
+        <h2>🏢 동호회 관리 및 등록 (출석 · 회비 기능 개별 ON/OFF)</h2>
+        <div class="settings-card-header-right">
+            <button class="btn-danger" onclick="resetAllData()" style="padding: 6px 12px; font-size: 0.85em;">🚨 전체 데이터 초기화</button>
+            <span class="settings-card-toggle-pill">▼ 펼침</span>
+        </div>
+    </div>
+    <div class="settings-card-body">
+        <div class="form-group" style="flex-wrap: wrap; gap: 10px;">
+            <input type="text" id="newClubName" placeholder="동호회 이름 (예: 광주당구모임)" style="width: 200px;">
+            <input type="password" id="newClubPassword" placeholder="동호회 비밀번호 (선택)" style="width: 150px;">
+            <label style="display: inline-flex; align-items: center; gap: 5px; background: #1b222c; border: 1px solid #334155; padding: 7px 11px; border-radius: 6px; cursor: pointer; font-size: 0.9em; color: #38bdf8; font-weight: bold;">
+                <input type="checkbox" id="newClubAttendanceEnabled" checked style="cursor: pointer; width: 15px; height: 15px;">
+                <span>📋 출석 관리 ON</span>
+            </label>
+            <label style="display: inline-flex; align-items: center; gap: 5px; background: #1b222c; border: 1px solid #334155; padding: 7px 11px; border-radius: 6px; cursor: pointer; font-size: 0.9em; color: #ffeb3b; font-weight: bold;">
+                <input type="checkbox" id="newClubFeeEnabled" checked style="cursor: pointer; width: 15px; height: 15px;">
+                <span>💰 회비 관리 ON</span>
+            </label>
+            <button onclick="addClub()">동호회 생성</button>
+        </div>
+    </div>
+</div>
+
+<!-- 5. 등록된 동호회 목록 (자주 사용 · 기본 펼침) -->
+<div class="card" data-settings-card="clubs_list" data-default-open="true">
+    <div class="settings-card-header">
+        <h2>📋 등록된 동호회 목록 (출석·회비 ON/OFF 토글 / 수정 / 삭제 가능)</h2>
+        <div class="settings-card-header-right">
+            <span class="settings-card-toggle-pill">▼ 펼침</span>
+        </div>
+    </div>
+    <div class="settings-card-body">
+        <div id="allClubsList" class="player-grid"></div>
+    </div>
+</div>
+
+<!-- 6. 선수 등록 (자주 사용 · 기본 펼침) -->
+<div class="card" data-settings-card="players_add" data-default-open="true">
+    <div class="settings-card-header">
+        <h2>👤 선수 등록 (동호회, 수지 및 개인 회비 지정)</h2>
+        <div class="settings-card-header-right">
+            <span class="settings-card-toggle-pill">▼ 펼침</span>
+        </div>
+    </div>
+    <div class="settings-card-body">
+        <div class="form-group" style="flex-wrap: wrap; gap: 8px;">
+            <select id="newPlayerClub" style="width: 170px;"></select>
+            <input type="text" id="newName" placeholder="선수 이름" style="width: 140px;">
+            <div style="display: flex; align-items: center; gap: 5px;">
+                <input type="number" id="newHandicapInput" value="100" min="1" max="10000" style="width: 85px; text-align: center; font-weight: bold; color: var(--accent);" placeholder="수지 직접입력" oninput="document.getElementById('newHandicapSelect').value = this.value;">
+                <select id="newHandicapSelect" style="font-weight: bold; color: var(--accent);" onchange="document.getElementById('newHandicapInput').value = this.value;">
+                    <option value="30">30</option><option value="50">50</option><option value="80">80</option>
+                    <option value="100" selected>100</option><option value="120">120</option><option value="150">150</option>
+                    <option value="180">180</option><option value="200">200</option><option value="250">250</option>
+                    <option value="300">300</option><option value="400">400</option><option value="500">500</option>
+                    <option value="600">600</option><option value="700">700</option><option value="800">800</option>
+                    <option value="1000">1000</option><option value="1500">1500</option><option value="2000">2000</option>
+                </select>
+            </div>
+            <div style="display: flex; align-items: center; gap: 4px; background: #222; padding: 4px 8px; border-radius: 6px; border: 1px solid #444;">
+                <span style="font-size: 0.85em; color: #ffeb3b;">개인회비:</span>
+                <input type="number" id="newPlayerDefaultFee" min="0" step="1000" style="width: 95px; text-align: right; font-weight: bold; color: #ffeb3b;" placeholder="동호회 기본">
+                <span style="font-size: 0.82em; color: #aaa;">원</span>
+            </div>
+            <button onclick="addPlayer()">선수 DB 추가</button>
+        </div>
+    </div>
+</div>
+
+<!-- 7. 등록된 전체 선수 목록 (자주 사용 · 기본 펼침) -->
+<div class="card" data-settings-card="players_list" data-default-open="true">
+    <div class="settings-card-header">
+        <h2>📋 등록된 전체 선수 목록 (수정 / 삭제 가능)</h2>
+        <div class="settings-card-header-right">
+            <span class="settings-card-toggle-pill">▼ 펼침</span>
+        </div>
+    </div>
+    <div class="settings-card-body">
+        <div style="display: flex; justify-content: flex-end; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap;">
+            <select id="playerFilterClubSelect" onchange="filterPlayersList()" style="background: #222; color: var(--accent); font-weight: bold; border: 1px solid #555; padding: 4px 8px; border-radius: 4px; font-size: 0.9em;">
+            </select>
+            <input type="text" id="playerSearchInput" placeholder="선수 이름 검색..." oninput="filterPlayersList()" style="padding: 4px 8px; font-size: 0.9em; width: 140px; border-radius: 4px; border: 1px solid #555; background: #222; color: #fff;">
+        </div>
+        <div id="allPlayersList" class="player-grid"></div>
+    </div>
+</div>

@@ -1,0 +1,395 @@
+# routes/club_attendance_helpers.py
+# -*- coding: utf-8 -*-
+
+import os
+import re
+import json
+import uuid
+import shutil
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from database import resolve_player_id
+
+KST = timezone(timedelta(hours=9))
+ALLOWED_RECEIPT_EXTS = {'.jpg', '.jpeg', '.png', '.gif', '.webp', '.heic', '.heif', '.bmp'}
+VALID_LEDGER_PAYMENT_METHODS = ('transfer', 'card', 'cash')
+VALID_LEDGER_EXPENSE_CATEGORIES = (
+    '구장비',
+    '식대/간식',
+    '음료/주류',
+    '대회/상품비',
+    '경조사비',
+    '비품/소모품',
+    '기타지출',
+)
+
+_legacy_receipts_migrated = False
+
+
+def _now_kst():
+    """한국 표준시(KST, UTC+9) 기준 현재 datetime 객체를 반환합니다."""
+    return datetime.now(KST)
+
+
+def _now_kst_str():
+    """한국 표준시(KST) 기준 'YYYY-MM-DD HH:MM:SS' 문자열을 반환합니다."""
+    return _now_kst().strftime('%Y-%m-%d %H:%M:%S')
+
+
+def _today_kst_str():
+    """한국 표준시(KST) 기준 'YYYY-MM-DD' 문자열을 반환합니다."""
+    return _now_kst().strftime('%Y-%m-%d')
+
+
+def _get_legacy_receipt_upload_dir():
+    """구버전 영수증 저장 폴더(static/uploads/receipts) 절대 경로를 반환합니다."""
+    project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(project_root, 'static', 'uploads', 'receipts')
+
+
+def _migrate_legacy_receipts_once(upload_dir):
+    """구버전 static/uploads/receipts/의 영수증 파일을 정적 경로 외부(uploads/receipts/)로 자동 이관합니다."""
+    global _legacy_receipts_migrated
+    if _legacy_receipts_migrated:
+        return
+    _legacy_receipts_migrated = True
+
+    legacy_dir = _get_legacy_receipt_upload_dir()
+    if not os.path.isdir(legacy_dir):
+        return
+
+    try:
+        for fname in os.listdir(legacy_dir):
+            src_path = os.path.join(legacy_dir, fname)
+            if not os.path.isfile(src_path):
+                continue
+            dst_path = os.path.join(upload_dir, fname)
+            try:
+                if not os.path.exists(dst_path):
+                    shutil.move(src_path, dst_path)
+                else:
+                    os.remove(src_path)
+            except OSError:
+                pass
+    except OSError:
+        pass
+
+
+def _get_receipt_upload_dir():
+    """영수증 사진 저장 폴더(uploads/receipts · static 외부 보호 경로)를 생성·보장하고 절대 경로를 반환합니다."""
+    project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    upload_dir = os.path.join(project_root, 'uploads', 'receipts')
+    os.makedirs(upload_dir, exist_ok=True)
+    _migrate_legacy_receipts_once(upload_dir)
+    return upload_dir
+
+
+def _save_receipt_file(file_storage):
+    """업로드된 영수증 이미지를 검증 후 고유 파일명으로 저장하고 파일명을 반환합니다."""
+    if not file_storage or not getattr(file_storage, 'filename', ''):
+        return ''
+
+    raw_filename = str(file_storage.filename).strip()
+    _, ext = os.path.splitext(raw_filename.lower())
+    if not ext:
+        ext = '.jpg'
+    if ext not in ALLOWED_RECEIPT_EXTS:
+        raise ValueError("지원하지 않는 이미지 형식입니다. (JPG, PNG, WEBP, GIF, HEIC 가능)")
+
+    ts_prefix = _now_kst().strftime('%Y%m%d_%H%M%S')
+    unique_tag = uuid.uuid4().hex[:8]
+    saved_filename = f"receipt_{ts_prefix}_{unique_tag}{ext}"
+    save_path = os.path.join(_get_receipt_upload_dir(), saved_filename)
+    file_storage.save(save_path)
+    return saved_filename
+
+
+def _remove_receipt_file(filename):
+    """저장된 영수증 이미지 파일을 디스크(신규 보호 경로 및 구버전 경로)에서 안전하게 삭제합니다."""
+    clean_name = os.path.basename((filename or '').strip())
+    if not clean_name:
+        return
+    for target_dir in (_get_receipt_upload_dir(), _get_legacy_receipt_upload_dir()):
+        target_path = os.path.join(target_dir, clean_name)
+        if os.path.isfile(target_path):
+            try:
+                os.remove(target_path)
+            except OSError:
+                pass
+
+
+def _shift_year_month(ym_str, delta_months):
+    """YYYY-MM 문자열에서 delta_months만큼 이동한 YYYY-MM 문자열을 반환합니다."""
+    try:
+        y, m = map(int, str(ym_str)[:7].split('-'))
+        total_m = (y * 12 + (m - 1)) + int(delta_months)
+        ny, nm = divmod(total_m, 12)
+        return f"{ny:04d}-{nm + 1:02d}"
+    except Exception:
+        return _now_kst().strftime('%Y-%m')
+
+
+def _is_third_saturday_of_month(date_str):
+    """해당 일자(YYYY-MM-DD)가 매월 3째주 토요일(토요일이면서 15일~21일 사이)인지 판별합니다."""
+    try:
+        dt = datetime.strptime(str(date_str)[:10], '%Y-%m-%d')
+        return dt.weekday() == 5 and 15 <= dt.day <= 21
+    except Exception:
+        return False
+
+
+def _ensure_attendance_and_fee_schema(conn):
+    """스키마 생성·마이그레이션 및 초기 데이터 보정은 서버 기동·복원 시 database.init_db()에서 일괄 수행합니다. (하위 모듈 호환용 유지)"""
+    return None
+
+
+def _safe_item_int(val, default_val=0):
+    if val is None or isinstance(val, bool):
+        return default_val
+    if isinstance(val, (int, float)):
+        return int(round(val))
+    cleaned = re.sub(r'[^\d-]', '', str(val).strip())
+    if not cleaned or cleaned == '-':
+        return default_val
+    try:
+        return int(cleaned)
+    except (ValueError, TypeError):
+        return default_val
+
+
+def _parse_ledger_items_payload(raw_items_or_json, fallback_category='기타지출'):
+    """클라이언트가 전달한 items(리스트 또는 JSON 문자열)를 정규화된 품목 딕셔너리 리스트로 변환합니다."""
+    if raw_items_or_json is None:
+        return []
+
+    parsed = raw_items_or_json
+    if isinstance(raw_items_or_json, str):
+        stripped = raw_items_or_json.strip()
+        if not stripped:
+            return []
+        try:
+            parsed = json.loads(stripped)
+        except Exception:
+            return []
+
+    if not isinstance(parsed, list):
+        return []
+
+    clean_fallback = str(fallback_category or '기타지출').strip() or '기타지출'
+    items = []
+    for idx, entry in enumerate(parsed[:100]):
+        if not isinstance(entry, dict):
+            continue
+        name = str(entry.get('item_name') or entry.get('name') or '').strip()[:80]
+        if not name:
+            continue
+        qty = _safe_item_int(entry.get('quantity'), 1)
+        if qty == 0:
+            qty = 1
+        unit_price = _safe_item_int(entry.get('unit_price'), 0)
+        amount = _safe_item_int(entry.get('amount'), 0)
+
+        if amount == 0 and unit_price != 0:
+            amount = unit_price * qty
+        elif unit_price == 0 and amount != 0 and qty > 0:
+            unit_price = int(round(amount / qty))
+
+        cat = str(entry.get('category') or clean_fallback).strip() or clean_fallback
+        items.append({
+            'item_name': name,
+            'quantity': qty,
+            'unit_price': unit_price,
+            'amount': amount,
+            'category': cat[:30],
+            'sort_order': idx,
+        })
+
+    return items
+
+
+def _replace_ledger_items(conn, ledger_id, club_name, raw_items_or_json, fallback_category='기타지출'):
+    """특정 장부(ledger_id)의 영수증 세부 품목 목록을 원자적으로 교체 저장하고 저장된 품목 리스트를 반환합니다."""
+    items = _parse_ledger_items_payload(raw_items_or_json, fallback_category=fallback_category)
+    conn.execute("DELETE FROM club_fee_ledger_items WHERE ledger_id = ?", (int(ledger_id),))
+
+    if items:
+        now_ts = _now_kst_str()
+        rows_to_insert = [
+            (
+                int(ledger_id),
+                club_name,
+                it['item_name'],
+                it['quantity'],
+                it['unit_price'],
+                it['amount'],
+                it['category'],
+                it['sort_order'],
+                now_ts,
+            )
+            for it in items
+        ]
+        conn.executemany('''
+            INSERT INTO club_fee_ledger_items (
+                ledger_id, club_name, item_name, quantity, unit_price, amount, category, sort_order, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ''', rows_to_insert)
+
+    return items
+
+
+def _get_ledger_items_map(conn, ledger_ids):
+    """주어진 장부 ID 목록에 연결된 세부 품목들을 {ledger_id: [item_dict, ...]} 형태로 일괄 조회합니다."""
+    clean_ids = sorted({int(x) for x in (ledger_ids or []) if x is not None})
+    if not clean_ids:
+        return {}
+
+    placeholders = ','.join(['?'] * len(clean_ids))
+    try:
+        rows = conn.execute(
+            f'''SELECT id, ledger_id, item_name, quantity, unit_price, amount, category, sort_order
+                FROM club_fee_ledger_items
+                WHERE ledger_id IN ({placeholders})
+                ORDER BY ledger_id ASC, sort_order ASC, id ASC''',
+            clean_ids
+        ).fetchall()
+    except sqlite3.OperationalError:
+        return {}
+
+    items_map = {}
+    for r in rows:
+        lid = int(r['ledger_id'])
+        items_map.setdefault(lid, []).append({
+            'id': int(r['id']),
+            'ledger_id': lid,
+            'item_name': r['item_name'],
+            'quantity': int(r['quantity'] or 1),
+            'unit_price': int(r['unit_price'] or 0),
+            'amount': int(r['amount'] or 0),
+            'category': r['category'] or '기타지출',
+            'sort_order': int(r['sort_order'] or 0),
+        })
+    return items_map
+
+
+def _get_meeting_type_for_date(conn, club_name, date_str):
+    """해당 일자가 정기모임(True, 회비 징수)인지 일반모임(False, 회비 미징수)인지 반환합니다."""
+    row = conn.execute(
+        "SELECT is_regular FROM club_meeting_dates WHERE club_name = ? AND meeting_date = ?",
+        (club_name, date_str)
+    ).fetchone()
+    if row is not None:
+        return bool(int(row['is_regular']))
+    return _is_third_saturday_of_month(date_str)
+
+
+def _get_meeting_note_for_date(conn, club_name, date_str):
+    """해당 일자에 기록된 모임이름·간단메모 문자열을 반환합니다."""
+    row = conn.execute(
+        "SELECT COALESCE(meeting_note, '') AS meeting_note FROM club_meeting_dates WHERE club_name = ? AND meeting_date = ?",
+        (club_name, date_str)
+    ).fetchone()
+    return str(row['meeting_note'] or '').strip() if row is not None else ''
+
+
+def _get_club_settings(conn, club_name):
+    """동호회의 기본 회비, 출석 관리 ON/OFF, 회비 관리 ON/OFF 설정을 조회합니다."""
+    row = conn.execute(
+        "SELECT default_fee, COALESCE(attendance_enabled, 1) AS attendance_enabled, COALESCE(fee_enabled, 1) AS fee_enabled FROM clubs WHERE name = ?",
+        (club_name,)
+    ).fetchone()
+    if row:
+        default_fee = int(row['default_fee']) if row['default_fee'] is not None else 10000
+        att_enabled = bool(int(row['attendance_enabled']) if row['attendance_enabled'] is not None else 1)
+        fee_enabled = bool(int(row['fee_enabled']) if row['fee_enabled'] is not None else 1)
+        return default_fee, att_enabled, fee_enabled
+    return 10000, True, True
+
+
+def _get_club_default_fee(conn, club_name):
+    """동호회에 설정된 기본 정기모임 회비를 조회합니다."""
+    default_fee, _, _ = _get_club_settings(conn, club_name)
+    return default_fee
+
+
+def _get_player_fee(conn, club_name, player_name, club_default_fee=None, player_id=None):
+    """해당 동호회 소속 회원이면 고유번호 우선으로 개인 지정 회비 또는 동호회 기본 회비를 반환합니다."""
+    if club_default_fee is None:
+        club_default_fee = _get_club_default_fee(conn, club_name)
+
+    row = None
+    if player_id is not None:
+        row = conn.execute(
+            "SELECT default_fee FROM players WHERE id = ? AND club = ?",
+            (player_id, club_name)
+        ).fetchone()
+    if not row and player_name:
+        row = conn.execute(
+            "SELECT default_fee FROM players WHERE club = ? AND name = ?",
+            (club_name, player_name)
+        ).fetchone()
+
+    if row and row['default_fee'] is not None:
+        return int(row['default_fee'])
+    return int(club_default_fee)
+
+
+def _get_club_member_fees_map(conn, club_name, club_default_fee):
+    """동호회 소속 회원별 1인 기준 적용 회비 및 개별 지정 원값을 조회합니다."""
+    rows = conn.execute(
+        "SELECT id, name, default_fee FROM players WHERE club = ? ORDER BY name ASC",
+        (club_name,)
+    ).fetchall()
+
+    member_fees = {}
+    member_custom_fees = {}
+    for r in rows:
+        p_name = r['name']
+        raw_fee = r['default_fee']
+        if raw_fee is not None:
+            member_fees[p_name] = int(raw_fee)
+            member_custom_fees[p_name] = int(raw_fee)
+        else:
+            member_fees[p_name] = int(club_default_fee)
+            member_custom_fees[p_name] = None
+
+    return member_fees, member_custom_fees
+
+
+def _find_attendance_row(conn, club_name, attendance_date, player_name='', explicit_pid=None):
+    """
+    특정 일자 출석 레코드를 조회합니다.
+    - 1순위: 정확한 당시 이름(player_name) 일치 레코드 (과거 기록 조작 시)
+    - 2순위: 고유 회원번호(player_id) 일치 레코드 (개명 후 새 이름/고유번호로 과거 날짜 조작 시 중복 방지)
+    """
+    select_sql = '''
+        SELECT id, player_id, player_name,
+               COALESCE(attendance_status, 'attended') AS attendance_status,
+               COALESCE(plus_count, 0) AS plus_count,
+               COALESCE(fee_paid, 0) AS fee_paid,
+               COALESCE(fee_amount, 0) AS fee_amount,
+               COALESCE(payment_method, '') AS payment_method,
+               COALESCE(paid_date, '') AS paid_date,
+               COALESCE(bank_name, '') AS bank_name,
+               COALESCE(payment_memo, '') AS payment_memo
+        FROM club_attendance
+        WHERE club_name = ? AND attendance_date = ?
+    '''
+    clean_name = str(player_name or '').strip()
+    if clean_name:
+        row = conn.execute(
+            f"{select_sql} AND player_name = ? LIMIT 1",
+            (club_name, attendance_date, clean_name)
+        ).fetchone()
+        if row:
+            return row
+
+    pid = resolve_player_id(conn, clean_name, club_name=club_name, explicit_id=explicit_pid, allow_history_lookup=False)
+    if pid is not None:
+        row = conn.execute(
+            f"{select_sql} AND player_id = ? LIMIT 1",
+            (club_name, attendance_date, pid)
+        ).fetchone()
+        if row:
+            return row
+
+    return None

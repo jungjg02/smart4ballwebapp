@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ club_name or '광주당구모임' }} - 실시간 멀티 테이블 모니터링</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}?v={{ app_version }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/favicon.png') }}?v={{ app_version }}">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            background-color: #0d1117;
+            color: #ffffff;
+            font-family: 'Pretendard', 'Malgun Gothic', -apple-system, sans-serif;
+            padding: 10px 14px;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        /* 상단 헤더: 줄바꿈 없이 한 줄로 콤팩트하게 고정 */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #161b22;
+            padding: 8px 18px;
+            border-radius: 12px;
+            border: 2px solid #30363d;
+            flex-shrink: 0;
+        }
+        .header-title {
+            font-size: clamp(1.1rem, 1.8vw, 1.6rem);
+            font-weight: 800;
+            color: #ff9800;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .header-status {
+            font-size: clamp(0.9rem, 1.2vw, 1.1rem);
+            color: #8b949e;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .live-badge {
+            background: #e53935;
+            color: #ffffff;
+            padding: 2px 8px;
+            border-radius: 14px;
+            font-weight: bold;
+            font-size: clamp(0.8rem, 1vw, 0.9rem);
+            animation: pulse 1.8s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.4; }
+            100% { opacity: 1; }
+        }
+        .logout-btn {
+            background-color: #21262d;
+            color: #f85149;
+            border: 1.5px solid #da3633;
+            padding: 5px 12px;
+            border-radius: 8px;
+            font-size: clamp(0.85rem, 1vw, 0.95rem);
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            outline: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+        .logout-btn:hover, .logout-btn:focus {
+            background-color: #da3633;
+            color: #ffffff;
+            transform: scale(1.05);
+            box-shadow: 0 0 10px rgba(218, 54, 51, 0.6);
+        }
+        .close-btn {
+            background-color: #21262d;
+            color: #c9d1d9;
+            border: 1.5px solid #484f58;
+            padding: 5px 12px;
+            border-radius: 8px;
+            font-size: clamp(0.85rem, 1vw, 0.95rem);
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            outline: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+        .close-btn:hover, .close-btn:focus {
+            background-color: #484f58;
+            color: #ffffff;
+            transform: scale(1.05);
+            box-shadow: 0 0 10px rgba(139, 148, 158, 0.45);
+        }
+
+        /* 상단 메인 실시간 당구대 그리드 (1대: 전체 1열 / 2대: 전체 2열 / 3대: 전체 3열) */
+        .grid-container {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-rows: minmax(0, 1fr);
+            gap: 12px;
+            overflow: hidden;
+        }
+        .grid-container.tables-1 {
+            grid-template-columns: minmax(0, 1fr);
+        }
+        .grid-container.tables-2 {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .grid-container.tables-3 {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .table-card {
+            background: #1c2128;
+            border: 2px solid #30363d;
+            border-radius: 14px;
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+            height: 100%;
+            min-height: 0;
+            min-width: 0;
+            overflow: hidden;
+        }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #2d333b;
+            padding-bottom: 6px;
+            margin-bottom: 6px;
+            flex-shrink: 0;
+        }
+        .table-badge {
+            font-size: clamp(1.1rem, 2vh, 1.35rem);
+            font-weight: 800;
+            color: #58a6ff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .inning-badge {
+            background: #30363d;
+            color: #f0f6fc;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: clamp(0.85rem, 1.5vh, 1rem);
+            font-weight: bold;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .players-container {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+            align-items: center;
+            gap: 6px;
+            flex: 1;
+            min-height: 0;
+        }
+        .player-box {
+            text-align: center;
+            padding: 6px 4px;
+            border-radius: 10px;
+            background: #22272e;
+            border: 2px solid transparent;
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 100%;
+            min-height: 0;
+            min-width: 0;
+            overflow: hidden;
+        }
+        .player-box.turn-active {
+            border-color: #ff9800;
+            background: #2d2417;
+        }
+        .player-name {
+            font-size: clamp(0.95rem, 2vh, 1.25rem);
+            font-weight: bold;
+            color: #adbac7;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.2;
+        }
+        .player-target {
+            font-size: clamp(0.75rem, 1.4vh, 0.9rem);
+            color: #768390;
+            margin: 2px 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .player-score {
+            font-size: clamp(2.4rem, 5.5vh, 4rem);
+            font-weight: 900;
+            color: #ffffff;
+            line-height: 1;
+            margin: auto 0;
+            font-variant-numeric: tabular-nums;
+        }
+        .player-stats {
+            font-size: clamp(0.72rem, 1.3vh, 0.85rem);
+            color: #768390;
+            margin-top: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .vs-divider {
+            font-size: clamp(1.1rem, 2.2vh, 1.4rem);
+            font-weight: 900;
+            color: #e53935;
+            padding: 0 2px;
+            text-align: center;
+            flex-shrink: 0;
+        }
+        /* 3인·4인 개인전 전용 다중 플레이어 그리드 */
+        .multi-players-container {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 6px;
+            flex: 1;
+            min-height: 0;
+        }
+        .multi-players-container.three-players {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .multi-player-box {
+            text-align: center;
+            padding: 4px 4px;
+            border-radius: 8px;
+            background: #22272e;
+            border: 2px solid transparent;
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            height: 100%;
+            min-height: 0;
+            min-width: 0;
+            overflow: hidden;
+        }
+        .multi-player-box.turn-active {
+            border-color: #ff9800;
+            background: #2d2417;
+        }
+        .multi-player-score {
+            font-size: clamp(1.5rem, 3.5vh, 2.4rem);
+            font-weight: 900;
+            color: #ffffff;
+            line-height: 1;
+            margin: auto 0;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* 1대 단독 진행 시 전체화면(100%) 확장 스케일링 */
+        .grid-container.tables-1 .table-card {
+            padding: 16px 24px;
+        }
+        .grid-container.tables-1 .card-header {
+            padding-bottom: 10px;
+            margin-bottom: 12px;
+        }
+        .grid-container.tables-1 .table-badge {
+            font-size: clamp(1.5rem, 3.2vh, 2.4rem);
+        }
+        .grid-container.tables-1 .inning-badge {
+            font-size: clamp(1.2rem, 2.4vh, 1.8rem);
+            padding: 5px 14px;
+        }
+        .grid-container.tables-1 .players-container {
+            gap: 18px;
+        }
+        .grid-container.tables-1 .player-box {
+            padding: 16px 14px;
+            border-width: 3px;
+            border-radius: 14px;
+        }
+        .grid-container.tables-1 .player-name {
+            font-size: clamp(1.8rem, 4.2vh, 3.2rem);
+        }
+        .grid-container.tables-1 .player-target {
+            font-size: clamp(1.1rem, 2.4vh, 1.8rem);
+            margin: 6px 0;
+        }
+        .grid-container.tables-1 .player-score {
+            font-size: clamp(4.8rem, 16vh, 11rem);
+        }
+        .grid-container.tables-1 .player-stats {
+            font-size: clamp(1.05rem, 2.2vh, 1.6rem);
+            margin-top: 8px;
+        }
+        .grid-container.tables-1 .vs-divider {
+            font-size: clamp(2rem, 4.5vh, 3.4rem);
+            padding: 0 10px;
+        }
+        .grid-container.tables-1 .multi-players-container {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 14px;
+        }
+        .grid-container.tables-1 .multi-players-container.three-players {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .grid-container.tables-1 .multi-player-box {
+            padding: 14px 10px;
+            border-width: 3px;
+            border-radius: 12px;
+        }
+        .grid-container.tables-1 .multi-player-box .player-name {
+            font-size: clamp(1.35rem, 3.2vh, 2.3rem);
+        }
+        .grid-container.tables-1 .multi-player-box .player-target {
+            font-size: clamp(0.95rem, 2vh, 1.4rem);
+        }
+        .grid-container.tables-1 .multi-player-score {
+            font-size: clamp(3.2rem, 11vh, 7.5rem);
+        }
+        .grid-container.tables-1 .multi-player-box .player-stats {
+            font-size: clamp(0.95rem, 1.9vh, 1.35rem);
+        }
+
+        /* 2대 진행 시 2열(50% + 50%) 전체폭 확장 스케일링 */
+        .grid-container.tables-2 .table-card {
+            padding: 14px 18px;
+        }
+        .grid-container.tables-2 .card-header {
+            padding-bottom: 8px;
+            margin-bottom: 10px;
+        }
+        .grid-container.tables-2 .table-badge {
+            font-size: clamp(1.3rem, 2.5vh, 1.8rem);
+        }
+        .grid-container.tables-2 .inning-badge {
+            font-size: clamp(1rem, 2vh, 1.35rem);
+            padding: 4px 12px;
+        }
+        .grid-container.tables-2 .players-container {
+            gap: 10px;
+        }
+        .grid-container.tables-2 .player-box {
+            padding: 10px 8px;
+            border-width: 3px;
+        }
+        .grid-container.tables-2 .player-name {
+            font-size: clamp(1.25rem, 3vh, 2.1rem);
+        }
+        .grid-container.tables-2 .player-target {
+            font-size: clamp(0.9rem, 1.8vh, 1.25rem);
+            margin: 4px 0;
+        }
+        .grid-container.tables-2 .player-score {
+            font-size: clamp(3.4rem, 10.5vh, 7.2rem);
+        }
+        .grid-container.tables-2 .player-stats {
+            font-size: clamp(0.88rem, 1.7vh, 1.15rem);
+            margin-top: 6px;
+        }
+        .grid-container.tables-2 .vs-divider {
+            font-size: clamp(1.4rem, 3vh, 2.1rem);
+            padding: 0 4px;
+        }
+        .grid-container.tables-2 .multi-player-box {
+            padding: 8px 6px;
+        }
+        .grid-container.tables-2 .multi-player-box .player-name {
+            font-size: clamp(1.05rem, 2.2vh, 1.5rem);
+        }
+        .grid-container.tables-2 .multi-player-score {
+            font-size: clamp(2.1rem, 6vh, 4.2rem);
+        }
+
+        .no-matches {
+            grid-column: 1 / -1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: #768390;
+            font-size: 1.6rem;
+            gap: 12px;
+        }
+
+        /* 하단 보조 패널: 대기 인원 & 최근 종료 경기 하이라이트 */
+        .bottom-board {
+            flex-shrink: 0;
+            height: clamp(118px, 19vh, 165px);
+            display: grid;
+            grid-template-columns: 1fr 1.35fr;
+            gap: 12px;
+        }
+        .sub-panel {
+            background: #161b22;
+            border: 1.5px solid #30363d;
+            border-radius: 12px;
+            padding: 8px 14px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .sub-panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #262c36;
+            padding-bottom: 5px;
+            margin-bottom: 7px;
+            flex-shrink: 0;
+        }
+        .sub-panel-title {
+            font-size: clamp(0.9rem, 1.45vh, 1.08rem);
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .waiting-chips-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-content: flex-start;
+            overflow: hidden;
+        }
+        .waiting-chip {
+            background: #1f2937;
+            border: 1px solid #38bdf8;
+            color: #e2e8f0;
+            border-radius: 8px;
+            padding: 4px 10px;
+            font-size: clamp(0.82rem, 1.4vh, 0.98rem);
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+        .waiting-chip .hc-tag {
+            color: #00e676;
+            font-size: 0.88em;
+        }
+        .recent-matches-list {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 6px;
+            overflow: hidden;
+        }
+        .recent-match-item {
+            background: #1c222b;
+            border: 1px solid #2d3643;
+            border-left: 3px solid #00e676;
+            border-radius: 7px;
+            padding: 5px 9px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-width: 0;
+            overflow: hidden;
+        }
+        .recent-match-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 4px;
+            font-size: clamp(0.8rem, 1.35vh, 0.95rem);
+            font-weight: 800;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .recent-match-sub {
+            font-size: clamp(0.7rem, 1.15vh, 0.82rem);
+            color: #94a3b8;
+            margin-top: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="header-title">
+            <span id="clubTitle">👑 {{ club_name or '광주당구모임' }} 실시간 멀티 테이블 모니터링</span>
+            <span class="live-badge">LIVE</span>
+        </div>
+        <div class="header-status">
+            <span id="currentClock">00:00:00</span>
+            <span id="activeCount">진행 중: 0대</span>
+            <button type="button" class="logout-btn" onclick="logoutMonitor()" title="모니터링 종료 및 로그아웃">🚪 로그아웃</button>
+            <button type="button" class="close-btn" onclick="closeMonitor()" title="모니터링 화면 닫기">✕ 닫기</button>
+        </div>
+    </div>
+
+    <div class="grid-container" id="tablesGrid">
+        <div class="no-matches">
+            <div>현재 진행 중인 경기가 없습니다.</div>
+            <div style="font-size: 1.2rem; color: #545d68;">새로운 경기가 시작되면 자동으로 화면에 표출됩니다.</div>
+        </div>
+    </div>
+
+    <!-- 하단 보조 보드: 출석·대기 인원 & 최근 종료 경기 하이라이트 -->
+    <div class="bottom-board">
+        <div class="sub-panel">
+            <div class="sub-panel-header">
+                <div class="sub-panel-title" style="color: #38bdf8;">⏳ 오늘 출석 · 대기 인원</div>
+                <span id="waitingCountBadge" style="font-size: 0.82rem; color: #7dd3fc; font-weight: bold;">0명 대기</span>
+            </div>
+            <div class="waiting-chips-wrap" id="waitingPlayersWrap">
+                <span style="color: #64748b; font-size: 0.88rem;">출석 대기 인원을 불러오는 중...</span>
+            </div>
+        </div>
+
+        <div class="sub-panel">
+            <div class="sub-panel-header">
+                <div class="sub-panel-title" style="color: #00e676;">🏆 최근 종료 경기 하이라이트</div>
+                <span style="font-size: 0.78rem; color: #8b949e;">실시간 자동 갱신</span>
+            </div>
+            <div class="recent-matches-list" id="recentMatchesList">
+                <span style="color: #64748b; font-size: 0.88rem;">최근 경기 결과를 불러오는 중...</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const pathParts = window.location.pathname.split('/').filter(Boolean);
+        const urlClub = pathParts.length > 1 ? decodeURIComponent(pathParts[1]) : null;
+        const targetClub = "{{ club_name or '' }}" || urlClub || '광주당구모임';
+        const refreshInterval = 3000;
+
+        let customGameRulesMap = {};
+
+        document.title = `${targetClub} - 실시간 멀티 테이블 모니터링`;
+        const titleEl = document.getElementById('clubTitle');
+        if (titleEl) {
+            titleEl.innerText = `👑 ${targetClub} 실시간 멀티 테이블 모니터링`;
+        }
+
+        function escapeHtmlText(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function updateClock() {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const seconds = String(now.getSeconds()).padStart(2, '0');
+            document.getElementById('currentClock').innerText = `${hours}:${minutes}:${seconds}`;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        function fetchCustomGameRules() {
+            fetch(`/api/system/config?t=${Date.now()}`, { cache: 'no-store' })
+                .then(res => res.json())
+                .then(cfg => {
+                    if (cfg && cfg.custom_game_rules) {
+                        try {
+                            const parsed = JSON.parse(cfg.custom_game_rules);
+                            if (Array.isArray(parsed)) {
+                                const nextMap = {};
+                                parsed.forEach(r => {
+                                    if (r && r.id) nextMap[r.id] = r;
+                                });
+                                customGameRulesMap = nextMap;
+                            }
+                        } catch (e) {}
+                    }
+                })
+                .catch(() => {});
+        }
+
+        function resolveMonitorRuleSuffix(ruleId, defaultSuffix = '') {
+            if (!ruleId) return defaultSuffix;
+            const custom = customGameRulesMap[ruleId];
+            if (custom && custom.name) {
+                const gType = custom.game_type === '3ball' ? '3구' : '4구';
+                return ` (${custom.name} · ${gType})`;
+            }
+            if (ruleId === '2p_4ball_100') return ' (40분 100알)';
+            return defaultSuffix;
+        }
+
+        function formatMonitorTargetAndRem(targetVal, scoreVal) {
+            const tNum = Number(targetVal) || 0;
+            const sNum = Number(scoreVal) || 0;
+            if (tNum >= 999999) {
+                return { targetText: '무제한', remText: '-' };
+            }
+            return {
+                targetText: `${tNum}점`,
+                remText: `${Math.max(0, tNum - sNum)}점`
+            };
+        }
+
+        function fetchLiveTables() {
+            fetch(`/api/clubs/live/${encodeURIComponent(targetClub)}?t=${Date.now()}`, { cache: 'no-store' })
+                .then(res => res.json())
+                .then(tables => {
+                    renderGrid(tables);
+                })
+                .catch(err => {
+                    console.error('라이브 테이블 데이터 조회 실패:', err);
+                });
+        }
+
+        function fetchTvBoardExtras() {
+            fetch(`/api/clubs/tv_board/${encodeURIComponent(targetClub)}?t=${Date.now()}`, { cache: 'no-store' })
+                .then(res => res.json())
+                .then(data => {
+                    if (!data || data.status !== 'ok') return;
+                    renderWaitingPlayers(data.waiting_players || []);
+                    renderRecentMatches(data.recent_matches || []);
+                })
+                .catch(() => {});
+        }
+
+        function renderWaitingPlayers(waitingList) {
+            const wrap = document.getElementById('waitingPlayersWrap');
+            const badge = document.getElementById('waitingCountBadge');
+            if (!wrap) return;
+
+            if (badge) {
+                badge.innerText = `${waitingList.length}명 대기`;
+            }
+
+            if (!waitingList || waitingList.length === 0) {
+                wrap.innerHTML = `<span style="color: #64748b; font-size: 0.88rem;">현재 대기 중인 출석 회원이 없습니다.</span>`;
+                return;
+            }
+
+            wrap.innerHTML = waitingList.map(p => {
+                const plusTag = p.plus_count > 0 ? `<span style="color:#fbbf24;">+${p.plus_count}</span>` : '';
+                return `
+                    <span class="waiting-chip">
+                        <span>${escapeHtmlText(p.name)}</span>
+                        <span class="hc-tag">(${p.handicap})</span>
+                        ${plusTag}
+                    </span>
+                `;
+            }).join('');
+        }
+
+        function renderRecentMatches(matches) {
+            const listEl = document.getElementById('recentMatchesList');
+            if (!listEl) return;
+
+            if (!matches || matches.length === 0) {
+                listEl.innerHTML = `<span style="color: #64748b; font-size: 0.88rem;">아직 종료된 경기 기록이 없습니다.</span>`;
+                return;
+            }
+
+            listEl.innerHTML = matches.slice(0, 4).map(m => {
+                const isMulti = (m.p2_name || '').includes('외 ');
+                const titleLine = isMulti
+                    ? `👑 ${escapeHtmlText(m.winner)} (${m.score1}점) · ${escapeHtmlText(m.p2_name)}`
+                    : `${escapeHtmlText(m.p1_name)} ${m.score1} : ${m.score2} ${escapeHtmlText(m.p2_name)}`;
+                const maxHr = Math.max(Number(m.p1_hr) || 0, Number(m.p2_hr) || 0);
+                const subLine = `승자: ${escapeHtmlText(m.winner)} · ${m.innings}이닝 · Avg ${m.p1_avg}/${m.p2_avg}${maxHr > 0 ? ` · HR ${maxHr}` : ''} (${escapeHtmlText(m.time_label)})`;
+
+                return `
+                    <div class="recent-match-item">
+                        <div class="recent-match-top" style="color: #f1f5f9;">${titleLine}</div>
+                        <div class="recent-match-sub">${subLine}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderGrid(tables) {
+            const grid = document.getElementById('tablesGrid');
+            const countEl = document.getElementById('activeCount');
+
+            if (!Array.isArray(tables) || tables.length === 0) {
+                grid.className = 'grid-container';
+                countEl.innerText = '진행 중: 0대';
+                grid.innerHTML = `
+                    <div class="no-matches">
+                        <div>현재 진행 중인 경기가 없습니다.</div>
+                        <div style="font-size: 1.15rem; color: #545d68;">새로운 경기가 시작되면 자동으로 화면에 표출됩니다.</div>
+                    </div>
+                `;
+                return;
+            }
+
+            const count = tables.length;
+            const layoutClass = count === 1 ? 'tables-1' : (count === 2 ? 'tables-2' : 'tables-3');
+            grid.className = `grid-container ${layoutClass}`;
+
+            countEl.innerText = `진행 중: ${count}대`;
+            grid.innerHTML = tables.map(t => {
+                const rule = t.game_rule || '2p_4ball_1cushion';
+
+                if (rule === 'team_2v2_special' && t.p3_name && t.p4_name) {
+                    const teamATarget = (t.p1_target || 0) + (t.p3_target || 0);
+                    const teamAScore = (t.p1_score || 0) + (t.p3_score || 0);
+                    const teamBTarget = (t.p2_target || 0) + (t.p4_target || 0);
+                    const teamBScore = (t.p2_score || 0) + (t.p4_score || 0);
+                    const aTurn = t.turn === 1 || t.turn === 3;
+                    const bTurn = t.turn === 2 || t.turn === 4;
+                    const aMeta = formatMonitorTargetAndRem(teamATarget, teamAScore);
+                    const bMeta = formatMonitorTargetAndRem(teamBTarget, teamBScore);
+
+                    return `
+                        <div class="table-card">
+                            <div class="card-header">
+                                <div class="table-badge">테이블 #${t.table_no} (2:2 팀전)</div>
+                                <div class="inning-badge">${t.inning} 이닝</div>
+                            </div>
+                            <div class="players-container">
+                                <div class="player-box ${aTurn ? 'turn-active' : ''}">
+                                    <div class="player-name" style="color: #ffffff;">⚪ ${escapeHtmlText(t.p1_name)} / ${escapeHtmlText(t.p3_name)}</div>
+                                    <div class="player-target">목표: ${aMeta.targetText}</div>
+                                    <div class="player-score" style="color: #ffffff;">${teamAScore}</div>
+                                    <div class="player-stats">남은 점수: ${aMeta.remText}</div>
+                                </div>
+                                <div class="vs-divider">VS</div>
+                                <div class="player-box ${bTurn ? 'turn-active' : ''}">
+                                    <div class="player-name" style="color: #ffeb3b;">🟡 ${escapeHtmlText(t.p2_name)} / ${escapeHtmlText(t.p4_name)}</div>
+                                    <div class="player-target">목표: ${bMeta.targetText}</div>
+                                    <div class="player-score" style="color: #ffeb3b;">${teamBScore}</div>
+                                    <div class="player-stats">남은 점수: ${bMeta.remText}</div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                if (t.p3_name) {
+                    const multiPlayers = [
+                        { num: 1, ball: '⚪', color: '#ffffff', name: t.p1_name, target: t.p1_target || 0, score: t.p1_score || 0, avg: t.p1_avg || '0.000', hr: t.p1_hr || 0 },
+                        { num: 2, ball: '🟡', color: '#ffeb3b', name: t.p2_name, target: t.p2_target || 0, score: t.p2_score || 0, avg: t.p2_avg || '0.000', hr: t.p2_hr || 0 },
+                        { num: 3, ball: '⚪', color: '#ffffff', name: t.p3_name, target: t.p3_target || 0, score: t.p3_score || 0, avg: t.p3_avg || '0.000', hr: t.p3_hr || 0 }
+                    ];
+                    if (t.p4_name) {
+                        multiPlayers.push({ num: 4, ball: '🟡', color: '#ffeb3b', name: t.p4_name, target: t.p4_target || 0, score: t.p4_score || 0, avg: t.p4_avg || '0.000', hr: t.p4_hr || 0 });
+                    }
+
+                    const ruleSuffix = resolveMonitorRuleSuffix(rule, ` (${multiPlayers.length}인 개인전)`);
+                    const gridClass = multiPlayers.length === 3 ? 'multi-players-container three-players' : 'multi-players-container';
+                    const boxesHtml = multiPlayers.map(p => {
+                        const isTurn = t.turn === p.num;
+                        const isUnlimited = Number(p.target) >= 999999;
+                        const targetSubText = isUnlimited
+                            ? '목표 무제한'
+                            : `목표 ${p.target} (잔여 ${Math.max(0, p.target - p.score)})`;
+                        return `
+                            <div class="multi-player-box ${isTurn ? 'turn-active' : ''}">
+                                <div class="player-name" style="color: ${p.color};">${p.ball} ${escapeHtmlText(p.name)}</div>
+                                <div class="player-target">${targetSubText}</div>
+                                <div class="multi-player-score" style="color: ${p.color};">${p.score}</div>
+                                <div class="player-stats">Avg ${p.avg} | HR ${p.hr}</div>
+                            </div>
+                        `;
+                    }).join('');
+
+                    return `
+                        <div class="table-card">
+                            <div class="card-header">
+                                <div class="table-badge">테이블 #${t.table_no}${ruleSuffix}</div>
+                                <div class="inning-badge">${t.inning} 이닝</div>
+                            </div>
+                            <div class="${gridClass}">
+                                ${boxesHtml}
+                            </div>
+                        </div>
+                    `;
+                }
+
+                const p1Turn = t.turn === 1;
+                const p2Turn = t.turn === 2;
+                const p1Meta = formatMonitorTargetAndRem(t.p1_target, t.p1_score);
+                const p2Meta = formatMonitorTargetAndRem(t.p2_target, t.p2_score);
+                const ruleSuffix2p = resolveMonitorRuleSuffix(rule, '');
+
+                return `
+                    <div class="table-card">
+                        <div class="card-header">
+                            <div class="table-badge">테이블 #${t.table_no}${ruleSuffix2p}</div>
+                            <div class="inning-badge">${t.inning} 이닝</div>
+                        </div>
+                        <div class="players-container">
+                            <div class="player-box ${p1Turn ? 'turn-active' : ''}">
+                                <div class="player-name" style="color: #ffffff;">⚪ ${escapeHtmlText(t.p1_name)}</div>
+                                <div class="player-target">목표: ${p1Meta.targetText} (남은: ${p1Meta.remText})</div>
+                                <div class="player-score" style="color: #ffffff;">${t.p1_score}</div>
+                                <div class="player-stats">Avg: ${t.p1_avg || '0.000'} | HR: ${t.p1_hr || 0}</div>
+                            </div>
+                            <div class="vs-divider">VS</div>
+                            <div class="player-box ${p2Turn ? 'turn-active' : ''}">
+                                <div class="player-name" style="color: #ffeb3b;">🟡 ${escapeHtmlText(t.p2_name)}</div>
+                                <div class="player-target">목표: ${p2Meta.targetText} (남은: ${p2Meta.remText})</div>
+                                <div class="player-score" style="color: #ffeb3b;">${t.p2_score}</div>
+                                <div class="player-stats">Avg: ${t.p2_avg || '0.000'} | HR: ${t.p2_hr || 0}</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function closeMonitor() {
+            window.close();
+
+            setTimeout(() => {
+                if (window.closed) return;
+
+                let isTvAccount = false;
+                try {
+                    const savedAuth = sessionStorage.getItem('billiards_auth');
+                    if (savedAuth) {
+                        const authData = JSON.parse(savedAuth);
+                        isTvAccount = Boolean(authData && authData.is_tv_monitor);
+                    }
+                } catch (e) {}
+
+                if (isTvAccount) {
+                    if (confirm('현재 TV 전용 화면에서는 브라우저 창 닫기가 제한되어 있습니다.\n로그아웃하고 메인 로그인 화면으로 이동하시겠습니까?')) {
+                        sessionStorage.removeItem('billiards_auth');
+                        localStorage.removeItem('active_match_session');
+                        window.location.replace('/');
+                    }
+                } else if (window.history.length > 1) {
+                    window.history.back();
+                } else {
+                    window.location.replace('/');
+                }
+            }, 150);
+        }
+
+        function logoutMonitor() {
+            if (!confirm('실시간 멀티 테이블 모니터링을 종료하고 로그아웃하시겠습니까?')) {
+                return;
+            }
+
+            try {
+                const savedAuth = sessionStorage.getItem('billiards_auth');
+                if (savedAuth) {
+                    const authData = JSON.parse(savedAuth);
+                    if (authData.user_id && authData.session_token) {
+                        fetch('/api/system/logout', {
+                            method: 'POST',
+                            headers: {'Content-Type': 'application/json'},
+                            body: JSON.stringify({
+                                user_id: authData.user_id,
+                                session_token: authData.session_token
+                            })
+                        }).catch(() => {});
+                    }
+                }
+            } catch(e) {}
+
+            sessionStorage.removeItem('billiards_auth');
+            localStorage.removeItem('active_match_session');
+
+            window.location.replace('/');
+        }
+
+        fetchCustomGameRules();
+        setInterval(fetchCustomGameRules, 15000);
+        setInterval(fetchLiveTables, refreshInterval);
+        setInterval(fetchTvBoardExtras, 5000);
+        fetchLiveTables();
+        fetchTvBoardExtras();
+    </script>
+</body>
+</html>

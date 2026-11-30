@@ -1,0 +1,29 @@
+# 운영 데이터베이스 및 임시 WAL 파일
+billiards.db
+billiards.db-wal
+billiards.db-shm
+*.restore_temp*
+*.restore_staging*
+
+# 영수증 이미지, 백업, 병합 텍스트 폴더
+uploads/
+static/uploads/
+backups/
+merged_txt/
+
+# 자동 생성되는 진단 및 시뮬레이션 리포트
+system_diagnostic_report_*.txt
+sim_error_report_*.txt
+
+# 인증 및 환경설정 파일
+rclone.conf
+.env
+
+# 파이썬 캐시 및 에디터 설정
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.idea/
+.vscode/
+.DS_Store

@@ -1,0 +1,118 @@
+<!-- templates/includes/tab_bracket.html -->
+<!-- 탭 1: 대진표 및 대회 통계 (동호회별 대회 · 타동호회 초청 · 전체/부분/해제 일괄 선택 · 이번 대회 실시간 통계 & 역대 대회 누적 통계 영구 보존 지원) -->
+<div id="tab-bracket" class="tab-content">
+    <div class="card">
+        <h2>대회 설정 및 대진표 생성</h2>
+
+        <!-- 1. 주최 동호회 및 대진 방식 설정 -->
+        <div style="background: #181818; padding: 12px 14px; border-radius: 8px; margin-bottom: 12px; border: 1px solid #2d333b; display: flex; flex-direction: column; gap: 10px;">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <label style="font-weight: bold; color: #38bdf8;">🏢 주최(대상) 동호회:</label>
+                <select id="bracketClubSelect" onchange="onBracketClubFilterChange()" style="min-width: 190px; background: #101419; color: #ffeb3b; font-weight: bold; border: 1.5px solid #38bdf8; padding: 6px 10px; border-radius: 6px;">
+                    <option value="ALL">🏆 전체 통합 대회 (모든 동호회)</option>
+                </select>
+                <label id="bracketIncludeExternalWrap" style="display: none; align-items: center; gap: 6px; cursor: pointer; background: #231934; border: 1px solid #a855f7; color: #e9d5ff; padding: 5px 11px; border-radius: 6px; font-size: 0.9em; font-weight: bold;">
+                    <input type="checkbox" id="bracketIncludeExternalChk" checked onchange="renderBracketPlayerSelectionList()" style="width: 16px; height: 16px; cursor: pointer;">
+                    <span>🌐 타동호회 · 소속없음 회원 초청 함께 보기</span>
+                </label>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+                <label style="font-weight: bold; color: var(--accent);">⚔️ 대진표 방식:</label>
+                <label style="cursor: pointer;"><input type="radio" name="matchMode" value="similar" checked> ⚖️ 수지 유사 매칭</label>
+                <label style="cursor: pointer;"><input type="radio" name="matchMode" value="random"> 🎲 무작위 추첨</label>
+                <label style="cursor: pointer;"><input type="radio" name="matchMode" value="manual"> ✍️ 수동 대진 설정</label>
+            </div>
+        </div>
+
+        <!-- 2. 테이블 수 및 대진표 생성/초기화 실행 바 -->
+        <div class="form-group" style="justify-content: space-between; background: #14181e; padding: 10px 12px; border-radius: 8px; border: 1px solid #262c36;">
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <label style="font-weight: bold;">🎱 대회 테이블 수:</label>
+                <input type="number" id="tableCount" value="3" min="1" max="20" style="width:65px; text-align:center; font-weight:bold; color:var(--accent);">
+                <span id="bracketSelectedCountBadge" style="background: rgba(0, 230, 118, 0.16); color: #00e676; border: 1px solid #00e676; padding: 4px 10px; border-radius: 999px; font-size: 0.86em; font-weight: bold;">
+                    선택 인원: 0명
+                </span>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" onclick="handleGenerateBracket()">🚀 참가선수선택 후 대진표 생성</button>
+                <button type="button" class="btn-danger" onclick="resetTournament()">🗑️ 대회 데이터 초기화</button>
+            </div>
+        </div>
+
+        <!-- 3. 참가선수 일괄 선택(전체선택 / 부분선택 / 전체해제) 및 검색 필터 -->
+        <div style="margin-top: 15px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+                <h3 style="margin: 0; text-align: left;">👥 대회 참가선수 선택 (동호회별 · 타동호회 합류 가능)</h3>
+                <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                    <input type="text" id="bracketPlayerSearchInput" oninput="renderBracketPlayerSelectionList()" placeholder="🔍 선수명/동호회 검색..." style="width: 170px; padding: 5px 9px; font-size: 0.88em; background: #111; border: 1px solid #444; border-radius: 6px;">
+                    <button type="button" onclick="selectAllBracketPlayers('visible')" style="background: #00e676; color: #000; padding: 5px 10px; font-size: 0.84em; border-radius: 6px;">☑️ 보이는 선수 전체선택</button>
+                    <button type="button" id="btnSelectHostClubOnly" onclick="selectAllBracketPlayers('host_only')" style="display: none; background: #38bdf8; color: #000; padding: 5px 10px; font-size: 0.84em; border-radius: 6px;">🏢 주최 동호회만 전체선택</button>
+                    <button type="button" onclick="selectAllBracketPlayers('append_visible')" style="background: #a855f7; color: #fff; padding: 5px 10px; font-size: 0.84em; border-radius: 6px;">➕ 표시된 선수 추가선택</button>
+                    <button type="button" onclick="clearAllBracketPlayers()" style="background: #334155; color: #e2e8f0; padding: 5px 10px; font-size: 0.84em; border-radius: 6px;">⬜ 전체해제</button>
+                </div>
+            </div>
+            <div id="bracketPlayerSelection" class="player-grid" style="max-height: 310px;"></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div style="display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px;">
+            <h2 style="margin: 0;">실시간 대회 대진표 (점수판 열기 연동)</h2>
+            <span id="activeTournamentClubBadge" style="display: none; background: rgba(56, 189, 248, 0.16); color: #38bdf8; border: 1px solid #38bdf8; padding: 3px 10px; border-radius: 999px; font-size: 0.85em; font-weight: bold;"></span>
+        </div>
+        <div id="bracketDisplay" class="bracket"></div>
+    </div>
+
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <h2 id="tournamentStatsSectionTitle" style="margin: 0; text-align: left;">🏆 대회 통계 (이번 대회 실시간 / 역대 누적)</h2>
+                <span style="font-size: 0.8em; color: #94a3b8;">※ 대진표 초기화 이후에도 역대 대회 기록은 영구 보존됩니다.</span>
+            </div>
+            <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                <div style="display: inline-flex; background: #11161d; border: 1px solid #30363d; border-radius: 7px; padding: 2px;">
+                    <button type="button" id="btnTournamentStatsCurrent" onclick="switchTournamentStatsView('current')" style="padding: 5px 11px; border-radius: 5px; font-size: 0.84em; font-weight: bold; background: #00e676; color: #000;">
+                        ⚡ 이번 대회 실시간
+                    </button>
+                    <button type="button" id="btnTournamentStatsArchive" onclick="switchTournamentStatsView('archive')" style="padding: 5px 11px; border-radius: 5px; font-size: 0.84em; font-weight: bold; background: transparent; color: #94a3b8;">
+                        📚 역대 대회 누적 (영구보존)
+                    </button>
+                </div>
+                <select id="archiveTournamentClubFilter" onchange="loadTournamentArchiveStats()" style="display: none; background: #11161d; color: #ffeb3b; border: 1px solid #38bdf8; border-radius: 6px; padding: 5px 9px; font-size: 0.84em; font-weight: bold;">
+                    <option value="ALL">전체 동호회 대회</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- 1) 이번 대회 실시간 통계 테이블 -->
+        <div id="currentTournamentStatsWrap" style="overflow-x: auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>선수명</th><th>동호회</th><th>경기수</th><th>승</th><th>패</th><th>승률</th><th>총 득점</th><th>총 이닝</th><th>에버리지</th>
+                    </tr>
+                </thead>
+                <tbody id="statsTable"></tbody>
+            </table>
+        </div>
+
+        <!-- 2) 역대 대회 누적 통계 및 최근 대회 경기 이력 (대진표 초기화 후에도 영구 유지) -->
+        <div id="archiveTournamentStatsWrap" style="display: none;">
+            <div style="overflow-x: auto; margin-bottom: 14px;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>순위</th><th>선수명</th><th>동호회</th><th>대회경기</th><th>승</th><th>패</th><th>우승</th><th>승률</th><th>최고HR</th><th>총 득점</th><th>총 이닝</th><th>에버리지</th>
+                        </tr>
+                    </thead>
+                    <tbody id="archiveStatsTable"></tbody>
+                </table>
+            </div>
+            <div style="background: #12161c; border: 1px solid #2b333e; border-radius: 8px; padding: 10px 12px;">
+                <div style="font-size: 0.9em; font-weight: bold; color: #ffeb3b; margin-bottom: 8px;">📜 역대 대진표 대회 경기 기록 (최근 20건)</div>
+                <div id="archiveTournamentMatchesList" style="max-height: 220px; overflow-y: auto; font-size: 0.85em;"></div>
+            </div>
+        </div>
+    </div>
+</div>
