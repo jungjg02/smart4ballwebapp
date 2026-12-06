@@ -5,6 +5,7 @@
 #   club_feature_checks, tournament_backup_checks, static_code_audit)로 모듈화되어 있습니다.
 
 from datetime import datetime
+import os
 from database import get_db_connection, init_db
 
 try:

@@ -1,0 +1,19 @@
+<!-- 전체화면(주소창 숨김) 상태를 해제하지 않는 점수판 내부 닫기 확인 모달 -->
+<div id="sbCloseConfirmOverlay" class="overlay" style="display: none; z-index: 5000; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.95);">
+    <div class="modal-container" style="max-width: 420px; background: #1a1a1a; border: 2px solid #ff5252; color: #fff; border-radius: 12px; padding: 25px; text-align: center;">
+        <div style="font-size: 3em; margin-bottom: 15px;">⚠️</div>
+        <h2 style="margin: 0 0 15px 0; color: #ff5252; font-size: 1.5em;">점수판 닫기 확인</h2>
+        <p style="color: #ccc; font-size: 1.05em; line-height: 1.5; margin-bottom: 25px;">
+            정말로 점수판을 닫으시겠습니까?<br><br>
+            <span style="font-size: 0.9em; color: #ffeb3b;">저장하지 않고 닫으면 관리자 관제센터에서<br>진행 중 상태가 완전히 종료됩니다.</span>
+        </p>
+        <div style="display: flex; justify-content: center; gap: 10px;">
+            <button type="button" onclick="cancelCloseScoreboardConfirm()" style="flex: 1; background: #334155; color: #fff; padding: 14px; font-size: 1.1em; border-radius: 8px; font-weight: bold; border: none; cursor: pointer;">
+                취소 (계속하기)
+            </button>
+            <button type="button" onclick="proceedCloseScoreboardConfirm()" style="flex: 1; background: #ff5252; color: #fff; padding: 14px; font-size: 1.1em; border-radius: 8px; font-weight: bold; border: none; cursor: pointer;">
+                닫기 확정
+            </button>
+        </div>
+    </div>
+</div>

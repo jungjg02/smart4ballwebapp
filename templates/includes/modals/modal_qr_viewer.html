@@ -1,0 +1,18 @@
+<!-- QR 라이브 뷰어 모달 팝업 -->
+<div id="qrModalOverlay" class="overlay" style="display: none; z-index: 2000;">
+    <div class="modal-container" style="max-width: 340px; text-align: center; background: #1e1e1e; border: 2px solid var(--accent, #00e676); padding: 20px;">
+        <div class="sb-header" style="justify-content: center; margin-bottom: 12px; padding-bottom: 8px;">
+            <h3 style="margin: 0; color: var(--accent, #00e676);">📱 모바일 라이브 점수판</h3>
+        </div>
+        <p style="color: #bbb; font-size: 0.85em; margin-bottom: 15px; line-height: 1.4;">
+            스마트폰 카메라로 스캔하면<br>실시간 점수판을 폰에서 볼 수 있습니다.
+        </p>
+        <div style="background: #ffffff; padding: 10px; border-radius: 8px; display: inline-block; margin-bottom: 12px;">
+            <img id="qrModalImg" src="" alt="QR 코드" style="width: 180px; height: 180px; display: block;">
+        </div>
+        <div style="margin-bottom: 15px;">
+            <a id="qrViewerLink" href="#" target="_blank" style="color: #38bdf8; font-size: 0.8em; word-break: break-all; text-decoration: none;"></a>
+        </div>
+        <button type="button" class="btn-danger" onclick="closeLiveQR()" style="padding: 8px 26px; font-weight: bold; border-radius: 6px; cursor: pointer; background: #ff5252; color: #fff; border: none;">닫기</button>
+    </div>
+</div>

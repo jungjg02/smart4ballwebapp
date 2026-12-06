@@ -1,0 +1,37 @@
+<!-- 9. 자동 버전 관리 (코드 변경 자동 감지 · 변경 파일 이력 · 원클릭 코드/전체 복구) -->
+<div class="card" data-settings-card="auto_version_control" data-default-open="false" style="border: 2px solid #a855f7; background: #171422; margin-top: 15px;">
+    <div class="settings-card-header">
+        <h2 style="color: #c084fc;">🏷️ 자동 버전 관리 (변경 이력 · 원클릭 복구)</h2>
+        <div class="settings-card-header-right">
+            <span id="autoVersionCurrentBadge" class="app-release-version-badge" style="background: rgba(168, 85, 247, 0.2); color: #e9d5ff; border: 1px solid #a855f7; font-size: 0.82em; font-weight: bold; padding: 3px 10px; border-radius: 12px;">
+                {{ app_release_version }}
+            </span>
+            <span class="settings-card-toggle-pill">▶ 숨김</span>
+        </div>
+    </div>
+    <div class="settings-card-body">
+        <p style="color: #cbd5e1; font-size: 0.9em; margin-bottom: 12px; line-height: 1.55;">
+            서버를 재시작하거나 아래 <strong>[🔍 지금 변경 감지]</strong>를 누르면 소스코드(<code>.py</code> · <code>.js</code> · <code>.html</code> · <code>.css</code>) 변경 여부를 자동 감지하여
+            <strong>버전 번호(<code>v1.0.0 ➔ v1.0.1</code>)를 자동으로 올리고</strong>, 변경된 파일 목록과 스냅샷 백업(<code>auto_ver_*.zip</code>)을 남깁니다.<br>
+            문제 발생 시 <strong>[♻️ 코드만 복구 (DB 유지)]</strong>로 경기·회원 데이터를 보존한 채 이전 코드로 안전하게 되돌릴 수 있습니다.
+        </p>
+
+        <div class="form-group" style="justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                <button type="button" id="btnCheckAppVersionNow" onclick="checkAppVersionNow()" style="background: #a855f7; color: #fff; font-weight: bold; padding: 9px 15px;">
+                    🔍 지금 변경 감지 &amp; 버전 기록
+                </button>
+                <button type="button" onclick="loadAppVersionHistory()" style="background: #1e293b; color: #e9d5ff; border: 1px solid #7c3aed; font-weight: bold; padding: 9px 13px;">
+                    🔄 이력 새로고침
+                </button>
+            </div>
+            <span id="autoVersionCacheTokenText" style="font-size: 0.82em; color: #94a3b8;">
+                정적 캐시 토큰: <strong style="color: #38bdf8;">{{ app_version }}</strong>
+            </span>
+        </div>
+
+        <div id="autoVersionHistoryContainer" style="background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 10px; max-height: 300px; overflow-y: auto;">
+            <p style="color: #888; font-size: 0.88em; margin: 0; text-align: center;">버전 이력을 불러오는 중...</p>
+        </div>
+    </div>
+</div>

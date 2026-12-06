@@ -1,0 +1,19 @@
+<!-- 6. 테이블 ID 중복 접속 허용 설정 -->
+<div class="card" data-settings-card="allow_table_dup_login" data-default-open="false" style="border: 2px solid #10b981; background: #181818; margin-top: 15px;">
+    <div class="settings-card-header">
+        <h2 style="color: #10b981;">👥 테이블 ID 중복 접속 허용 설정</h2>
+        <div class="settings-card-header-right">
+            <span class="settings-card-toggle-pill">▶ 숨김</span>
+        </div>
+    </div>
+    <div class="settings-card-body">
+        <p style="color: #aaa; font-size: 0.9em; margin-bottom: 10px;">동일한 당구대 사용자 ID로 여러 태블릿·기기에서 동시에 로그인할 수 있도록 허용할지 설정합니다. (관리자 강제 종료 시 연결된 모든 기기가 일괄 종료됩니다.)</p>
+        <div class="form-group">
+            <select id="allowTableDupLoginSelect" style="width: 340px; padding: 10px; font-weight: bold; color: #10b981; font-size: 1.02em;">
+                <option value="false" selected>OFF - 중복 접속 차단 (1기기 전용 · 기본)</option>
+                <option value="true">ON - 중복 접속 허용 (다중 기기 동시 접속)</option>
+            </select>
+            <button type="button" onclick="updateAllowTableDupLogin()" style="background: #10b981; color: #000; font-weight: bold; padding: 10px 15px;">설정 저장 💾</button>
+        </div>
+    </div>
+</div>

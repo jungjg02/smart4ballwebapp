@@ -1,0 +1,21 @@
+<!-- 경기 스코어카드 이미지 팝업 모달 (스크롤 없이 전체 한눈에 표시) -->
+<div id="scorecardModalOverlay" class="overlay" style="display: none; z-index: 2500; overflow: hidden; padding: 10px; box-sizing: border-box;">
+    <div class="modal-container" style="width: auto; max-width: 96vw; max-height: none; overflow: visible; text-align: center; background: #181c20; border: 2px solid #00e676; padding: 14px 18px; box-sizing: border-box;">
+        <div class="sb-header" style="justify-content: space-between; margin-bottom: 8px; border-bottom: 1px solid #333; padding-bottom: 6px; gap: 12px;">
+            <h3 style="margin: 0; color: #00e676; font-size: 1.12em;">🏆 경기 스코어카드 (단톡방 공유용)</h3>
+            <button type="button" class="btn-danger" onclick="closeScorecardModal()" style="padding: 4px 12px;">닫기</button>
+        </div>
+        <p style="color: #bbb; font-size: 0.82em; margin: 0 0 8px 0; line-height: 1.35;">
+            카카오톡이나 밴드에 바로 올릴 수 있는 경기 결과 이미지입니다.
+            <strong>[💾 이미지 다운로드]</strong> 또는 <strong>[📋 이미지 복사]</strong>를 눌러 공유하세요!
+        </p>
+        <div style="background: #000; padding: 6px; border-radius: 8px; display: inline-block; margin-bottom: 10px; max-width: 100%; box-sizing: border-box;">
+            <canvas id="scorecardCanvas" width="700" height="850" style="width: auto; height: auto; max-width: 100%; border-radius: 6px; display: block; margin: 0 auto;"></canvas>
+        </div>
+        <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
+            <button type="button" onclick="downloadScorecardImage()" style="background: #00e676; color: #000; font-weight: bold; padding: 8px 15px; border-radius: 6px; cursor: pointer; border: none;">💾 이미지 다운로드</button>
+            <button type="button" onclick="copyScorecardImage()" style="background: #2196F3; color: #fff; font-weight: bold; padding: 8px 15px; border-radius: 6px; cursor: pointer; border: none;">📋 이미지 복사 (카톡 붙여넣기)</button>
+            <button type="button" class="btn-danger" onclick="closeScorecardModal()" style="padding: 8px 15px; border-radius: 6px; cursor: pointer;">닫기</button>
+        </div>
+    </div>
+</div>

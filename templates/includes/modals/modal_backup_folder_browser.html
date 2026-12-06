@@ -1,0 +1,42 @@
+<!-- 로컬 및 rclone 원격 폴더 탐색기 모달 -->
+<div id="backupFolderBrowserModalOverlay" class="overlay" style="display: none; z-index: 3800; align-items: center; justify-content: center;">
+    <div class="modal-container" style="max-width: 600px; width: 95%; background: #161b22; border: 2px solid #38bdf8; color: #fff; border-radius: 12px; padding: 18px; box-shadow: 0 12px 32px rgba(0,0,0,0.88);">
+        <div class="sb-header" style="justify-content: space-between; margin-bottom: 10px; border-bottom: 1px solid #30363d; padding-bottom: 8px;">
+            <h3 id="backupBrowserTitle" style="margin: 0; color: #38bdf8; font-size: 1.15em;">📂 대상 폴더 탐색기</h3>
+            <button type="button" class="btn-danger" onclick="closeBackupFolderBrowser()" style="padding: 4px 12px;">닫기</button>
+        </div>
+
+        <!-- rclone 리모트 선택 바 (rclone 모드 전용) -->
+        <div id="backupBrowserRemoteRow" style="display: none; align-items: center; gap: 8px; margin-bottom: 8px; background: #0d1117; padding: 8px 10px; border-radius: 6px; border: 1px solid #263241; flex-wrap: wrap;">
+            <span style="font-size: 0.85em; color: #6ee7b7; font-weight: bold;">☁️ rclone 리모트:</span>
+            <select id="backupBrowserRemoteSelect" onchange="backupBrowserSwitchRemote(this.value)" style="flex: 1; min-width: 180px; background: #161b22; color: #ffeb3b; font-weight: bold; border: 1px solid #30363d; padding: 5px 8px; border-radius: 5px;"></select>
+            <button type="button" onclick="backupBrowserRefresh()" style="background: #1e293b; color: #cbd5e1; border: 1px solid #475569; padding: 5px 10px; border-radius: 5px; font-size: 0.82em; cursor: pointer;">🔄 새로고침</button>
+        </div>
+
+        <!-- 빠른 이동 바로가기 (로컬 모드 전용) -->
+        <div id="backupBrowserShortcuts" style="display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 8px;"></div>
+
+        <!-- 현재 경로 및 상위 폴더 이동 -->
+        <div style="display: flex; align-items: center; gap: 6px; background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 7px 10px; margin-bottom: 10px;">
+            <button type="button" onclick="backupBrowserGoUp()" style="background: #21262d; color: #fff; border: 1px solid #444; padding: 4px 9px; border-radius: 4px; font-size: 0.84em; font-weight: bold; cursor: pointer;">⬆️ 상위</button>
+            <span id="backupBrowserCurrentPath" style="flex: 1; font-size: 0.88em; color: #ffeb3b; font-weight: bold; word-break: break-all;">/</span>
+        </div>
+
+        <!-- 하위 폴더 / 파일 목록 -->
+        <div id="backupBrowserList" style="background: #0d1117; border: 1px solid #30363d; border-radius: 8px; height: 260px; overflow-y: auto; padding: 6px; margin-bottom: 10px;">
+            <p style="color: #888; text-align: center; padding: 20px;">폴더 목록을 불러오는 중...</p>
+        </div>
+
+        <!-- 새 하위 폴더 생성 -->
+        <div style="display: flex; gap: 6px; align-items: center; margin-bottom: 12px;">
+            <input type="text" id="backupBrowserNewFolderInput" placeholder="새 하위 폴더 이름 (예: 4ball_championship_backup)" style="flex: 1; padding: 7px 10px; background: #0d1117; color: #fff; border: 1px solid #30363d; border-radius: 6px; font-size: 0.88em;">
+            <button type="button" onclick="backupBrowserCreateFolder()" style="background: #334155; color: #fff; border: 1px solid #475569; padding: 7px 12px; border-radius: 6px; font-size: 0.85em; font-weight: bold; cursor: pointer; white-space: nowrap;">➕ 새 폴더 생성</button>
+        </div>
+
+        <!-- 하단 확정 버튼 -->
+        <div style="display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid #30363d; padding-top: 10px;">
+            <button type="button" onclick="closeBackupFolderBrowser()" style="background: #334155; color: #fff; padding: 8px 14px; border-radius: 6px; font-weight: bold; cursor: pointer;">취소</button>
+            <button type="button" id="backupBrowserSelectBtn" onclick="backupBrowserSelectCurrent()" style="background: #00e676; color: #000; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;">✅ 이 경로 선택</button>
+        </div>
+    </div>
+</div>

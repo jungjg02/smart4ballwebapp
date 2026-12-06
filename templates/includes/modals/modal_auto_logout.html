@@ -1,0 +1,20 @@
+<!-- 자동 로그아웃 카운트다운 모달 (경기 종료 후) -->
+<div id="autoLogoutModalOverlay" class="overlay" style="display: none; z-index: 4500; background: rgba(0,0,0,0.9);">
+    <div class="modal-container" style="max-width: 400px; text-align: center; border: 2px solid #f44336; background: #1a1a1a;">
+        <div style="font-size: 2.5em; margin-bottom: 10px;">👋</div>
+        <h2 style="color: #f44336; font-size: 1.6em; margin-bottom: 15px;">경기가 모두 종료되었습니다!</h2>
+        <p style="color: #ccc; font-size: 1.05em; margin-bottom: 20px; line-height: 1.4;">
+            다음 대기 손님을 위해 점수판이 닫히고<br>
+            <strong>잠시 후 자동으로 로그아웃</strong> 처리됩니다.
+        </p>
+        <div id="autoLogoutTimerDisplay" style="font-size: 5em; font-weight: bold; color: #ffeb3b; margin-bottom: 25px;">30</div>
+        <div style="display: flex; gap: 10px; justify-content: center;">
+            <button type="button" onclick="executeAutoLogout()" style="flex: 1; background: #f44336; color: #fff; padding: 14px; font-size: 1.05em; border-radius: 6px; font-weight: bold; border: none; cursor: pointer;">
+                즉시 로그아웃
+            </button>
+            <button type="button" onclick="cancelAutoLogout()" style="flex: 1; background: #444; color: #fff; padding: 14px; font-size: 1.05em; border-radius: 6px; font-weight: bold; border: none; cursor: pointer;">
+                취소 (머무르기)
+            </button>
+        </div>
+    </div>
+</div>

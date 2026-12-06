@@ -1,0 +1,134 @@
+/* == style.css 분할: 03_tabs.css (원본 165-289행) == */
+/* 탭 UI 스타일 */
+.tab-container { margin-bottom: 20px; }
+.tab-buttons { display: flex; gap: 10px; border-bottom: 2px solid #333; padding-bottom: 10px; overflow-x: auto; }
+.tab-btn { background: #2a2a2a; border: none; padding: 10px 20px; color: #aaa; cursor: pointer; border-radius: 8px 8px 0 0; font-weight: bold; }
+.tab-btn.active { background: var(--accent); color: #000; }
+.tab-content { display: none; padding-top: 15px; }
+.tab-content.active { display: block; }
+
+/* == 탭 버튼 드래그 순서 변경 (tab_drag.js) == */
+/* 기존 탭 스타일 변경 없음. 아래는 드래그 전용 추가 스타일. */
+.tab-buttons .tab-btn { cursor: grab; }
+.tab-btn.tab-dragging { opacity: 0.45; cursor: grabbing; }
+/* 삽입 위치 표시: box-shadow라 레이아웃이 밀리지 않음 */
+.tab-btn.tab-drag-insert-before { box-shadow: -3px 0 0 var(--accent, #38bdf8); }
+.tab-btn.tab-drag-insert-after { box-shadow: 3px 0 0 var(--accent, #38bdf8); }
+
+.player-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 10px;
+    max-height: 250px;
+    overflow-y: auto;
+    padding: 10px;
+    background: #181818;
+    border-radius: 8px;
+    margin-bottom: 15px;
+}
+
+.player-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #2a2a2a;
+    padding: 8px 12px;
+    border-radius: 6px;
+}
+
+.player-item label {
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-grow: 1;
+    font-size: 0.9em;
+}
+
+.btn-del {
+    background: none;
+    border: none;
+    color: #ff5252;
+    font-weight: bold;
+    cursor: pointer;
+    padding: 2px 6px;
+}
+
+.bracket {
+    display: flex;
+    gap: 20px;
+    overflow-x: auto;
+    padding: 10px 0;
+}
+
+.round {
+    min-width: 280px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+}
+
+.match {
+    background: #2a2a2a;
+    border-radius: 8px;
+    padding: 12px;
+    margin: 10px 0;
+    border-left: 4px solid #555;
+    position: relative;
+}
+
+.match.completed {
+    border-left-color: #888;
+    opacity: 0.8;
+}
+
+.match.active {
+    border-left-color: var(--accent);
+    background: #253328;
+}
+
+.match.waiting {
+    border-left-color: #ff9800;
+}
+
+.match-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85em;
+    color: var(--text-sub);
+    margin-bottom: 6px;
+}
+
+.table-badge {
+    background: #00e676;
+    color: #000;
+    font-weight: bold;
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+.player {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 6px 0;
+    font-size: 1.05em;
+}
+
+.player.winner {
+    color: var(--accent);
+    font-weight: bold;
+}
+
+.btn-open-score {
+    width: 100%;
+    margin-top: 8px;
+    padding: 8px;
+    background: #2196F3;
+    color: #fff;
+    border-radius: 6px;
+    font-weight: bold;
+    cursor: pointer;
+    border: none;
+}
+

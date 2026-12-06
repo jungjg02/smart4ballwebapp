@@ -174,8 +174,8 @@ def merge_files_by_chars(source_folder, output_folder, max_chars=300_000):
     flush_batch()
 
 if __name__ == "__main__":
-    SOURCE_DIR = "/volume1/docker/ff/command/4ball_championship"
-    OUTPUT_DIR = "/volume1/docker/ff/command/4ball_championship/merged_txt"
+    SOURCE_DIR = "/volume1/docker/ff/command/4ball_webapp"
+    OUTPUT_DIR = "/volume1/docker/ff/command/4ball_webapp/merged_txt"
 
     # 사용할 AI 서비스에 맞춰 MAX_CHARS 값을 조정하세요
     MAX_CHARS = 300_000

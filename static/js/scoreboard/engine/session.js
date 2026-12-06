@@ -1,0 +1,358 @@
+// static/js/scoreboard/engine/session.js
+// [분할] 원본: static/js/scoreboard_engine_core.js (L491–L840) — 로직 변경 없음, 함수 단위 이동만 수행.
+// 그룹: player-id/session/last-played
+
+// 선수 영구 고유번호(players.id) 안전 조회 헬퍼 (게스트·기본명·팀명 제외, 시작 전 닉네임 교체 시 구 ID 잔존 방어)
+function resolveScoreboardPlayerId(playerName, clubName = '', isGuest = false, explicitId = null) {
+    const cleanName = String(playerName || '').trim();
+    if (
+        !cleanName ||
+        isGuest ||
+        cleanName.includes('(게스트)') ||
+        cleanName === 'BYE' ||
+        cleanName === '무승부' ||
+        cleanName.startsWith('A팀(') ||
+        cleanName.startsWith('B팀(') ||
+        /^선수\d+$/.test(cleanName) ||
+        /(외\s*\d+명|\d+인\s*개인전)/.test(cleanName)
+    ) {
+        return null;
+    }
+
+    const list = (typeof cachedPlayers !== 'undefined' && Array.isArray(cachedPlayers)) ? cachedPlayers : [];
+    if (list.length === 0) {
+        const parsedExplicit = parseInt(explicitId, 10);
+        return (!isNaN(parsedExplicit) && parsedExplicit > 0) ? parsedExplicit : null;
+    }
+
+    const cleanClub = String(clubName || '').trim();
+    const validClub = (cleanClub && cleanClub !== 'ALL' && cleanClub !== '전체 통합 대회') ? cleanClub : '';
+
+    // 1. explicitId가 전달된 경우, cachedPlayers 상 현재 이름(또는 과거 이름)이 일치할 때만 신뢰
+    if (explicitId !== null && explicitId !== undefined && explicitId !== '') {
+        const numId = parseInt(explicitId, 10);
+        if (!isNaN(numId) && numId > 0) {
+            const byId = list.find(p => p && p.id != null && Number(p.id) === numId);
+            if (byId) {
+                const nameMatches = (String(byId.name || '').trim() === cleanName) ||
+                    (Array.isArray(byId.former_names) && byId.former_names.some(fn => String(fn || '').trim() === cleanName));
+                if (nameMatches) {
+                    return numId;
+                }
+            }
+        }
+    }
+
+    // 2. 소속 동호회 + 현재 이름 정확 일치 우선
+    if (validClub) {
+        const sameClub = list.find(p => p && p.id != null && String(p.club || '').trim() === validClub && String(p.name || '').trim() === cleanName);
+        if (sameClub) return Number(sameClub.id);
+    }
+
+    // 3. 전체 등록 선수 중 유일 이름 일치
+    const allSameName = list.filter(p => p && p.id != null && String(p.name || '').trim() === cleanName);
+    if (allSameName.length === 1) {
+        return Number(allSameName[0].id);
+    }
+
+    // 4. 소속 동호회 + 과거 이름 이력 일치
+    if (validClub) {
+        const sameClubFormer = list.find(p =>
+            p && p.id != null && String(p.club || '').trim() === validClub &&
+            Array.isArray(p.former_names) && p.former_names.some(fn => String(fn || '').trim() === cleanName)
+        );
+        if (sameClubFormer) return Number(sameClubFormer.id);
+    }
+
+    // 5. 전체 등록 선수 중 유일 과거 이름 일치
+    const allFormer = list.filter(p =>
+        p && p.id != null &&
+        Array.isArray(p.former_names) && p.former_names.some(fn => String(fn || '').trim() === cleanName)
+    );
+    if (allFormer.length === 1) {
+        return Number(allFormer[0].id);
+    }
+
+    return null;
+}
+
+function parseNameHandicap(str) {
+    if (typeof str === 'object' && str !== null) {
+        const rawPid = str.player_id !== undefined ? str.player_id : str.id;
+        const parsedPid = (rawPid !== null && rawPid !== undefined && rawPid !== '') ? parseInt(rawPid, 10) : null;
+        return {
+            player_id: (!isNaN(parsedPid) && parsedPid > 0) ? parsedPid : null,
+            name: str.name || '게스트',
+            handicap: parseInt(str.handicap, 10) || 100,
+            isGuest: !!str.isGuest
+        };
+    }
+    let match = String(str).match(/^(.*?)\((\d+)\)$/);
+    return match
+        ? { player_id: null, name: match[1], handicap: parseInt(match[2], 10), isGuest: false }
+        : { player_id: null, name: str, handicap: 100, isGuest: false };
+}
+
+function getDefaultInningLimitByHandicaps(playersList, ruleOverride = null) {
+    // 모든 경기의 기본 이닝 제한을 '무제한(0)'으로 설정 (필요 시 설정 메뉴에서 수동 변경 가능)
+    return 0;
+}
+
+function changeSbInningLimit(val) {
+    let newLimit = parseInt(val, 10);
+    if (isNaN(newLimit) || newLimit < 0) newLimit = 0;
+
+    sbState.inningLimit = newLimit;
+    let label = newLimit > 0 ? `${newLimit}이닝 제한` : '무제한';
+    recordAction(`이닝 제한 변경: ${label}`);
+    speak(`이닝 제한이 ${label}으로 변경되었습니다.`);
+    if (typeof updateScoreboardUI === 'function') updateScoreboardUI();
+
+    if (newLimit > 0 && sbState.inning > newLimit) {
+        if (confirm(`⚠️ 현재 진행 이닝(${sbState.inning}이닝)이 설정한 제한 이닝(${newLimit}이닝)을 초과했습니다.\n즉시 경기를 종료하고 백분율로 승자를 판정하시겠습니까?`)) {
+            assignRemainingRanksByPercentage();
+            if (typeof saveAndFinish === 'function') saveAndFinish(false, true);
+        }
+    }
+}
+
+function saveSession() {
+    if (window.isSimulationMode) return;
+    localStorage.setItem('active_match_session', JSON.stringify({
+        rIdx: currentRIdx,
+        mIdx: currentMIdx,
+        activeClubContext: activeClubContext,
+        activeTableNoContext: activeTableNoContext,
+        sbState: sbState,
+        proMatchElapsedSeconds: proMatchElapsedSeconds,
+        shotClockLimit: (typeof shotClockLimit !== 'undefined') ? shotClockLimit : 25
+    }));
+}
+
+function checkSavedSession() {
+    let saved = localStorage.getItem('active_match_session');
+    if (!saved) return;
+
+    try {
+        let parsed = JSON.parse(saved);
+        const isTourneySession = Boolean(
+            parsed?.sbState?.isTournamentTableMatch || parsed?.sbState?.matchType === 'tournament'
+        );
+
+        const restoreSession = () => {
+            if (confirm('이전에 진행 중이던 점수판 히스토리가 존재합니다. 복원하시겠습니까?')) {
+                clearFinishSaveTimer();
+                if (typeof resetScoreboardWindowedMode === 'function') resetScoreboardWindowedMode();
+                enterFullscreen();
+                currentRIdx = parsed.rIdx;
+                currentMIdx = parsed.mIdx;
+                activeClubContext = parsed.activeClubContext;
+                activeTableNoContext = parsed.activeTableNoContext;
+                sbState = parsed.sbState;
+                sbState.matchFinished = false;
+                if (!sbState.openingTurn) {
+                    const whiteIdx = Array.isArray(sbState.players) ? sbState.players.findIndex(p => p && p.ball === 'white') : -1;
+                    sbState.openingTurn = whiteIdx >= 0 ? (whiteIdx + 1) : (sbState.turn || 1);
+                }
+                if (!sbState.customRuleConfig && sbState.gameRule && typeof getCustomGameRuleById === 'function') {
+                    sbState.customRuleConfig = getCustomGameRuleById(sbState.gameRule) || null;
+                }
+                const restoreClubHint = activeClubContext || sbState.tournamentClubName || '';
+                if (Array.isArray(sbState.players)) {
+                    sbState.players.forEach(p => {
+                        p.player_id = resolveScoreboardPlayerId(p.name, restoreClubHint, !!p.isGuest, p.player_id);
+                        if (p.rank === undefined) p.rank = 0;
+                        if (p.elapsedSeconds === undefined) p.elapsedSeconds = 0;
+                        if (p.timeExtensionsRemaining === undefined) {
+                            p.timeExtensionsRemaining = sbState.customRuleConfig ? (parseInt(sbState.customRuleConfig.time_ext_count, 10) || 0) : 0;
+                        }
+                        if (sbState.gameRule === '2p_4ball_100') {
+                            p.target = 100;
+                        } else if (sbState.customRuleConfig) {
+                            if (sbState.customRuleConfig.handicap_mode === 'n_ball') {
+                                p.target = Math.max(1, parseInt(sbState.customRuleConfig.n_ball_target, 10) || 100);
+                            } else if (sbState.customRuleConfig.handicap_mode === 'unlimited') {
+                                p.target = 999999;
+                            }
+                        }
+                    });
+                }
+                proMatchElapsedSeconds = parseInt(parsed.proMatchElapsedSeconds, 10) || 0;
+                if (typeof shotClockLimit !== 'undefined') {
+                    if (sbState.customRuleConfig && sbState.customRuleConfig.shot_clock_enabled === false) {
+                        shotClockLimit = 0;
+                    } else {
+                        shotClockLimit = (parsed.shotClockLimit !== undefined) ? parsed.shotClockLimit : 25;
+                    }
+                }
+                if (!sbState.inningHistoryStack) sbState.inningHistoryStack = [];
+                if (!sbState.bankingQueue) sbState.bankingQueue = [];
+                if (sbState.bankingCompleted === undefined) {
+                    sbState.bankingCompleted = (sbState.inning > 1 || sbState.players.some(p => p.score !== 0 || (p.history && p.history.length > 0)));
+                }
+                if (sbState.isMatchStarted === undefined) {
+                    sbState.isMatchStarted = Boolean(sbState.bankingCompleted);
+                }
+                if (!sbState.matchType) sbState.matchType = 'official';
+                if (sbState.inningLimit === undefined || sbState.inningLimit === null) {
+                    sbState.inningLimit = getDefaultInningLimitByHandicaps(sbState.players, sbState.gameRule);
+                }
+                enforceMultiPlayerBallOrder();
+                document.getElementById('scoreModal').style.display = 'flex';
+                if (typeof updateScoreboardUI === 'function') updateScoreboardUI();
+                enterFullscreen();
+                if (typeof stopIdleTimer === 'function') stopIdleTimer();
+                if (typeof resetMatchInactivityTimer === 'function') resetMatchInactivityTimer();
+
+                const activeTimeLimitSec = getActiveMatchTimeLimitSec();
+                if (sbState.isMatchStarted) {
+                    if (activeTimeLimitSec > 0 && proMatchElapsedSeconds >= activeTimeLimitSec) {
+                        handleMatchTimeLimitReached();
+                    } else {
+                        startProMatchClock();
+                        if (typeof resetShotClock === 'function') resetShotClock();
+                    }
+                } else {
+                    stopProMatchClock();
+                    if (typeof stopShotClock === 'function') stopShotClock();
+                }
+            } else {
+                localStorage.removeItem('active_match_session');
+            }
+        };
+
+        if (isTourneySession && parsed.activeClubContext && parsed.activeTableNoContext) {
+            const qs = new URLSearchParams({
+                club_name: parsed.activeClubContext,
+                table_no: String(parsed.activeTableNoContext),
+                _ts: String(Date.now())
+            });
+            fetch(`/api/tournament/assigned_match?${qs.toString()}`, { cache: 'no-store' })
+                .then(r => r.json())
+                .then(res => {
+                    if (res && res.assigned === true) {
+                        restoreSession();
+                    } else {
+                        localStorage.removeItem('active_match_session');
+                    }
+                })
+                .catch(() => restoreSession());
+        } else {
+            restoreSession();
+        }
+    } catch (e) {
+        localStorage.removeItem('active_match_session');
+    }
+}
+
+function recordAction(desc) {
+    if (window.isSimulationMode) return;
+    let time = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    let p1Scr = sbState.players[0] ? sbState.players[0].score : 0;
+    let p2Scr = sbState.players[1] ? sbState.players[1].score : 0;
+    sbState.actionHistory.unshift({
+        time: time,
+        inning: sbState.inning,
+        desc: desc,
+        p1Score: p1Scr,
+        p2Score: p2Scr
+    });
+    saveSession();
+}
+
+// =========================================================================
+// 2. 경기 시작 및 점수판 열기/닫기 (사용자 정의 경기방식 · 당구대 배정 대회 매치 포함)
+// =========================================================================
+
+function saveLastPlayedPlayersForClub(clubName, tableNo, playersList) {
+    if (window.isSimulationMode || !clubName || !Array.isArray(playersList) || playersList.length === 0) return;
+    const validPlayers = playersList
+        .map(p => ({
+            player_id: resolveScoreboardPlayerId(p.name, clubName, Boolean(p.isGuest), p.player_id),
+            name: String(p.name || '').trim(),
+            handicap: Math.max(1, parseInt(p.handicap, 10) || 100),
+            isGuest: Boolean(p.isGuest)
+        }))
+        .filter(p => p.name && !/^선수\d+$/.test(p.name));
+
+    if (validPlayers.length === 0) return;
+
+    try {
+        if (tableNo) {
+            localStorage.setItem(`billiards_last_players_${clubName}_${tableNo}`, JSON.stringify(validPlayers));
+        }
+        localStorage.setItem(`billiards_last_players_${clubName}`, JSON.stringify(validPlayers));
+    } catch (e) {}
+}
+
+function loadLastPlayedPlayersFromStorage(clubName, tableNo) {
+    if (!clubName) return [];
+    const keys = [];
+    if (tableNo) keys.push(`billiards_last_players_${clubName}_${tableNo}`);
+    keys.push(`billiards_last_players_${clubName}`);
+
+    for (const k of keys) {
+        try {
+            const raw = localStorage.getItem(k);
+            if (!raw) continue;
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+                return parsed
+                    .filter(item => item && item.name && !/^선수\d+$/.test(String(item.name).trim()))
+                    .map(item => ({
+                        player_id: (item.player_id !== null && item.player_id !== undefined && item.player_id !== '')
+                            ? (parseInt(item.player_id, 10) || null)
+                            : null,
+                        name: String(item.name).trim(),
+                        handicap: Math.max(1, parseInt(item.handicap, 10) || 100),
+                        isGuest: Boolean(item.isGuest || String(item.name).includes('(게스트)'))
+                    }));
+            }
+        } catch (e) {}
+    }
+    return [];
+}
+
+function extractPlayersFromHistoryRow(matchRow) {
+    if (!matchRow) return [];
+    const p1Raw = String(matchRow.p1_name || '').trim();
+    const p2Raw = String(matchRow.p2_name || '').trim();
+    const p1Hc = Math.max(1, parseInt(matchRow.p1_handicap, 10) || 100);
+    const p2Hc = Math.max(1, parseInt(matchRow.p2_handicap, 10) || 100);
+
+    // 2:2 팀전('A팀(홍길동, 김철수)' vs 'B팀(이영희, 박민수)') 파싱
+    const teamAMatch = p1Raw.match(/^A팀\((.+?),\s*(.+?)\)$/);
+    const teamBMatch = p2Raw.match(/^B팀\((.+?),\s*(.+?)\)$/);
+    if (teamAMatch && teamBMatch) {
+        return [
+            { player_id: null, name: teamAMatch[1].trim(), handicap: 100, isGuest: teamAMatch[1].includes('(게스트)') },
+            { player_id: null, name: teamBMatch[1].trim(), handicap: 100, isGuest: teamBMatch[1].includes('(게스트)') },
+            { player_id: null, name: teamAMatch[2].trim(), handicap: 100, isGuest: teamAMatch[2].includes('(게스트)') },
+            { player_id: null, name: teamBMatch[2].trim(), handicap: 100, isGuest: teamBMatch[2].includes('(게스트)') }
+        ].filter(item => item.name && !/^선수\d+$/.test(item.name));
+    }
+
+    const result = [];
+    if (p1Raw && p1Raw !== 'BYE' && !/^선수\d+$/.test(p1Raw)) {
+        result.push({
+            player_id: matchRow.p1_id != null ? Number(matchRow.p1_id) : null,
+            name: p1Raw,
+            handicap: p1Hc,
+            isGuest: p1Raw.includes('(게스트)')
+        });
+    }
+    if (p2Raw && p2Raw !== 'BYE' && !/^선수\d+$/.test(p2Raw) && !p2Raw.includes('외 ') && !p2Raw.includes('인 개인전')) {
+        result.push({
+            player_id: matchRow.p2_id != null ? Number(matchRow.p2_id) : null,
+            name: p2Raw,
+            handicap: p2Hc,
+            isGuest: p2Raw.includes('(게스트)')
+        });
+    }
+    return result;
+}
+
+// 전역 바인딩 (원본 파일 말미에서 이동 — 순서·이름 변경 없음)
+window.resolveScoreboardPlayerId = resolveScoreboardPlayerId;
+window.saveLastPlayedPlayersForClub = saveLastPlayedPlayersForClub;
+window.loadLastPlayedPlayersFromStorage = loadLastPlayedPlayersFromStorage;

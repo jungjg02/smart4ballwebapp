@@ -1,0 +1,15 @@
+<!-- 장기 방치(미사용) 경고 모달 -->
+<div id="inactivityWarningOverlay" class="overlay" style="display: none; z-index: 4600; background: rgba(0,0,0,0.9);">
+    <div class="modal-container" style="max-width: 400px; text-align: center; border: 2px solid #ff9800; background: #1a1a1a;">
+        <div style="font-size: 2.5em; margin-bottom: 10px;">⚠️</div>
+        <h2 style="color: #ff9800; font-size: 1.6em; margin-bottom: 15px;">장기간 방치 알림</h2>
+        <p id="inactivityWarningText" style="color: #ccc; font-size: 1.05em; margin-bottom: 20px; line-height: 1.4;">
+            일정 시간 동안 화면 터치가 감지되지 않아<br>
+            곧 <strong>자동 로그아웃</strong> 됩니다.
+        </p>
+        <div id="inactivityTimerDisplay" style="font-size: 5em; font-weight: bold; color: #ffeb3b; margin-bottom: 25px;">60</div>
+        <button type="button" onclick="cancelInactivityWarning()" style="width: 100%; background: #2196F3; color: #fff; padding: 15px; font-size: 1.1em; border-radius: 6px; font-weight: bold; border: none; cursor: pointer;">
+            화면 계속 켜두기
+        </button>
+    </div>
+</div>

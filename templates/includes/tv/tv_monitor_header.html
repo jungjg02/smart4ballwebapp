@@ -1,0 +1,13 @@
+<!-- templates/includes/tv/tv_monitor_header.html (tv_monitor.html 상단 헤더 분할) -->
+    <div class="header">
+        <div class="header-title">
+            <span id="clubTitle">👑 {{ club_name or '광주당구모임' }} 실시간 멀티 테이블 모니터링</span>
+            <span class="live-badge">LIVE</span>
+        </div>
+        <div class="header-status">
+            <span id="currentClock">00:00:00</span>
+            <span id="activeCount">진행 중: 0대</span>
+            <button type="button" class="logout-btn" onclick="logoutMonitor()" title="모니터링 종료 및 로그아웃">🚪 로그아웃</button>
+            <button type="button" class="close-btn" onclick="closeMonitor()" title="모니터링 화면 닫기">✕ 닫기</button>
+        </div>
+    </div>

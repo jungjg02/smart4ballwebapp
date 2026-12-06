@@ -1,0 +1,269 @@
+<!-- 1. 사용자 정의 경기방식(룰) 생성 및 다른 이름으로 저장 카드 -->
+<div class="card" data-settings-card="custom_game_rules" data-default-open="false" style="border: 2px solid #00e676; background: #141c18;">
+    <div class="settings-card-header">
+        <h2 style="color: #00e676;">🎯 사용자 정의 경기방식(룰) 생성 및 관리</h2>
+        <div class="settings-card-header-right">
+            <span id="cgrEditingBadge" style="background: rgba(0, 230, 118, 0.16); color: #00e676; border: 1px solid #00e676; font-size: 0.82em; font-weight: bold; padding: 3px 10px; border-radius: 12px;">
+                새 경기방식 작성 중
+            </span>
+            <span class="settings-card-toggle-pill">▶ 숨김</span>
+        </div>
+    </div>
+    <div class="settings-card-body">
+        <p style="color: #bbb; font-size: 0.9em; margin-bottom: 12px; line-height: 1.5;">
+            원하는 경기 인원수, 4구/3구 유형, 마무리 쿠션, 핸디 방식, 샷클락, 제어판 위치, 마지막화면 자동 캡쳐, 음성 안내 메시지를 세부 설정한 뒤 <strong>[💾 다른 이름으로 저장]</strong>을 누르면 당구대 및 사용자 ID의 <strong>경기방식</strong> 목록에 즉시 추가됩니다.
+        </p>
+
+        <!-- 저장된 사용자 정의 경기방식 목록 -->
+        <div style="background: #0e1419; border: 1px solid #2b3831; border-radius: 8px; padding: 10px; margin-bottom: 14px;">
+            <div style="font-size: 0.86em; color: #00e676; font-weight: bold; margin-bottom: 8px;">📋 저장된 사용자 정의 경기방식 목록 (클릭 시 불러오기/수정)</div>
+            <div id="customGameRulesList" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px;">
+                <p style="color: #888; font-size: 0.85em; margin: 4px 0;">저장된 사용자 정의 경기방식이 없습니다.</p>
+            </div>
+        </div>
+
+        <input type="hidden" id="cgrEditingRuleId" value="">
+
+        <!-- 상세 설정 그리드 -->
+        <div class="cgr-builder-grid">
+            <!-- 블록 1: 경기명 / 경기설명 -->
+            <div class="cgr-section-box">
+                <div class="cgr-section-title">1️⃣ 기본 경기 정보</div>
+                <div class="cgr-field-col">
+                    <label class="cgr-label">경기명 (경기방식에 표시될 이름)</label>
+                    <input type="text" id="cgrNameInput" value="config" placeholder="예: 주말 3구 30분전, 100알 내기" style="width: 100%; box-sizing: border-box; font-weight: bold; color: #38bdf8;">
+                </div>
+                <div class="cgr-field-col" style="margin-top: 8px;">
+                    <label class="cgr-label">경기설명</label>
+                    <input type="text" id="cgrDescInput" value="사용자가 원하는대로 설정을 변경하며 즐기는 경기" placeholder="경기 방식에 대한 간단한 설명" style="width: 100%; box-sizing: border-box;">
+                </div>
+            </div>
+
+            <!-- 블록 2: 인원수 / 유형 / 마무리 쿠션 -->
+            <div class="cgr-section-box">
+                <div class="cgr-section-title">2️⃣ 인원 · 유형 · 마무리 쿠션</div>
+                <div class="cgr-row">
+                    <span class="cgr-label">경기 인원수</span>
+                    <div class="cgr-seg-group" data-cgr-group="player_count">
+                        <button type="button" class="cgr-seg-btn active" data-val="2" onclick="selectCgrSegment('player_count', '2')">2인</button>
+                        <button type="button" class="cgr-seg-btn" data-val="3" onclick="selectCgrSegment('player_count', '3')">3인</button>
+                        <button type="button" class="cgr-seg-btn" data-val="4" onclick="selectCgrSegment('player_count', '4')">4인</button>
+                    </div>
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">경기 유형</span>
+                    <div class="cgr-seg-group" data-cgr-group="game_type">
+                        <button type="button" class="cgr-seg-btn active" data-val="4ball" onclick="selectCgrSegment('game_type', '4ball')">4구</button>
+                        <button type="button" class="cgr-seg-btn" data-val="3ball" onclick="selectCgrSegment('game_type', '3ball')">3구</button>
+                    </div>
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">마무리 3쿠션 수</span>
+                    <input type="number" id="cgrC3Input" value="1" min="0" max="10" style="width: 75px; text-align: center; font-weight: bold; color: #00e676;">
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">마무리 뱅크샷 수</span>
+                    <input type="number" id="cgrBankInput" value="0" min="0" max="10" style="width: 75px; text-align: center; font-weight: bold; color: #ff9800;">
+                </div>
+            </div>
+
+            <!-- 블록 3: 경기 핸디 및 점수판 표시 옵션 -->
+            <div class="cgr-section-box">
+                <div class="cgr-section-title">3️⃣ 경기 핸디 및 화면 표시 옵션</div>
+                <div class="cgr-row">
+                    <span class="cgr-label">경기 핸디</span>
+                    <div class="cgr-seg-group" data-cgr-group="handicap_mode">
+                        <button type="button" class="cgr-seg-btn active" data-val="player" onclick="selectCgrSegment('handicap_mode', 'player')">선수핸디</button>
+                        <button type="button" class="cgr-seg-btn" data-val="n_ball" onclick="selectCgrSegment('handicap_mode', 'n_ball')">N-알</button>
+                        <button type="button" class="cgr-seg-btn" data-val="unlimited" onclick="selectCgrSegment('handicap_mode', 'unlimited')">무제한</button>
+                    </div>
+                </div>
+                <div id="cgrNBallRow" class="cgr-row" style="display: none;">
+                    <span class="cgr-label" style="color: #ffeb3b;">🎯 N-알 목표 점수</span>
+                    <div style="display: flex; align-items: center; gap: 5px;">
+                        <input type="number" id="cgrNBallTargetInput" value="100" min="1" max="1000" style="width: 80px; text-align: center; font-weight: bold; color: #ffeb3b;">
+                        <span style="font-size: 0.85em; color: #aaa;">알(점)</span>
+                    </div>
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">남은점수 표시</span>
+                    <div class="cgr-seg-group" data-cgr-group="show_remaining">
+                        <button type="button" class="cgr-seg-btn active" data-val="true" onclick="selectCgrSegment('show_remaining', 'true')">사용</button>
+                        <button type="button" class="cgr-seg-btn" data-val="false" onclick="selectCgrSegment('show_remaining', 'false')">사용안함</button>
+                    </div>
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">선수경기시간 표시</span>
+                    <div class="cgr-seg-group" data-cgr-group="show_player_time">
+                        <button type="button" class="cgr-seg-btn" data-val="true" onclick="selectCgrSegment('show_player_time', 'true')">사용</button>
+                        <button type="button" class="cgr-seg-btn active" data-val="false" onclick="selectCgrSegment('show_player_time', 'false')">사용안함</button>
+                    </div>
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">득점율 표시</span>
+                    <div class="cgr-seg-group" data-cgr-group="show_scoring_rate">
+                        <button type="button" class="cgr-seg-btn" data-val="true" onclick="selectCgrSegment('show_scoring_rate', 'true')">사용</button>
+                        <button type="button" class="cgr-seg-btn active" data-val="false" onclick="selectCgrSegment('show_scoring_rate', 'false')">사용안함</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 블록 4: 경기 시간제한 및 샷 시간제한 -->
+            <div class="cgr-section-box">
+                <div class="cgr-section-title">4️⃣ 경기 시간제한 · 샷 시간제한</div>
+                <div class="cgr-row">
+                    <span class="cgr-label">경기 시간제한</span>
+                    <div class="cgr-seg-group" data-cgr-group="match_time_limit_enabled">
+                        <button type="button" class="cgr-seg-btn" data-val="true" onclick="selectCgrSegment('match_time_limit_enabled', 'true')">사용</button>
+                        <button type="button" class="cgr-seg-btn active" data-val="false" onclick="selectCgrSegment('match_time_limit_enabled', 'false')">사용안함</button>
+                    </div>
+                </div>
+                <div id="cgrMatchTimeMinutesRow" class="cgr-row" style="display: none;">
+                    <span class="cgr-label" style="color: #ffeb3b;">⏳ 경기 제한시간(분)</span>
+                    <div style="display: flex; align-items: center; gap: 5px;">
+                        <input type="number" id="cgrMatchTimeMinutesInput" value="40" min="1" max="300" style="width: 75px; text-align: center; font-weight: bold; color: #ffeb3b;">
+                        <span style="font-size: 0.85em; color: #aaa;">분</span>
+                    </div>
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">샷 시간제한</span>
+                    <div class="cgr-seg-group" data-cgr-group="shot_clock_enabled">
+                        <button type="button" class="cgr-seg-btn active" data-val="true" onclick="selectCgrSegment('shot_clock_enabled', 'true')">사용</button>
+                        <button type="button" class="cgr-seg-btn" data-val="false" onclick="selectCgrSegment('shot_clock_enabled', 'false')">사용안함</button>
+                    </div>
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">제한 시간(초)</span>
+                    <input type="number" id="cgrShotClockSecInput" value="40" min="5" max="300" style="width: 75px; text-align: center; font-weight: bold; color: #38bdf8;">
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">마무리 제한 시간(초)</span>
+                    <input type="number" id="cgrFinishShotClockSecInput" value="40" min="5" max="300" style="width: 75px; text-align: center; font-weight: bold; color: #ff9800;">
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">제한시간연장 갯수</span>
+                    <input type="number" id="cgrTimeExtCountInput" value="0" min="0" max="10" style="width: 75px; text-align: center; font-weight: bold;">
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">10초전 알림</span>
+                    <div class="cgr-seg-group" data-cgr-group="warn_10s">
+                        <button type="button" class="cgr-seg-btn active" data-val="true" onclick="selectCgrSegment('warn_10s', 'true')">사용</button>
+                        <button type="button" class="cgr-seg-btn" data-val="false" onclick="selectCgrSegment('warn_10s', 'false')">사용안함</button>
+                    </div>
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">5초전 알림</span>
+                    <div class="cgr-seg-group" data-cgr-group="warn_5s">
+                        <button type="button" class="cgr-seg-btn active" data-val="true" onclick="selectCgrSegment('warn_5s', 'true')">사용</button>
+                        <button type="button" class="cgr-seg-btn" data-val="false" onclick="selectCgrSegment('warn_5s', 'false')">사용안함</button>
+                    </div>
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">샷제한시간만료 알림</span>
+                    <div class="cgr-seg-group" data-cgr-group="warn_expired">
+                        <button type="button" class="cgr-seg-btn active" data-val="true" onclick="selectCgrSegment('warn_expired', 'true')">사용</button>
+                        <button type="button" class="cgr-seg-btn" data-val="false" onclick="selectCgrSegment('warn_expired', 'false')">사용안함</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 블록 5: 제어판 위치 · 시간표시 · 화면저장/캡쳐 · 득점알림 -->
+            <div class="cgr-section-box">
+                <div class="cgr-section-title">5️⃣ 제어판 위치 · 시간형식 · 화면캡쳐 · 득점알림</div>
+                <div class="cgr-row">
+                    <span class="cgr-label">게임 제어판 위치</span>
+                    <div class="cgr-seg-group" data-cgr-group="control_panel_pos">
+                        <button type="button" class="cgr-seg-btn" data-val="left" onclick="selectCgrSegment('control_panel_pos', 'left')">왼쪽</button>
+                        <button type="button" class="cgr-seg-btn active" data-val="center" onclick="selectCgrSegment('control_panel_pos', 'center')">가운데</button>
+                        <button type="button" class="cgr-seg-btn" data-val="right" onclick="selectCgrSegment('control_panel_pos', 'right')">오른쪽</button>
+                    </div>
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">시간표시형식</span>
+                    <div class="cgr-seg-group" data-cgr-group="clock_format">
+                        <button type="button" class="cgr-seg-btn" data-val="hm" onclick="selectCgrSegment('clock_format', 'hm')">시:분</button>
+                        <button type="button" class="cgr-seg-btn active" data-val="ms" onclick="selectCgrSegment('clock_format', 'ms')">분:초</button>
+                    </div>
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">경기종료시 스코어카드</span>
+                    <div class="cgr-seg-group" data-cgr-group="auto_save_scorecard">
+                        <button type="button" class="cgr-seg-btn active" data-val="true" onclick="selectCgrSegment('auto_save_scorecard', 'true')">사용</button>
+                        <button type="button" class="cgr-seg-btn" data-val="false" onclick="selectCgrSegment('auto_save_scorecard', 'false')">사용안함</button>
+                    </div>
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label" style="color: #38bdf8; font-weight: bold;">📸 마지막화면 자동 캡쳐</span>
+                    <div class="cgr-seg-group" data-cgr-group="auto_capture_final_screen">
+                        <button type="button" class="cgr-seg-btn" data-val="true" onclick="selectCgrSegment('auto_capture_final_screen', 'true')">사용</button>
+                        <button type="button" class="cgr-seg-btn active" data-val="false" onclick="selectCgrSegment('auto_capture_final_screen', 'false')">사용안함</button>
+                    </div>
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">득점알림유형</span>
+                    <div class="cgr-seg-group" data-cgr-group="score_announce_type">
+                        <button type="button" class="cgr-seg-btn active" data-val="inning" onclick="selectCgrSegment('score_announce_type', 'inning')">이닝득점수</button>
+                        <button type="button" class="cgr-seg-btn" data-val="total" onclick="selectCgrSegment('score_announce_type', 'total')">전체득점수</button>
+                    </div>
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">득점알림형식</span>
+                    <div class="cgr-seg-group" data-cgr-group="score_announce_format">
+                        <button type="button" class="cgr-seg-btn" data-val="number_unit" onclick="selectCgrSegment('score_announce_format', 'number_unit')">숫자+점</button>
+                        <button type="button" class="cgr-seg-btn active" data-val="number_only" onclick="selectCgrSegment('score_announce_format', 'number_only')">숫자만</button>
+                    </div>
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">18점 대체용어</span>
+                    <div class="cgr-seg-group" data-cgr-group="replace_18_term">
+                        <button type="button" class="cgr-seg-btn" data-val="true" onclick="selectCgrSegment('replace_18_term', 'true')">사용</button>
+                        <button type="button" class="cgr-seg-btn active" data-val="false" onclick="selectCgrSegment('replace_18_term', 'false')">사용안함</button>
+                    </div>
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">마지막 10점 알림</span>
+                    <div class="cgr-seg-group" data-cgr-group="warn_last_10">
+                        <button type="button" class="cgr-seg-btn active" data-val="true" onclick="selectCgrSegment('warn_last_10', 'true')">사용</button>
+                        <button type="button" class="cgr-seg-btn" data-val="false" onclick="selectCgrSegment('warn_last_10', 'false')">사용안함</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 블록 6: 잔여 5~1점 및 승리확정 커스텀 음성 메시지 -->
+            <div class="cgr-section-box">
+                <div class="cgr-section-title">6️⃣ 잔여 점수별 · 승리확정 음성 메시지</div>
+                <div class="cgr-row">
+                    <span class="cgr-label">마지막 5점 메시지</span>
+                    <input type="text" id="cgrMsgRem5Input" value="5 점, 남았습니다" style="width: 195px; color: #38bdf8;">
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">마지막 4점 메시지</span>
+                    <input type="text" id="cgrMsgRem4Input" value="4 점, 남았습니다" style="width: 195px; color: #38bdf8;">
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">마지막 3점 메시지</span>
+                    <input type="text" id="cgrMsgRem3Input" value="3 점, 남았습니다" style="width: 195px; color: #38bdf8;">
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">마지막 2점 메시지</span>
+                    <input type="text" id="cgrMsgRem2Input" value="2 점, 남았습니다" style="width: 195px; color: #38bdf8;">
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">마지막 1점 메시지</span>
+                    <input type="text" id="cgrMsgRem1Input" value="1 점, 남았습니다" style="width: 195px; color: #38bdf8;">
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">승리확정 메시지</span>
+                    <input type="text" id="cgrMsgWinInput" value="축하합니다" style="width: 195px; color: #00e676; font-weight: bold;">
+                </div>
+            </div>
+        </div>
+
+        <!-- 하단 저장 액션 버튼 바 -->
+        <div style="display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #2b3831;">
+            <button type="button" onclick="resetCustomRuleForm()" style="background: #334155; color: #fff; font-weight: bold; padding: 10px 14px;">🔄 기본값 초기화</button>
+            <button type="button" id="btnCgrOverwriteSave" onclick="saveCustomGameRule(false)" style="display: none; background: #2196F3; color: #fff; font-weight: bold; padding: 10px 16px;">✅ 현재 경기방식 수정 저장</button>
+            <button type="button" onclick="saveCustomGameRule(true)" style="background: #00e676; color: #000; font-weight: bold; padding: 10px 18px; font-size: 1.02em;">💾 다른 이름으로 저장 (경기방식에 추가)</button>
+        </div>
+    </div>
+</div>

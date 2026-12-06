@@ -1,0 +1,117 @@
+<!-- 10. 통합 AI · 시스템 전수 테스트 센터 (자동 전수 테스트 + 실기기 직접 점검 체크리스트) -->
+<div class="card" data-settings-card="system_diagnostics" data-default-open="false" style="border: 2px solid #00e676; background: #131e18; margin-top: 15px;">
+    <div class="settings-card-header">
+        <h2 style="color: #00e676;">🤖 통합 AI · 시스템 전수 테스트 센터 (관리자 · 실전/실수 게임 · 전체 코드 · 실기기 점검)</h2>
+        <div class="settings-card-header-right">
+            <span class="settings-card-toggle-pill">▶ 숨김</span>
+        </div>
+    </div>
+    <div class="settings-card-body">
+        <p style="color: #cbd5e1; font-size: 0.9em; margin-bottom: 12px; line-height: 1.55;">
+            시스템 관리자 기능·권한 격리(401/403), 출석·회비 정산 장부, 전적·랭킹, 토너먼트 대진, 백업·복원 방어, 전체 소스코드(.py/.js/.html/.css) 정적 스캔과 함께<br>
+            <strong>AI가 실제 경기를 진행하며 파울(-1점), 득점 오입력 취소(Undo), 턴 실수 취소, 마무리 쿠션 파울·재진입, 3·4인전 순차 순위 및 팀전·대회전 예외 상황</strong>을 일괄 검증합니다. (임시 데이터는 테스트 후 자동 원복)
+        </p>
+
+        <!-- 테스트 영역 선택 체크박스 그리드 -->
+        <div style="background: #0d1411; border: 1px solid #264234; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;">
+                <strong style="color: #6ee7b7; font-size: 0.88em;">✅ 실행할 자동 테스트 영역 선택 (기본: 전체 전수 점검)</strong>
+                <div style="display: flex; gap: 6px;">
+                    <button type="button" onclick="document.querySelectorAll('.unified-test-scope-chk').forEach(c => c.checked = true)" style="background: #1e293b; color: #00e676; border: 1px solid #00e676; padding: 3px 8px; font-size: 0.78em;">전체 선택</button>
+                    <button type="button" onclick="document.querySelectorAll('.unified-test-scope-chk').forEach(c => c.checked = false)" style="background: #1e293b; color: #94a3b8; border: 1px solid #475569; padding: 3px 8px; font-size: 0.78em;">전체 해제</button>
+                </div>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 7px; font-size: 0.85em; color: #e2e8f0;">
+                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                    <input type="checkbox" class="unified-test-scope-chk" value="ai_game" checked style="width: 15px; height: 15px;">
+                    <span>🎮 AI 실전·현장실수 게임 (파울·Undo·턴취소·다인전)</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                    <input type="checkbox" class="unified-test-scope-chk" value="db_security" checked style="width: 15px; height: 15px;">
+                    <span>🔒 DB 스키마·무결성 및 무인증 차단(401)</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                    <input type="checkbox" class="unified-test-scope-chk" value="admin_accounts" checked style="width: 15px; height: 15px;">
+                    <span>👑 관리자 CRUD·동호회 운영자 격리(403)·세션·승급</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                    <input type="checkbox" class="unified-test-scope-chk" value="live_viewer" checked style="width: 15px; height: 15px;">
+                    <span>📺 실시간 다인전·출전잠금·원격보정·TV/QR 뷰어</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                    <input type="checkbox" class="unified-test-scope-chk" value="history_ranking" checked style="width: 15px; height: 15px;">
+                    <span>📊 전적·게스트분리·수정/선택삭제·명예의 전당</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                    <input type="checkbox" class="unified-test-scope-chk" value="attendance_fee" checked style="width: 15px; height: 15px;">
+                    <span>💰 정기/일반모임 출석·동반배수·회비 정산 장부</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                    <input type="checkbox" class="unified-test-scope-chk" value="tournament" checked style="width: 15px; height: 15px;">
+                    <span>🏆 토너먼트 대진 생성·패자부활·초기화</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                    <input type="checkbox" class="unified-test-scope-chk" value="backup_config" checked style="width: 15px; height: 15px;">
+                    <span>🛡️ 환경설정·백업 DB 무결성·비정상 복원 방어</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                    <input type="checkbox" class="unified-test-scope-chk" value="static_code" checked style="width: 15px; height: 15px;">
+                    <span>🧩 전체 소스코드(.py/.js/.html/.css)·라우트 점검</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- 실행 제어 바 -->
+        <div class="form-group" style="gap: 10px; flex-wrap: wrap; align-items: center;">
+            <div style="display: flex; align-items: center; gap: 6px; background: #0d1411; border: 1px solid #2b4437; padding: 6px 10px; border-radius: 6px;">
+                <span style="font-size: 0.86em; color: #94a3b8; font-weight: bold;">AI 복합실수 스트레스 경기수:</span>
+                <input type="number" id="unifiedAiStressCount" value="30" min="10" max="200" step="10" style="width: 72px; text-align: center; font-weight: bold; color: #00e676; padding: 4px 6px;">
+                <span style="font-size: 0.84em; color: #94a3b8;">경기</span>
+            </div>
+            <button type="button" id="btnRunSystemDiagnostics" onclick="runSystemDiagnostics()" style="background: #00e676; color: #000; font-weight: bold; padding: 10px 18px; font-size: 1.02em; border-radius: 6px; cursor: pointer;">
+                🤖 통합 AI · 시스템 전수 테스트 실행
+            </button>
+            <button type="button" onclick="downloadLastSystemDiagnosticReport()" style="background: #38bdf8; color: #000; font-weight: bold; padding: 10px 15px; font-size: 0.95em; border-radius: 6px; cursor: pointer;">
+                💾 최근 진단 보고서(.txt) 다시 저장
+            </button>
+        </div>
+
+        <div id="unifiedTestLiveStatus" style="display: none; margin-top: 8px; padding: 8px 12px; border-radius: 6px; background: rgba(56, 189, 248, 0.14); border: 1px solid #38bdf8; color: #7dd3fc; font-size: 0.86em; font-weight: bold;"></div>
+
+        <!-- 실기기 직접 점검 체크리스트 (AI 자동 검증 불가 영역 · 서버/기기 동기화) -->
+        <div id="manualDeviceChecklistBox" style="margin-top: 14px; background: #0e141b; border: 1.5px solid #f59e0b; border-radius: 9px; padding: 12px 14px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;">
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <strong style="color: #fbbf24; font-size: 0.94em;">📱 실기기 직접 점검 체크리스트 (AI 검증 불가 영역)</strong>
+                    <span id="manualChecklistProgressBadge" style="background: rgba(245, 158, 11, 0.18); color: #ffeb3b; border: 1px solid #f59e0b; font-size: 0.78em; font-weight: bold; padding: 2px 9px; border-radius: 999px;">
+                        완료 0 / 12
+                    </span>
+                </div>
+                <div style="display: flex; gap: 5px; flex-wrap: wrap; align-items: center;">
+                    <button type="button" onclick="setAllManualChecklistItems(true)" style="background: #1e293b; color: #00e676; border: 1px solid #00e676; padding: 3px 8px; font-size: 0.78em; border-radius: 5px;">☑️ 전체 완료</button>
+                    <button type="button" onclick="setAllManualChecklistItems(false)" style="background: #1e293b; color: #fca5a5; border: 1px solid #ef4444; padding: 3px 8px; font-size: 0.78em; border-radius: 5px;">🔄 체크 초기화</button>
+                    <button type="button" onclick="copyManualChecklistText()" style="background: #1e293b; color: #38bdf8; border: 1px solid #38bdf8; padding: 3px 8px; font-size: 0.78em; border-radius: 5px;">📋 목록 복사</button>
+                    <button type="button" id="btnToggleManualChecklist" onclick="toggleManualChecklistVisibility()" style="background: #21262d; color: #cbd5e1; border: 1px solid #475569; padding: 3px 9px; font-size: 0.78em; border-radius: 5px;">▲ 접기</button>
+                </div>
+            </div>
+            <p style="color: #94a3b8; font-size: 0.82em; margin: 0 0 10px 0; line-height: 1.45;">
+                태블릿·스마트폰 화면 비율/절전, 실제 스피커 음성(TTS), PNG 캡쳐·OCR, 대형 TV 전광판, NAS rclone 실제 업로드처럼 <strong>AI가 코드만으로 대신 확인할 수 없는 12개 현장 점검 항목</strong>입니다. 체크 상태는 서버에 자동 저장되며 진단 보고서(<code>.txt</code>)에도 함께 기록됩니다.
+            </p>
+            <div id="manualDeviceChecklistContainer" style="display: flex; flex-direction: column; gap: 10px;"></div>
+        </div>
+
+        <!-- 통합된 대량 가상 대전 테스트 버튼 노출 옵션 (기존 별도 카드 통폐합) -->
+        <div style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed #294135; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+            <span style="font-size: 0.84em; color: #94a3b8;">
+                🧪 동호회 관제 센터 내 <strong style="color: #cbd5e1;">[1,000건 대량 가상 대전 DB 적재 테스트]</strong> 버튼 표시 여부 (실제 운영 시 숨김 권장):
+            </span>
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <select id="simTestVisibleSelect" style="width: 210px; padding: 6px 8px; font-weight: bold; color: var(--accent); font-size: 0.88em;">
+                    <option value="hide" selected>숨기기 (실제 운영 모드)</option>
+                    <option value="show">보이기 (개발/테스트 모드)</option>
+                </select>
+                <button type="button" onclick="updateSimTestVisible()" style="background: #334155; color: #fff; font-weight: bold; padding: 6px 12px; font-size: 0.86em;">저장</button>
+            </div>
+        </div>
+    </div>
+</div>

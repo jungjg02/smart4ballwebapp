@@ -1,0 +1,26 @@
+<!-- 특수목적 사용자 ID 수정 모달 (동호회 전용 운영·관리 ID / TV 실시간 모니터링 ID) -->
+<div id="editSpecialUserModal" class="overlay">
+    <div class="modal-container" style="max-width: 440px;">
+        <div class="sb-header">
+            <h3>✏️ 특수목적 사용자 ID 수정</h3>
+            <button class="btn-danger" onclick="closeEditSpecialUserModal()">닫기</button>
+        </div>
+        <input type="hidden" id="editSpecialUserId">
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 15px;">
+            <label>특수목적 ID:</label>
+            <input type="text" id="editSpecialUserIdInput" readonly style="background:#222; color:#aaa;">
+            <label>비밀번호 (변경 시에만 입력):</label>
+            <input type="password" id="editSpecialUserPasswordInput" placeholder="새 비밀번호 (비워두면 유지)">
+            <label>소속(대상) 동호회:</label>
+            <select id="editSpecialUserClubSelect" style="padding: 8px; border-radius: 6px; background: #2a2a2a; color: #ff9800; font-weight: bold; border: 1px solid #333;"></select>
+            <label>용도 (권한 목적):</label>
+            <select id="editSpecialUserPurposeSelect" style="padding: 8px; border-radius: 6px; background: #2a2a2a; color: var(--accent); font-weight: bold; border: 1px solid #333;">
+                <option value="club_admin">🏢 동호회 전용 운영·관리</option>
+                <option value="tv_monitor">📺 TV 실시간 모니터링</option>
+            </select>
+            <label>설명:</label>
+            <input type="text" id="editSpecialUserDescInput" placeholder="설명 (예: 광주모임 회장/총무, 메인 TV)">
+            <button onclick="submitEditSpecialUser()" style="margin-top: 10px; padding: 10px; background: #ff9800; color:#000; font-weight:bold; border:none; border-radius:6px; cursor:pointer;">특수목적 ID 수정 완료 💾</button>
+        </div>
+    </div>
+</div>

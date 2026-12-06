@@ -1,0 +1,28 @@
+<!-- 동호회 수정 모달 -->
+<div id="editClubModal" class="overlay">
+    <div class="modal-container" style="max-width: 420px;">
+        <div class="sb-header">
+            <h3>🏢 동호회 정보 및 기능 ON/OFF 수정</h3>
+            <button class="btn-danger" onclick="closeEditClubModal()">닫기</button>
+        </div>
+        <input type="hidden" id="editClubId">
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 15px;">
+            <label>동호회 이름:</label>
+            <input type="text" id="editClubNameInput">
+            <label>비밀번호 (변경 시 입력):</label>
+            <input type="password" id="editClubPasswordInput" placeholder="새 비밀번호">
+            <div style="background: #14181f; border: 1px solid #2d333b; border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;">
+                <span style="font-size: 0.85em; color: #94a3b8; font-weight: bold;">동호회 탭 관리 기능 활성화 설정:</span>
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: #38bdf8; font-weight: bold;">
+                    <input type="checkbox" id="editClubAttendanceEnabled" style="width: 16px; height: 16px; cursor: pointer;">
+                    <span>📋 정기모임 출석 · 참석 예정 관리 사용 (ON)</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: #ffeb3b; font-weight: bold;">
+                    <input type="checkbox" id="editClubFeeEnabled" style="width: 16px; height: 16px; cursor: pointer;">
+                    <span>💰 정기모임 회비 · 계좌이체/현금 정산 사용 (ON)</span>
+                </label>
+            </div>
+            <button onclick="submitEditClub()" style="margin-top: 10px; padding: 10px;">동호회 수정 완료 💾</button>
+        </div>
+    </div>
+</div>

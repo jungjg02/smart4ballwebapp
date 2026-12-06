@@ -1,0 +1,23 @@
+<!-- templates/includes/tv/tv_monitor_bottom_board.html (tv_monitor.html 하단 보조 보드 분할) -->
+    <!-- 하단 보조 보드: 출석·대기 인원 & 최근 종료 경기 하이라이트 -->
+    <div class="bottom-board">
+        <div class="sub-panel">
+            <div class="sub-panel-header">
+                <div class="sub-panel-title" style="color: #38bdf8;">⏳ 오늘 출석 · 대기 인원</div>
+                <span id="waitingCountBadge" style="font-size: 0.82rem; color: #7dd3fc; font-weight: bold;">0명 대기</span>
+            </div>
+            <div class="waiting-chips-wrap" id="waitingPlayersWrap">
+                <span style="color: #64748b; font-size: 0.88rem;">출석 대기 인원을 불러오는 중...</span>
+            </div>
+        </div>
+
+        <div class="sub-panel">
+            <div class="sub-panel-header">
+                <div class="sub-panel-title" style="color: #00e676;">🏆 최근 종료 경기 하이라이트</div>
+                <span style="font-size: 0.78rem; color: #8b949e;">실시간 자동 갱신</span>
+            </div>
+            <div class="recent-matches-list" id="recentMatchesList">
+                <span style="color: #64748b; font-size: 0.88rem;">최근 경기 결과를 불러오는 중...</span>
+            </div>
+        </div>
+    </div>

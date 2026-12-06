@@ -4,6 +4,9 @@ billiards.db-wal
 billiards.db-shm
 *.restore_temp*
 *.restore_staging*
+fix_db_kst.py
+kill_4ball.sh
+merge.py
 
 # 영수증 이미지, 백업, 병합 텍스트 폴더
 uploads/

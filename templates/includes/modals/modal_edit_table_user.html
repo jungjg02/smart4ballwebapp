@@ -1,0 +1,36 @@
+<!-- 사용자 ID(당구대) 수정 모달 -->
+<div id="editTableUserModal" class="overlay">
+    <div class="modal-container" style="max-width: 440px;">
+        <div class="sb-header">
+            <h3>✏️ 사용자 ID (당구대) 정보 수정</h3>
+            <button class="btn-danger" onclick="closeEditTableUserModal()">닫기</button>
+        </div>
+        <input type="hidden" id="editTableUserId">
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 15px;">
+            <label>사용자 ID:</label>
+            <input type="text" id="editTableUserIdInput" readonly style="background:#222; color:#aaa;">
+            <label>비밀번호 (변경 시 입력):</label>
+            <input type="password" id="editTableUserPasswordInput" placeholder="새 비밀번호">
+            <label>소속 동호회:</label>
+            <select id="editTableUserClubSelect" style="padding: 8px; border-radius: 6px; background: #2a2a2a; color: #fff; border: 1px solid #333;"></select>
+            <label>테이블 번호:</label>
+            <input type="number" id="editTableUserTableNoInput" min="1" max="20" style="padding: 8px; border-radius: 6px; background: #2a2a2a; color: #fff; border: 1px solid #333; text-align: center;">
+            <label>게임 방식 (룰):</label>
+            <select id="editTableUserGameRuleSelect" onchange="onGameRuleChange('editTableUser')" style="padding: 8px; border-radius: 6px; background: #2a2a2a; color: var(--accent); font-weight: bold; border: 1px solid #333;">
+                <option value="2p_4ball_1cushion">개인전 2인 4구</option>
+                <option value="2p_4ball_100">개인전 2인 4구 100알치기</option>
+                <option value="3p_4ball_1cushion">개인전 3인 4구</option>
+                <option value="4p_3ball_1cushion">개인전 4인 4구</option>
+                <option value="team_2v2_special">팀전 2대2 특수전</option>
+            </select>
+            <label>마무리 쿠션 설정 (화살표 조절):</label>
+            <div style="display: flex; gap: 10px; align-items: center; background: #222; padding: 8px; border-radius: 6px; border: 1px solid #444;">
+                <span style="font-size: 0.9em; color: var(--accent);">3쿠션:</span>
+                <input type="number" id="editTableUserC3Input" min="0" max="10" style="width: 60px; text-align: center; font-weight: bold;">
+                <span style="font-size: 0.9em; color: #ff9800; margin-left: 10px;">빈쿠션:</span>
+                <input type="number" id="editTableUserFreeInput" min="0" max="10" style="width: 60px; text-align: center; font-weight: bold;">
+            </div>
+            <button onclick="submitEditTableUser()" style="margin-top: 10px; padding: 10px; background: #2196F3; color:#fff; font-weight:bold; border:none; border-radius:6px; cursor:pointer;">사용자 ID 수정 완료 💾</button>
+        </div>
+    </div>
+</div>

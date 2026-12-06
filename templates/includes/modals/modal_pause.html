@@ -1,0 +1,31 @@
+<!-- 경기 일시 정지 (식사/휴식) 모달 -->
+<div id="pauseModalOverlay" class="overlay" style="display: none; z-index: 4000; background: rgba(0,0,0,0.92);">
+    <div class="modal-container" style="max-width: 450px; text-align: center; border: 2px solid #ff9800; background: #1a1a1a;">
+        <div style="font-size: 3em; margin-bottom: 10px;">⏸️</div>
+        <h2 style="color: #ff9800; font-size: 1.8em; margin-bottom: 15px;">경기 일시 정지 중</h2>
+        <p style="color: #ccc; font-size: 1.05em; line-height: 1.5; margin-bottom: 15px;">
+            식사 또는 휴식으로 인해 경기가 일시 정지되었습니다.<br>
+            현재 테이블이 사용 중이오니 터치하지 말아주세요.
+        </p>
+        
+        <div style="display: flex; justify-content: center; align-items: center; gap: 8px; margin-bottom: 15px;">
+            <span style="color: #aaa; font-size: 0.9em; font-weight: bold;">⏱️ 휴식 제한시간:</span>
+            <select id="pauseDurationSelect" onchange="changePauseDuration(this.value)" style="background: #222; color: #ff9800; border: 1px solid #555; padding: 6px 12px; border-radius: 6px; font-weight: bold; font-size: 0.95em; outline: none; cursor: pointer;">
+                <option value="900">15분 (짧은 휴식)</option>
+                <option value="1800">30분 (간식/휴식)</option>
+                <option value="2700">45분</option>
+                <option value="3600" selected>60분 (기본 1시간)</option>
+                <option value="5400">90분 (여유 식사)</option>
+                <option value="7200">120분 (2시간)</option>
+            </select>
+        </div>
+
+        <div style="background: #222; padding: 15px; border-radius: 8px; border: 1px solid #444; margin-bottom: 25px;">
+            <span style="color: #aaa; font-size: 0.9em;">남은 휴식 가능 시간</span><br>
+            <strong id="pauseCountdownDisplay" style="font-size: 3em; color: var(--accent); display: inline-block; margin-top: 5px;">60:00</strong>
+        </div>
+        <button type="button" onclick="togglePauseGame()" style="padding: 15px 30px; font-size: 1.2em; background: #00e676; color: #000; font-weight: bold; border-radius: 8px; cursor: pointer; border: none; width: 100%;">
+            ▶️ 경기 재개하기
+        </button>
+    </div>
+</div>

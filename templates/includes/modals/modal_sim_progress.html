@@ -1,0 +1,27 @@
+<!-- 가상 대전 시뮬레이션 진행 모달 -->
+<div id="simProgressModal" class="overlay" style="display: none; z-index: 3500;">
+    <div class="modal-container" style="max-width: 480px; text-align: center; background: #1a1e24; border: 2px solid var(--accent); padding: 25px;">
+        <div class="sb-header" style="justify-content: center; margin-bottom: 15px; border-bottom: 1px solid #333; padding-bottom: 10px;">
+            <h3 style="margin: 0; color: var(--accent);">🤖 가상 대전 시뮬레이션 진행 중</h3>
+        </div>
+        <p style="color: #bbb; font-size: 0.9em; margin-bottom: 15px;">
+            실제 점수판 창을 제어하며 4구 룰에 따라 실시간 플레이 및 저장을 진행 중입니다.
+        </p>
+        <div style="background: #252a32; padding: 12px; border-radius: 8px; margin-bottom: 15px; border: 1px solid #3d4450;">
+            <div style="font-size: 1.1em; font-weight: bold; color: #fff; margin-bottom: 6px;">
+                진행 상황: <span id="simCurrentCount" style="color: var(--accent);">0</span> / <span id="simTotalCount">1000</span> 경기
+            </div>
+            <div id="simMatchInfo" style="font-size: 0.9em; color: #38bdf8; font-weight: bold;">
+                시뮬레이션 시작 대기 중...
+            </div>
+        </div>
+        <div style="background: #111; border-radius: 10px; height: 22px; width: 100%; overflow: hidden; margin-bottom: 20px; border: 1px solid #444; position: relative;">
+            <div id="simProgressBar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #00c853, #00e676); color: #000; font-size: 12px; font-weight: bold; line-height: 22px; text-align: center; transition: width 0.1s;">
+                0%
+            </div>
+        </div>
+        <div>
+            <button type="button" class="btn-danger" onclick="stopSimulation()" style="padding: 10px 24px; font-weight: bold; font-size: 1em; border-radius: 6px; cursor: pointer;">⏹️ 시뮬레이션 중단</button>
+        </div>
+    </div>
+</div>

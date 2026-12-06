@@ -1,0 +1,13 @@
+<!-- 설정 탭 상단 일괄 펼침/숨김 및 기본 보기 저장 제어 바 -->
+<div class="settings-toolbar">
+    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+        <strong style="color: var(--accent); font-size: 0.95em;">⚙️ 설정 항목 표시 관리</strong>
+        <span style="color: #94a3b8; font-size: 0.82em;">각 제목 줄을 클릭해 펼침/숨김을 전환하며, 마지막 상태 및 사용자 지정 기본 보기가 서버에 동기화됩니다.</span>
+    </div>
+    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+        <button type="button" onclick="setAllSettingsCards(true)" style="background: #1e293b; color: #00e676; border: 1px solid #00e676; padding: 5px 11px; font-size: 0.84em;">📂 전체 펼침</button>
+        <button type="button" onclick="setAllSettingsCards(false)" style="background: #1e293b; color: #cbd5e1; border: 1px solid #475569; padding: 5px 11px; font-size: 0.84em;">📁 전체 숨김</button>
+        <button type="button" onclick="saveCurrentSettingsCardsAsDefault()" style="background: #1e293b; color: #ffeb3b; border: 1px solid #f59e0b; padding: 5px 11px; font-size: 0.84em;">📌 현재 상태를 기본 보기로 저장</button>
+        <button type="button" onclick="resetSettingsCardsToDefault()" style="background: #1e293b; color: #38bdf8; border: 1px solid #38bdf8; padding: 5px 11px; font-size: 0.84em;">🔄 기본 보기</button>
+    </div>
+</div>

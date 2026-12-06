@@ -1,0 +1,352 @@
+/* == style.css 분할: 07_scoreboard_players.css (원본 560-910행) == */
+/* 좌·우 / 다인전 선수 스코어 카드 */
+.pro-player-card {
+    flex: 1 1 0%;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    border: 3px solid #232b35;
+    box-sizing: border-box;
+    overflow: hidden;
+    position: relative;
+    user-select: none;
+    transition: box-shadow 0.18s, border-color 0.18s;
+}
+
+.pro-player-card.active-turn {
+    border: 4px solid #00e676;
+    box-shadow: inset 0 0 0 2px #00e676, 0 0 22px rgba(0, 230, 118, 0.35);
+    z-index: 2;
+}
+
+@keyframes proTurnPulse {
+    0%, 100% {
+        box-shadow: inset 0 0 0 2px #00e676, 0 0 22px rgba(0, 230, 118, 0.35);
+        border-color: #00e676;
+    }
+    50% {
+        box-shadow: inset 0 0 0 5px #ffeb3b, 0 0 34px rgba(255, 235, 59, 0.9);
+        border-color: #ffeb3b;
+    }
+}
+
+.pro-player-card.active-turn.pro-turn-pulse {
+    animation: proTurnPulse 0.45s ease-in-out 2;
+}
+
+/* 상단 다크 헤더 (선수명 + 수지/목표점수) */
+.pro-card-header {
+    background: #12171e;
+    padding: clamp(5px, 1.4vh, 18px) clamp(8px, 1.6vw, 24px);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    border-bottom: 2px solid #26303d;
+}
+
+/* 3인·4인 다인 컬럼 헤더 최적화 */
+.pro-player-card.is-multi-col .pro-card-header {
+    padding: clamp(5px, 1.3vh, 14px) clamp(6px, 1vw, 14px);
+    gap: 4px;
+}
+
+.pro-player-name {
+    font-size: clamp(1.15rem, 3.2vw, 2.75rem);
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.15;
+}
+
+.pro-sb-board-3p .pro-player-name {
+    font-size: clamp(1rem, 2.2vw, 2.1rem);
+}
+
+.pro-sb-board-4p .pro-player-name {
+    font-size: clamp(0.9rem, 1.8vw, 1.75rem);
+}
+
+.pro-card-white .pro-player-name {
+    color: #ffffff;
+}
+
+.pro-card-yellow .pro-player-name {
+    color: #ffdf33;
+}
+
+.pro-card-red .pro-player-name {
+    color: #ff6b6b;
+}
+
+.pro-card-blue .pro-player-name {
+    color: #38bdf8;
+}
+
+.pro-turn-pill {
+    display: inline-block;
+    background: #00e676;
+    color: #000000;
+    font-size: 0.42em;
+    font-weight: 900;
+    padding: 2px 7px;
+    border-radius: 5px;
+    vertical-align: middle;
+    margin-left: 6px;
+}
+
+.pro-player-card.is-multi-col .pro-turn-pill {
+    padding: 1px 5px;
+    margin-left: 4px;
+    font-size: 0.48em;
+}
+
+.pro-handicap-box {
+    text-align: right;
+    line-height: 1.05;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.pro-hc-val {
+    font-size: clamp(1rem, 2.4vw, 2.25rem);
+    font-weight: 900;
+}
+
+.pro-target-val {
+    font-size: clamp(0.88rem, 2vw, 1.9rem);
+    font-weight: 800;
+    margin-top: 2px;
+}
+
+.pro-sb-board-3p .pro-hc-val {
+    font-size: clamp(0.95rem, 2vw, 1.9rem);
+}
+
+.pro-sb-board-3p .pro-target-val {
+    font-size: clamp(0.84rem, 1.7vw, 1.6rem);
+}
+
+.pro-sb-board-4p .pro-hc-val {
+    font-size: clamp(0.88rem, 1.7vw, 1.65rem);
+}
+
+.pro-sb-board-4p .pro-target-val {
+    font-size: clamp(0.76rem, 1.4vw, 1.35rem);
+}
+
+.pro-card-white .pro-hc-val,
+.pro-card-white .pro-target-val {
+    color: #ffffff;
+}
+
+.pro-card-yellow .pro-hc-val,
+.pro-card-yellow .pro-target-val {
+    color: #ffdf33;
+}
+
+.pro-card-red .pro-hc-val,
+.pro-card-red .pro-target-val {
+    color: #ff8a80;
+}
+
+.pro-card-blue .pro-hc-val,
+.pro-card-blue .pro-target-val {
+    color: #7dd3fc;
+}
+
+/* 중앙 초대형 득점 숫자 영역: 전체 터치 영역의 2/3 (flex: 2) */
+.pro-score-area {
+    flex: 2 1 0%;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    padding: 4px;
+    box-sizing: border-box;
+    transition: filter 0.1s;
+}
+
+.pro-score-area:active {
+    filter: brightness(0.9);
+}
+
+.pro-card-white .pro-score-area {
+    background: #ffffff;
+    color: #000000;
+}
+
+.pro-card-yellow .pro-score-area {
+    background: #ffdf33;
+    color: #000000;
+}
+
+.pro-card-red .pro-score-area {
+    background: #ffd6d6;
+    color: #000000;
+}
+
+.pro-card-blue .pro-score-area {
+    background: #d6f0ff;
+    color: #000000;
+}
+
+/* 3인·4인 개별 카드 상단 반투명 녹색 '자리 ⇄' 버튼 */
+.pro-seat-pill-btn {
+    position: absolute;
+    top: clamp(8px, 1.6vh, 16px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 4;
+    background: rgba(76, 175, 80, 0.42);
+    color: #0b2e13;
+    border: 1.5px solid rgba(46, 125, 50, 0.55);
+    border-radius: 999px;
+    padding: clamp(4px, 0.8vh, 8px) clamp(12px, 1.8vw, 22px);
+    font-size: clamp(0.85rem, 1.55vw, 1.25rem);
+    font-weight: 900;
+    line-height: 1.1;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+    backdrop-filter: blur(2px);
+    transition: transform 0.12s, background 0.15s;
+}
+
+.pro-seat-pill-btn:hover {
+    background: rgba(76, 175, 80, 0.65);
+}
+
+.pro-seat-pill-btn:active {
+    transform: translateX(-50%) scale(0.94);
+}
+
+.pro-giant-score-digit {
+    font-size: clamp(5rem, 22vh, 20rem);
+    font-weight: 900;
+    color: #000000 !important;
+    line-height: 0.82;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.05em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    text-align: center;
+    white-space: nowrap;
+}
+
+/* 잔여 점수 사각 박스: 득점 시 숫자가 들어가는 빨간 사각 박스(.pro-cur-run-red-box)의 1/2 크기 비율 */
+.pro-rem-box {
+    position: absolute;
+    bottom: clamp(6px, 1.1vh, 14px);
+    right: clamp(8px, 1.1vw, 16px);
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: clamp(54px, 6.8vw, 136px);
+    height: clamp(46px, 7.5vh, 120px);
+    padding: 3px clamp(8px, 1vw, 16px);
+    background: #12171e;
+    border: 2.5px solid #38bdf8;
+    border-radius: 11px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.38);
+    box-sizing: border-box;
+    pointer-events: none;
+    z-index: 3;
+}
+
+.pro-rem-box-label {
+    font-size: clamp(0.72rem, 1.5vh, 1.3rem);
+    font-weight: 900;
+    color: #ffdf33;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+
+.pro-rem-box-val {
+    font-size: clamp(1.3rem, min(6.4vh, 3.3vw), 5.6rem);
+    font-weight: 900;
+    color: #ffffff;
+    line-height: 0.92;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.pro-player-card.is-multi-col .pro-rem-box {
+    bottom: 5px;
+    right: 6px;
+    min-width: clamp(44px, 5.2vw, 98px);
+    height: clamp(38px, 6.2vh, 94px);
+    padding: 2px clamp(6px, 0.7vw, 12px);
+    border-radius: 9px;
+    border-width: 2px;
+}
+
+.pro-sub-target-hint {
+    position: absolute;
+    bottom: 5px;
+    right: 10px;
+    font-size: clamp(0.74rem, 1.4vh, 1.05rem);
+    font-weight: 800;
+    color: rgba(0, 0, 0, 0.55);
+    pointer-events: none;
+}
+
+.pro-player-time-hint {
+    position: absolute;
+    bottom: 5px;
+    left: 10px;
+    font-size: clamp(0.72rem, 1.35vh, 1rem);
+    font-weight: 800;
+    color: rgba(0, 0, 0, 0.65);
+    background: rgba(255, 255, 255, 0.55);
+    padding: 1px 6px;
+    border-radius: 5px;
+    pointer-events: none;
+    font-variant-numeric: tabular-nums;
+    z-index: 3;
+}
+
+.pro-player-card.is-multi-col .pro-sub-target-hint {
+    right: 8px;
+    bottom: 4px;
+    font-size: clamp(0.72rem, 1.2vh, 0.92rem);
+}
+
+.pro-player-card.is-multi-col .pro-player-time-hint {
+    left: 6px;
+    bottom: 4px;
+    font-size: clamp(0.68rem, 1.15vh, 0.86rem);
+}
+
+.pro-cushion-banner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 8px;
+    background: #1a1200;
+    color: #ff9800;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+}
+

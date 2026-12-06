@@ -255,7 +255,7 @@
     <div class="viewer-wrap">
         <div class="header-card">
             <div class="header-top">
-                <div class="match-title" id="viewerTitle">🎱 실시간 라이브 점수판</div>
+                <div class="match-title" id="viewerTitle"><img src="{{ url_for('static', filename='img/favicon.png') }}?v={{ app_version }}" alt="스마트 4구" style="height: 1.2em; vertical-align: middle; border-radius: 4px;"> 실시간 라이브 점수판</div>
                 <span class="live-pill" id="liveStatusPill">
                     <span class="live-dot"></span>
                     <span id="liveStatusText">연결 중</span>
@@ -269,7 +269,7 @@
 
         <div id="viewerContentArea" class="players-grid">
             <div class="empty-state" style="grid-column: 1 / -1;">
-                <div style="font-size: 2rem;">🎱</div>
+                <div><img src="{{ url_for('static', filename='img/favicon.png') }}?v={{ app_version }}" alt="스마트 4구" style="height: 2rem; width: 2rem; border-radius: 6px;"></div>
                 <div style="font-size: 1.05rem; font-weight: 800; color: #e2e8f0;">실시간 경기 정보를 불러오는 중입니다...</div>
             </div>
         </div>
@@ -359,7 +359,7 @@
                 } else {
                     const cName = data.club_name || clubParam || '동호회';
                     const tNo = data.table_no || matchId;
-                    titleEl.innerText = `🎱 ${cName} · ${tNo}번 당구대`;
+                    titleEl.innerText = `${cName} · ${tNo}번 당구대`;
                 }
             }
 

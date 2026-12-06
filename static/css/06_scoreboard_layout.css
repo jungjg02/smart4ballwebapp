@@ -1,0 +1,131 @@
+/* == style.css 분할: 06_scoreboard_layout.css (원본 430-559행) == */
+/* =========================================================================
+   프로 당구 점수판 전체화면 + 가로 고정 + 화면 비율 전환(전체화면 / 16:9 / 18:9 / 20:9) 레이아웃
+   - 제어판 위치 설정(왼쪽 / 가운데 / 오른쪽) 및 2인 / 3인 / 4인 다인전 지원
+   - 득점 영역(2/3) vs 득점 취소·파울 영역(1/3) 비율 구성 · 스크롤 완전 제거
+   ========================================================================= */
+#scoreModal.sb-fullscreen-overlay {
+    position: fixed !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    inset: 0 !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    height: 100% !important;
+    max-height: 100dvh !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: #000000 !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+}
+
+#scoreModal .pro-sb-shell {
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    max-height: 100%;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none;
+    border-radius: 0 !important;
+    background: #0e1319 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+    flex-shrink: 0 !important;
+}
+
+/* 비율 선택 모드(16:9, 18:9, 20:9) 활성화 시 외곽 프레임 경계선 표시 */
+#scoreModal[data-ratio] .pro-sb-shell {
+    border: 2px solid #3a424d !important;
+    box-shadow: 0 0 0 1px #1a2028 !important;
+}
+
+/* 기기가 세로(Portrait) 상태일 때도 90도 가로 회전 상태에서 전체화면 및 16:9 / 18:9 / 20:9 비율 유지 */
+@media screen and (orientation: portrait) {
+    #scoreModal .pro-sb-shell {
+        position: fixed !important;
+        top: 50% !important;
+        left: 50% !important;
+        width: 100vh;
+        width: 100dvh;
+        max-width: 100dvh;
+        height: 100vw;
+        height: 100dvw;
+        max-height: 100dvw;
+        transform: translate(-50%, -50%) rotate(90deg) !important;
+        transform-origin: center center !important;
+    }
+}
+
+/* 2인 · 2:2 팀전 기본 3단 보드 (가운데 제어판): 좌측 선수(1fr) | 중앙 다크 패널(확대) | 우측 선수(1fr) */
+.pro-sb-board {
+    flex: 1 1 0%;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(260px, 31%, 430px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0;
+    background: #0e1319;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+/* 2인 제어판 왼쪽 배치 */
+.pro-sb-board.pos-left {
+    grid-template-columns: clamp(260px, 31%, 430px) minmax(0, 1fr) minmax(0, 1fr);
+}
+
+/* 2인 제어판 오른쪽 배치 */
+.pro-sb-board.pos-right {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) clamp(260px, 31%, 430px);
+}
+
+/* 3인 개인전 기본(오른쪽 제어판): [선수1] [선수2] [선수3] [우측 제어 패널] */
+.pro-sb-board.pro-sb-board-3p {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) clamp(240px, 27%, 360px);
+}
+
+/* 3인 개인전 왼쪽 제어판 */
+.pro-sb-board.pro-sb-board-3p.pos-left {
+    grid-template-columns: clamp(240px, 27%, 360px) repeat(3, minmax(0, 1fr));
+}
+
+/* 3인 개인전 가운데 제어판 */
+.pro-sb-board.pro-sb-board-3p.pos-center {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) clamp(240px, 27%, 360px) minmax(0, 1fr);
+}
+
+/* 4인 개인전 기본(오른쪽 제어판): [선수1] [선수2] [선수3] [선수4] [우측 제어 패널] */
+.pro-sb-board.pro-sb-board-4p {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) clamp(230px, 25%, 340px);
+}
+
+/* 4인 개인전 왼쪽 제어판 */
+.pro-sb-board.pro-sb-board-4p.pos-left {
+    grid-template-columns: clamp(230px, 25%, 340px) repeat(4, minmax(0, 1fr));
+}
+
+/* 4인 개인전 가운데 제어판 */
+.pro-sb-board.pro-sb-board-4p.pos-center {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) clamp(230px, 25%, 340px) minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.pro-sb-side-col {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+}
+

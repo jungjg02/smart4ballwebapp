@@ -1,0 +1,144 @@
+/* == style.css 분할: 02_settings.css (원본 51-164행) == */
+/* =========================================================================
+   설정 탭 카드 펼침 / 숨김 (아코디언 & 마지막 상태 기억) 스타일
+   ========================================================================= */
+.settings-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+}
+
+.settings-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    cursor: pointer;
+    user-select: none;
+    border-radius: 6px;
+    transition: opacity 0.15s;
+}
+
+.settings-card-header:hover {
+    opacity: 0.92;
+}
+
+.settings-card-header h2 {
+    margin: 0;
+    text-align: left;
+}
+
+.settings-card-header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.settings-card-toggle-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 0.8em;
+    font-weight: 800;
+    white-space: nowrap;
+    flex-shrink: 0;
+    border: 1px solid #00e676;
+    background: rgba(0, 230, 118, 0.14);
+    color: #00e676;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.card.is-collapsed {
+    padding-top: 12px;
+    padding-bottom: 12px;
+}
+
+.card.is-collapsed .settings-card-toggle-pill {
+    border-color: #475569;
+    background: #1e293b;
+    color: #94a3b8;
+}
+
+.settings-card-body {
+    margin-top: 12px;
+}
+
+.form-group {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+input, button, select {
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid #333;
+    background: #2a2a2a;
+    color: #fff;
+    font-size: 1em;
+}
+
+button {
+    background: var(--accent);
+    color: #000;
+    font-weight: bold;
+    cursor: pointer;
+    border: none;
+    transition: 0.18s;
+}
+
+button:hover {
+    background: #00c853;
+}
+
+.btn-danger {
+    background: #ff5252;
+    color: #fff;
+}
+
+.btn-danger:hover {
+    background: #e04848;
+}
+
+/* =========================================================================
+   설정 탭 카드 드래그 순서 변경 (settings_card_drag.js 연동) 스타일
+   - 아래 규칙만 추가됨. 위쪽 기존 카드/헤더 스타일은 변경하지 않음
+   ========================================================================= */
+/* 드래그 핸들(.settings-card-header) 커서: 잡기 / 잡는 중 */
+.settings-card-header {
+    cursor: grab;
+}
+
+.settings-card-header:active {
+    cursor: grabbing;
+}
+
+/* 드래그 중인 카드: 반투명 + 점선 아웃라인 */
+#tab-settings .card[data-settings-card].settings-card-dragging {
+    opacity: 0.45;
+    outline: 2px dashed #00e676;
+    outline-offset: -2px;
+}
+
+/* 삽입 위치 표시선: 드롭 대상 카드의 위쪽 / 아래쪽 경계선 */
+#tab-settings .card[data-settings-card].settings-card-drop-before {
+    box-shadow: 0 -3px 0 0 #00e676;
+}
+
+#tab-settings .card[data-settings-card].settings-card-drop-after {
+    box-shadow: 0 3px 0 0 #00e676;
+}
+

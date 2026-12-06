@@ -1,0 +1,21 @@
+<!-- 2. 점수판 음성(사투리) 설정 -->
+<div class="card" data-settings-card="voice_dialect" data-default-open="false" style="border: 2px solid #9c27b0; background: #181818;">
+    <div class="settings-card-header">
+        <h2 style="color: #9c27b0;">🔊 점수판 음성(사투리) 설정</h2>
+        <div class="settings-card-header-right">
+            <span class="settings-card-toggle-pill">▶ 숨김</span>
+        </div>
+    </div>
+    <div class="settings-card-body">
+        <p style="color: #aaa; font-size: 0.9em; margin-bottom: 10px;">전체 점수판에서 안내되는 음성의 사투리를 선택할 수 있습니다.</p>
+        <div class="form-group">
+            <select id="voiceDialectSelect" style="width: 200px; padding: 10px; font-weight: bold; color: #9c27b0; font-size: 1.05em;">
+                <option value="standard">표준어</option>
+                <option value="gyeongsang">경상도 사투리</option>
+                <option value="jeolla">전라도 사투리</option>
+                <option value="chungcheong">충청도 사투리</option>
+            </select>
+            <button onclick="updateVoiceDialect()" style="background: #9c27b0; color: #fff; font-weight: bold; padding: 10px 15px;">설정 저장 💾</button>
+        </div>
+    </div>
+</div>

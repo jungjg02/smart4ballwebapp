@@ -28,7 +28,7 @@
         <!-- 2. 테이블 수 및 대진표 생성/초기화 실행 바 -->
         <div class="form-group" style="justify-content: space-between; background: #14181e; padding: 10px 12px; border-radius: 8px; border: 1px solid #262c36;">
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <label style="font-weight: bold;">🎱 대회 테이블 수:</label>
+                <label style="font-weight: bold;"><img src="{{ url_for('static', filename='img/favicon.png') }}?v={{ app_version }}" alt="" style="height: 1.1em; vertical-align: middle; border-radius: 3px;"> 대회 테이블 수:</label>
                 <input type="number" id="tableCount" value="3" min="1" max="20" style="width:65px; text-align:center; font-weight:bold; color:var(--accent);">
                 <span id="bracketSelectedCountBadge" style="background: rgba(0, 230, 118, 0.16); color: #00e676; border: 1px solid #00e676; padding: 4px 10px; border-radius: 999px; font-size: 0.86em; font-weight: bold;">
                     선택 인원: 0명

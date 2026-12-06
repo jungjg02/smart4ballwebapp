@@ -1,0 +1,139 @@
+<!-- 8. 로컬 디스크 + rclone 클라우드 자동 백업 (주기/Cron 스케줄러) 설정 & 폴더 탐색기 -->
+<div class="card" data-settings-card="auto_backup" data-default-open="false" style="border: 2px solid #2196F3; background: #141b24; margin-top: 15px;">
+    <div class="settings-card-header">
+        <h2 style="color: #38bdf8;">🛡️ 로컬 디스크 & rclone 클라우드 자동 백업 스케줄러</h2>
+        <div class="settings-card-header-right">
+            <span id="autoBackupStatusText" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid #38bdf8; font-size: 0.82em; font-weight: bold; padding: 3px 10px; border-radius: 12px;">
+                백업 상태 확인 중...
+            </span>
+            <span class="settings-card-toggle-pill">▶ 숨김</span>
+        </div>
+    </div>
+    <div class="settings-card-body">
+        <p style="color: #bbb; font-size: 0.9em; margin-bottom: 12px; line-height: 1.5;">
+            설정한 백업 주기(<strong>매일 지정 시각 · N시간 간격 · 매주 요일 · Cron 표현식</strong>)에 따라 <strong>전체 소스코드와 DB(<code>billiards.db</code>)</strong>를 <code>auto_daily_4ball_championship_YYYYMMDD_HHMMSS.zip</code>으로 자동 생성하고,<br>
+            <strong><code>⚙️ rclone 설정</code></strong>에서 지정한 바이너리·<code>--config</code>·<code>remote_name</code>·원격 경로 및 추가 옵션으로 즉시 이중 업로드합니다.
+        </p>
+
+        <div style="display: flex; flex-direction: column; gap: 9px; background: #0e141c; border: 1px solid #263241; border-radius: 8px; padding: 12px; margin-bottom: 12px;">
+            <!-- 백업 주기 & Cron 스케줄 설정 -->
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <label style="min-width: 125px; font-size: 0.88em; color: #fbbf24; font-weight: bold;">⏰ 백업 주기 설정:</label>
+                <select id="autoBackupScheduleModeSelect" onchange="onAutoBackupScheduleModeChange()" style="width: 185px; padding: 8px; font-weight: bold; color: #fbbf24; background: #161b22; border: 1px solid #30363d; border-radius: 6px; font-size: 0.9em;">
+                    <option value="daily" selected>📅 매일 지정 시각</option>
+                    <option value="interval">🔁 N시간 간격 반복</option>
+                    <option value="weekly">🗓️ 매주 요일·시각 지정</option>
+                    <option value="cron">⚙️ Cron 표현식 직접 지정</option>
+                </select>
+
+                <!-- 매주 요일 선택 (weekly 모드) -->
+                <div id="autoBackupWeeklyDayWrap" style="display: none; align-items: center; gap: 6px;">
+                    <select id="autoBackupWeeklyDaySelect" style="padding: 8px; font-weight: bold; color: #fff; background: #161b22; border: 1px solid #30363d; border-radius: 6px; font-size: 0.9em;">
+                        <option value="0">매주 월요일</option>
+                        <option value="1">매주 화요일</option>
+                        <option value="2">매주 수요일</option>
+                        <option value="3">매주 목요일</option>
+                        <option value="4">매주 금요일</option>
+                        <option value="5">매주 토요일</option>
+                        <option value="6" selected>매주 일요일</option>
+                    </select>
+                </div>
+
+                <!-- 실행 시각 선택 (daily, weekly 모드) -->
+                <div id="autoBackupScheduleTimeWrap" style="display: flex; align-items: center; gap: 6px;">
+                    <input type="time" id="autoBackupScheduleTimeInput" value="03:00" style="padding: 7px 10px; font-weight: bold; color: #00e676; background: #161b22; border: 1px solid #30363d; border-radius: 6px; font-size: 0.92em;">
+                    <span style="font-size: 0.82em; color: #94a3b8;">실행</span>
+                </div>
+
+                <!-- 시간 간격 선택 (interval 모드) -->
+                <div id="autoBackupIntervalWrap" style="display: none; align-items: center; gap: 6px;">
+                    <select id="autoBackupIntervalHoursSelect" style="padding: 8px; font-weight: bold; color: #38bdf8; background: #161b22; border: 1px solid #30363d; border-radius: 6px; font-size: 0.9em;">
+                        <option value="1">1시간마다</option>
+                        <option value="2">2시간마다</option>
+                        <option value="3">3시간마다</option>
+                        <option value="4">4시간마다</option>
+                        <option value="6" selected>6시간마다</option>
+                        <option value="8">8시간마다</option>
+                        <option value="12">12시간마다</option>
+                        <option value="24">24시간마다</option>
+                    </select>
+                </div>
+
+                <!-- Cron 표현식 입력 & 프리셋 (cron 모드) -->
+                <div id="autoBackupCronWrap" style="display: none; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1; min-width: 240px;">
+                    <input type="text" id="autoBackupCronExprInput" value="0 3 * * *" placeholder="분 시 일 월 요일 (예: 0 3 * * *)" style="width: 165px; padding: 8px 10px; background: #161b22; color: #ffeb3b; font-weight: bold; border: 1px solid #f59e0b; border-radius: 6px; font-size: 0.92em; font-family: monospace;">
+                    <button type="button" onclick="setAutoBackupCronPreset('0 3 * * *')" style="background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 4px 8px; border-radius: 4px; font-size: 0.78em; cursor: pointer;">매일 03:00</button>
+                    <button type="button" onclick="setAutoBackupCronPreset('0 */6 * * *')" style="background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 4px 8px; border-radius: 4px; font-size: 0.78em; cursor: pointer;">6시간마다</button>
+                    <button type="button" onclick="setAutoBackupCronPreset('0 4 * * 0')" style="background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 4px 8px; border-radius: 4px; font-size: 0.78em; cursor: pointer;">매주 일 04:00</button>
+                    <button type="button" onclick="setAutoBackupCronPreset('30 2 1,15 * *')" style="background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 4px 8px; border-radius: 4px; font-size: 0.78em; cursor: pointer;">매월 1·15일</button>
+                </div>
+            </div>
+
+            <!-- 로컬 / rclone mount 저장 경로 -->
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <label style="min-width: 125px; font-size: 0.88em; color: #93c5fd; font-weight: bold;">📁 로컬 저장 경로:</label>
+                <input type="text" id="autoBackupLocalDirInput" value="/volume1/Plex/rclone/etc/4ball_championship_backup" placeholder="/volume1/Plex/rclone/etc/4ball_championship_backup" style="flex: 1; min-width: 240px; padding: 8px 10px; background: #161b22; color: #fff; border: 1px solid #30363d; border-radius: 6px; font-size: 0.92em;">
+                <button type="button" onclick="openBackupFolderBrowser('local')" style="background: #1e293b; color: #38bdf8; border: 1px solid #38bdf8; padding: 8px 12px; border-radius: 6px; font-weight: bold; font-size: 0.88em; cursor: pointer; white-space: nowrap;">
+                    📂 폴더 탐색
+                </button>
+            </div>
+
+            <!-- rclone.conf 설정 파일 경로 -->
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <label style="min-width: 125px; font-size: 0.88em; color: #c4b5fd; font-weight: bold;">⚙️ rclone.conf 경로:</label>
+                <input type="text" id="autoBackupRcloneConfigInput" value="/volume1/docker/ff/db/rclone.conf" placeholder="/volume1/docker/ff/db/rclone.conf (비워두면 기본 설정 사용)" style="flex: 1; min-width: 240px; padding: 8px 10px; background: #161b22; color: #ddd6fe; border: 1px solid #30363d; border-radius: 6px; font-size: 0.92em;">
+                <button type="button" onclick="openBackupFolderBrowser('config')" style="background: #1e293b; color: #c4b5fd; border: 1px solid #8b5cf6; padding: 8px 12px; border-radius: 6px; font-weight: bold; font-size: 0.88em; cursor: pointer; white-space: nowrap;">
+                    📄 파일 탐색
+                </button>
+            </div>
+
+            <!-- rclone 원격 업로드 대상 폴더 & 커스텀 rclone 설정 버튼 -->
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <label style="min-width: 125px; font-size: 0.88em; color: #6ee7b7; font-weight: bold;">☁️ rclone 업로드:</label>
+                <select id="autoBackupRcloneEnabledSelect" style="width: 175px; padding: 8px; font-weight: bold; color: #00e676; background: #161b22; border: 1px solid #30363d; border-radius: 6px; font-size: 0.9em;">
+                    <option value="true" selected>rclone 자동 업로드 ON</option>
+                    <option value="false">rclone 업로드 OFF</option>
+                </select>
+                <input type="text" id="autoBackupRcloneRemoteInput" value="jincom_sjvame_mydrive:4ball_championship_backup" placeholder="예: jincom_sjvame_mydrive:4ball_championship_backup" style="flex: 1; min-width: 220px; padding: 8px 10px; background: #161b22; color: #ffeb3b; font-weight: bold; border: 1px solid #30363d; border-radius: 6px; font-size: 0.92em;">
+                <button type="button" onclick="openBackupFolderBrowser('rclone')" style="background: #064e3b; color: #6ee7b7; border: 1px solid #10b981; padding: 8px 12px; border-radius: 6px; font-weight: bold; font-size: 0.88em; cursor: pointer; white-space: nowrap;">
+                    ☁️ 대상 폴더 탐색
+                </button>
+                <button type="button" onclick="openRcloneCustomSettingsModal()" title="rclone 바이너리 위치, remote_name, 경로, --config, 추가 옵션 커스터마이징" style="background: #f59e0b; color: #000; border: 1px solid #fbbf24; padding: 8px 13px; border-radius: 6px; font-weight: bold; font-size: 0.88em; cursor: pointer; white-space: nowrap;">
+                    ⚙️ rclone 설정
+                </button>
+            </div>
+
+            <!-- 현재 적용된 rclone 커스텀 설정 요약 표시줄 -->
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 0.81em; color: #94a3b8; background: #0a0f16; border: 1px solid #1e293b; border-radius: 6px; padding: 6px 10px;">
+                <span id="autoBackupRcloneDetailSummary" style="color: #cbd5e1;">
+                    🔧 실행파일: <strong style="color:#38bdf8;">/usr/bin/rclone</strong> | 리모트: <strong style="color:#ffeb3b;">jincom_sjvame_mydrive</strong> | 경로: <strong style="color:#6ee7b7;">4ball_championship_backup</strong> | 추가옵션: <span style="color:#94a3b8;">없음</span>
+                </span>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 0.82em; color: #94a3b8; padding-top: 4px; border-top: 1px dashed #263241;">
+                <span id="autoBackupScheduleStatusText" style="color: #fbbf24;">주기: 확인 중... | 다음 예정: 확인 중...</span>
+                <span id="autoBackupActualDirText">실제 저장 경로: 확인 중...</span>
+                <span id="autoBackupRcloneStatusText" style="color: #7dd3fc;">최근 rclone 상태: 대기 중</span>
+            </div>
+        </div>
+
+        <div class="form-group" style="flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
+            <select id="autoBackupEnabledSelect" style="width: 210px; padding: 10px; font-weight: bold; color: #00e676; font-size: 0.98em;">
+                <option value="true" selected>자동 백업 스케줄 사용 (권장)</option>
+                <option value="false">자동 백업 스케줄 중지</option>
+            </select>
+            <select id="autoBackupRetentionSelect" style="width: 230px; padding: 10px; font-weight: bold; color: #38bdf8; font-size: 0.98em;">
+                <option value="7">최근 7일치 보관</option>
+                <option value="10">최근 10일치 보관</option>
+                <option value="14" selected>최근 14일치 보관 (기본)</option>
+                <option value="30">최근 30일치 보관</option>
+                <option value="0">기간제한없음 (영구 보관)</option>
+            </select>
+            <button type="button" onclick="saveAutoBackupConfig()" style="background: #2196F3; color: #fff; font-weight: bold; padding: 10px 15px;">설정 저장 💾</button>
+            <button type="button" id="btnRunAutoBackupNow" onclick="runAutoBackupNow()" style="background: #00e676; color: #000; font-weight: bold; padding: 10px 15px;">🔄 지금 백업 & rclone 업로드</button>
+        </div>
+        <div id="autoBackupListContainer" style="background: #0d1117; border: 1px solid #30363d; border-radius: 8px; padding: 10px; max-height: 250px; overflow-y: auto;">
+            <p style="color: #888; font-size: 0.88em; margin: 0; text-align: center;">보관 중인 자동 백업 목록을 불러오는 중...</p>
+        </div>
+    </div>
+</div>

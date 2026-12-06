@@ -41,7 +41,7 @@ def get_club_members(club_name=CLUB_NAME):
     cursor.execute("""
         SELECT name, handicap 
         FROM players 
-        WHERE club = ? AND is_playing = 0
+        WHERE club = ? AND is_playing = 0 AND COALESCE(is_active, 1) = 1
         ORDER BY id ASC
     """, (club_name,))
     members = [dict(r) for r in cursor.fetchall()]
@@ -386,7 +386,7 @@ def run_legacy_db_simulation(club_name=CLUB_NAME, total_games=TOTAL_GAMES):
 
         lines = [
             "========================================================================",
-            f"🎱 [{club_name}] {total_games}건 가상 대전 시뮬레이션 검증 보고서",
+            f"[{club_name}] {total_games}건 가상 대전 시뮬레이션 검증 보고서",
             "========================================================================",
             f"• 실행 일시: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
             f"• 파울 하한선 옵션: {floor_label}",

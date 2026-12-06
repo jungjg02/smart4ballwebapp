@@ -41,7 +41,7 @@ def run_db_security_checks(flask_app, add_result):
 
         required_columns = {
             "club_live_tables": ["game_rule", "p3_score", "p4_score", "turn"],
-            "players": ["club", "is_playing", "handicap", "default_fee"],
+            "players": ["club", "is_playing", "is_active", "handicap", "default_fee"],
             "table_users": ["game_rule", "c3_count", "free_count", "session_token"],
             "match_detailed_history": ["p1_innings_json", "p2_innings_json", "match_type"],
             "clubs": ["default_fee", "attendance_enabled", "fee_enabled"]

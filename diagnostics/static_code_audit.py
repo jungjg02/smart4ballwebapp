@@ -293,14 +293,14 @@ def run_static_code_audit(flask_app, add_result):
     if dup_routes:
         add_result(
             "9. 전체 소스코드 정적 점검",
-            f"Flask 전체 라우트 충돌 검증 (총 {total_routes}개 라우트)",
+            f"Flask 전체 라우트 충돌 검증 (총 {total_routes}개 라우트, 정적 라우트 제외)",
             "FAIL",
             f"중복 라우트 충돌 {len(dup_routes)}건: {', '.join(dup_routes[:3])}"
         )
     else:
         add_result(
             "9. 전체 소스코드 정적 점검",
-            f"Flask 전체 라우트 충돌 검증 (총 {total_routes}개 라우트)",
+            f"Flask 전체 라우트 충돌 검증 (총 {total_routes}개 라우트, 정적 라우트 제외)",
             "PASS",
             f"등록된 전체 Flask 엔드포인트 {total_routes}개 충돌 없이 정상 매핑"
         )

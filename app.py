@@ -33,6 +33,7 @@ from services.version_service import (
     get_current_release_version,
     list_app_versions,
     update_app_version_memo,
+    update_app_version_number,
     restore_source_only_from_backup,
 )
 
@@ -307,6 +308,23 @@ def update_system_version_memo(version_id):
         return jsonify({"status": "error", "message": str(le)}), 404
     except Exception as e:
         return jsonify({"status": "error", "message": f"메모 저장 실패: {str(e)}"}), 500
+
+
+@app.route('/api/system/versions/<int:version_id>/number', methods=['POST'])
+@admin_required
+def update_system_version_number(version_id):
+    """특정 버전의 버전 번호를 직접 수정하는 API (자동 증가 오적용 정정용)"""
+    req = request.get_json(force=True)
+    new_version = (req.get('version') or '').strip()
+    try:
+        saved = update_app_version_number(version_id, new_version)
+        return jsonify({"status": "ok", "version": saved})
+    except ValueError as ve:
+        return jsonify({"status": "error", "message": str(ve)}), 400
+    except LookupError as le:
+        return jsonify({"status": "error", "message": str(le)}), 404
+    except Exception as e:
+        return jsonify({"status": "error", "message": f"버전 저장 실패: {str(e)}"}), 500
 
 
 @app.route('/api/system/versions/restore_source', methods=['POST'])

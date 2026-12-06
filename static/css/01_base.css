@@ -1,0 +1,51 @@
+/* == style.css 분할: 01_base.css (원본 1-50행) == */
+/* static/css/style.css */
+:root {
+    --bg-color: #121212;
+    --card-bg: #1e1e1e;
+    --accent: #00e676;
+    --text: #ffffff;
+    --text-sub: #aaa;
+}
+
+body {
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+    background: var(--bg-color);
+    color: var(--text);
+    margin: 0;
+    padding: 15px;
+}
+
+/* 점수판 모달 활성화 시 태블릿·터치모니터·폰 전체에서 바깥 페이지 스크롤 원천 차단 */
+html:has(#scoreModal[style*="display: flex"]),
+html:has(#scoreModal[style*="display:flex"]),
+body:has(#scoreModal[style*="display: flex"]),
+body:has(#scoreModal[style*="display:flex"]) {
+    overflow: hidden !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100vw !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+h1, h2, h3 {
+    text-align: center;
+    color: var(--accent);
+    margin-top: 5px;
+}
+
+.container {
+    max-width: 1400px;
+    margin: 0 auto;
+}
+
+.card {
+    background: var(--card-bg);
+    padding: 15px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+}
+

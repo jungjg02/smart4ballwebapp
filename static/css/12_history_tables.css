@@ -1,0 +1,95 @@
+/* == style.css 분할: 12_history_tables.css (원본 1743-1836행) == */
+/* =========================================================================
+   기존 히스토리 모달 및 공용 테이블 스타일
+   ========================================================================= */
+.history-overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.85);
+    z-index: 3200;
+    justify-content: center;
+    align-items: center;
+}
+
+.history-container {
+    width: 90%;
+    max-width: 600px;
+    max-height: 80vh;
+    background: #222;
+    border-radius: 12px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+}
+
+.history-list {
+    overflow-y: auto;
+    margin-top: 10px;
+    flex-grow: 1;
+    border: 1px solid #444;
+    border-radius: 8px;
+    padding: 10px;
+}
+
+.history-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px;
+    border-bottom: 1px solid #333;
+    font-size: 0.95em;
+}
+
+.history-item:last-child {
+    border-bottom: none;
+}
+
+.history-time {
+    color: #888;
+    font-size: 0.85em;
+}
+
+.voice-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.95em;
+    color: var(--accent);
+    background: #2a2a2a;
+    padding: 4px 10px;
+    border-radius: 6px;
+}
+
+.manual-match-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    background: #262626;
+    padding: 10px;
+    border-radius: 8px;
+}
+
+.manual-match-row select {
+    flex: 1;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+}
+
+th, td {
+    border: 1px solid #333;
+    padding: 8px;
+    text-align: center;
+}
+
+th {
+    background: #2a2a2a;
+    color: var(--accent);
+}

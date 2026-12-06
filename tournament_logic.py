@@ -202,7 +202,7 @@ def reassign_tables(data):
     used_label = " · ".join(f"#{t}" for t in candidate_tables[:used_count])
     busy_note = f" · 사용중 테이블({len(playing_set)}대) 제외" if (playing_set and idle_tables) else ""
     data["table_allocation_note"] = (
-        f"🎱 {assigned_batch_no}조({used_count}경기 · {used_count * 2}명) {used_label}번 테이블 일괄 진행 중 "
+        f"{assigned_batch_no}조({used_count}경기 · {used_count * 2}명) {used_label}번 테이블 일괄 진행 중 "
         f"(전부 종료 후 다음 조 배정{busy_note})"
     )
 

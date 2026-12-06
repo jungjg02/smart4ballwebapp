@@ -1,0 +1,19 @@
+<!-- 5. 대진표 & 전체 전적 탭 표시 설정 -->
+<div class="card" data-settings-card="bracket_tab_visible" data-default-open="false" style="border: 2px solid #f59e0b; background: #181818; margin-top: 15px;">
+    <div class="settings-card-header">
+        <h2 style="color: #f59e0b;">🏆 대진표 & 전체 전적 탭 표시 설정</h2>
+        <div class="settings-card-header-right">
+            <span class="settings-card-toggle-pill">▶ 숨김</span>
+        </div>
+    </div>
+    <div class="settings-card-body">
+        <p style="color: #aaa; font-size: 0.9em; margin-bottom: 10px;">상단 메뉴바에서 '🏆 대진표 & 전체 전적' 탭의 표시 여부를 설정합니다. (동호회 단독 운영 시 숨김 권장)</p>
+        <div class="form-group">
+            <select id="bracketTabVisibleSelect" style="width: 240px; padding: 10px; font-weight: bold; color: #f59e0b; font-size: 1.05em;">
+                <option value="show" selected>보이기 (토너먼트 대진표 사용)</option>
+                <option value="hide">숨기기 (동호회 전용 운영)</option>
+            </select>
+            <button onclick="updateBracketTabVisible()" style="background: #f59e0b; color: #000; font-weight: bold; padding: 10px 15px;">설정 저장 💾</button>
+        </div>
+    </div>
+</div>

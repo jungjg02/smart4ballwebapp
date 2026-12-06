@@ -1,0 +1,135 @@
+/* == style.css 분할: 10_scoreboard_mobile.css (원본 1406-1539행) == */
+/* =========================================================================
+   스마트폰 가로 화면(높이 540px 이하) 및 세로 회전 스마트폰 전용 잘림 방지 정밀 보정
+   ========================================================================= */
+@media screen and (max-height: 540px), screen and (orientation: portrait) and (max-width: 540px) {
+    .pro-center-panel {
+        padding: 2px 5px;
+        gap: 2px;
+    }
+
+    .pro-match-clock {
+        font-size: clamp(1.25rem, 6vh, 2.15rem);
+    }
+
+    .pro-inning-chip {
+        margin-top: 1px;
+        padding: 1px 8px;
+        font-size: clamp(0.72rem, 2.4vh, 0.98rem);
+    }
+
+    .pro-keep-awake-pill {
+        padding: 1px 8px;
+        font-size: clamp(0.65rem, 1.9vh, 0.84rem);
+    }
+
+    .pro-rule-info {
+        margin-top: 1px;
+        line-height: 1.12;
+    }
+
+    .pro-rule-title {
+        font-size: clamp(0.82rem, 2.9vh, 1.2rem);
+    }
+
+    .pro-cushion-text {
+        font-size: clamp(0.74rem, 2.5vh, 1.05rem);
+    }
+
+    .pro-center-controls.is-started-controls {
+        gap: 4px;
+    }
+
+    .pro-inning-circle,
+    .pro-sb-board-3p .pro-inning-circle,
+    .pro-sb-board-4p .pro-inning-circle {
+        width: clamp(58px, 19vh, 94px);
+        height: clamp(58px, 19vh, 94px);
+        border-width: 3px;
+    }
+
+    .pro-inning-circle-label {
+        font-size: clamp(0.58rem, 1.8vh, 0.78rem);
+        margin-bottom: 1px;
+    }
+
+    .pro-inning-circle-num,
+    .pro-sb-board-3p .pro-inning-circle-num,
+    .pro-sb-board-4p .pro-inning-circle-num {
+        font-size: clamp(1.55rem, 6.8vh, 2.85rem);
+    }
+
+    .pro-inning-circle-limit {
+        font-size: clamp(0.56rem, 1.5vh, 0.74rem);
+        margin-top: 1px;
+    }
+
+    .pro-ctrl-grid-2 {
+        gap: 2px;
+        max-height: 46vh;
+    }
+
+    .pro-ctrl-grid-2.is-started-grid {
+        max-height: 30vh;
+    }
+
+    .pro-ctrl-btn {
+        padding: 2px 3px;
+        border-width: 1.5px;
+        border-radius: 7px;
+        font-size: clamp(0.76rem, 2.6vh, 1.1rem);
+    }
+
+    .pro-bottom-action-bar {
+        gap: 3px;
+        margin-top: 1px;
+    }
+
+    .pro-btn-next-turn,
+    .pro-btn-cancel-turn,
+    .pro-btn-foul {
+        padding: 3px 2px;
+        border-width: 1.5px;
+        border-radius: 7px;
+        font-size: clamp(0.72rem, 2.3vh, 1rem);
+    }
+
+    .pro-card-header {
+        padding: 3px 8px;
+    }
+
+    .pro-rem-box {
+        bottom: 4px;
+        right: 6px;
+        border-width: 2px;
+        border-radius: 8px;
+        padding: 2px 6px;
+    }
+
+    .pro-card-footer {
+        padding: 1px 4px;
+        gap: 2px;
+        border-top: 4px solid #12171e;
+        box-shadow: inset 0 3px 0 #12171e, inset 0 5px 0 rgba(255, 235, 59, 0.9);
+    }
+
+    .pro-stat-label,
+    .pro-card-footer.has-rate-col .pro-stat-label {
+        font-size: clamp(0.68rem, 2.7vh, 1.02rem);
+        margin-bottom: 1px;
+    }
+
+    .pro-stat-value,
+    .pro-card-footer.has-rate-col .pro-stat-value {
+        font-size: clamp(0.95rem, 5.8vh, 1.95rem);
+    }
+
+    .pro-cur-run-red-box {
+        width: 88%;
+        height: 82%;
+        border-width: 2px;
+        border-radius: 9px;
+        font-size: clamp(1.45rem, 12.5vh, 3.6rem);
+    }
+}
+

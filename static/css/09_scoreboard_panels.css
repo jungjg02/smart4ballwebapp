@@ -1,0 +1,349 @@
+/* == style.css 분할: 09_scoreboard_panels.css (원본 1058-1405행) == */
+/* =========================================================================
+   중앙 / 좌측 / 우측 다크 제어 패널 (시인성 2배 확대 + 세로 공간 유연 배분)
+   ========================================================================= */
+.pro-center-panel {
+    background: #12171e;
+    border-left: 2px solid #26303d;
+    border-right: 2px solid #26303d;
+    padding: clamp(4px, 1.1vh, 14px) clamp(6px, 1vw, 16px);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: stretch;
+    height: 100%;
+    min-height: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+    gap: clamp(3px, 0.6vh, 8px);
+}
+
+.pro-center-panel.is-right-docked {
+    border-right: none;
+    border-left: 3px solid #26303d;
+}
+
+.pro-center-panel.is-left-docked {
+    border-left: none;
+    border-right: 3px solid #26303d;
+}
+
+.pro-center-top {
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.pro-match-clock {
+    font-size: clamp(1.75rem, 7.2vh, 6.2rem);
+    font-weight: 900;
+    color: #ffffff;
+    line-height: 0.98;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+}
+
+.pro-center-panel.is-right-docked .pro-match-clock,
+.pro-center-panel.is-left-docked .pro-match-clock {
+    font-size: clamp(1.55rem, 6vh, 5.2rem);
+}
+
+.pro-inning-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 3px;
+    padding: 2px 12px;
+    background: #1b222c;
+    border: 1.5px solid #303a48;
+    border-radius: 14px;
+    font-size: clamp(0.88rem, 2.3vh, 1.85rem);
+    font-weight: 900;
+    color: #38bdf8;
+}
+
+.pro-shotclock-ext-btn {
+    background: #f59e0b;
+    color: #000000;
+    border: none;
+    border-radius: 10px;
+    padding: 2px 8px;
+    font-size: 0.88em;
+    font-weight: 900;
+    cursor: pointer;
+    margin-left: 3px;
+}
+
+.pro-keep-awake-pill {
+    display: inline-block;
+    font-size: clamp(0.76rem, 1.8vh, 1.35rem);
+    font-weight: 900;
+    padding: 2px 11px;
+    border-radius: 999px;
+    border: 1.5px solid #334155;
+    color: #94a3b8;
+    background: rgba(15, 23, 42, 0.88);
+    cursor: pointer;
+}
+
+.pro-keep-awake-pill.is-on {
+    border-color: #00e676;
+    color: #00e676;
+}
+
+.pro-rule-info {
+    margin-top: clamp(2px, 0.8vh, 10px);
+    line-height: 1.2;
+}
+
+.pro-rule-title {
+    font-size: clamp(1rem, 2.9vh, 2.4rem);
+    font-weight: 900;
+    color: #ffdf33;
+}
+
+.pro-cushion-text {
+    font-size: clamp(0.9rem, 2.5vh, 2.1rem);
+    font-weight: 900;
+    color: #ffdf33;
+}
+
+/* 중앙 제어 버튼 영역 (남은 높이를 유연하게 채워 하단 잘림 방지) */
+.pro-center-controls {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    margin: 0;
+}
+
+/* 게임 시작 후 원형 이닝 숫자 + 2x2 제어 버튼 배치 */
+.pro-center-controls.is-started-controls {
+    justify-content: center;
+    align-items: stretch;
+    gap: clamp(6px, 1.5vh, 16px);
+}
+
+.pro-started-inning-wrap {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.pro-inning-circle {
+    width: clamp(92px, 19.5vh, 180px);
+    height: clamp(92px, 19.5vh, 180px);
+    max-width: 100%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #1d2c3d, #0d151f);
+    border: 4px solid #38bdf8;
+    box-shadow: 0 0 20px rgba(56, 189, 248, 0.35), inset 0 0 14px rgba(56, 189, 248, 0.16);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    flex-shrink: 0;
+    user-select: none;
+}
+
+.pro-inning-circle.is-final-inning {
+    border-color: #ff5252;
+    background: radial-gradient(circle at 35% 30%, #3d171c, #1a0b0e);
+    box-shadow: 0 0 22px rgba(255, 82, 82, 0.5), inset 0 0 14px rgba(255, 82, 82, 0.22);
+}
+
+.pro-inning-circle-label {
+    font-size: clamp(0.76rem, 1.8vh, 1.25rem);
+    font-weight: 900;
+    color: #7dd3fc;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    margin-bottom: 2px;
+}
+
+.pro-inning-circle.is-final-inning .pro-inning-circle-label {
+    color: #ff8a80;
+}
+
+.pro-inning-circle-num {
+    font-size: clamp(2.4rem, 7.6vh, 6.2rem);
+    font-weight: 900;
+    color: #ffffff;
+    line-height: 0.92;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+}
+
+.pro-inning-circle.is-final-inning .pro-inning-circle-num {
+    color: #ffeb3b;
+}
+
+.pro-inning-circle-limit {
+    font-size: clamp(0.72rem, 1.55vh, 1.12rem);
+    font-weight: 800;
+    color: #94a3b8;
+    line-height: 1;
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+}
+
+.pro-sb-board-3p .pro-inning-circle,
+.pro-sb-board-4p .pro-inning-circle {
+    width: clamp(82px, 16.5vh, 152px);
+    height: clamp(82px, 16.5vh, 152px);
+}
+
+.pro-sb-board-3p .pro-inning-circle-num,
+.pro-sb-board-4p .pro-inning-circle-num {
+    font-size: clamp(2.1rem, 6.5vh, 5.2rem);
+}
+
+.pro-ctrl-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-auto-rows: minmax(0, 1fr);
+    gap: clamp(3px, 0.8vh, 11px);
+    height: 100%;
+    max-height: clamp(130px, 44vh, 360px);
+}
+
+.pro-ctrl-grid-2.is-started-grid {
+    flex: 1 1 auto;
+    height: auto;
+    max-height: clamp(92px, 27vh, 215px);
+}
+
+.pro-ctrl-btn {
+    background: #1a212b;
+    color: #ffffff;
+    border: 2px solid #303a48;
+    border-radius: 9px;
+    padding: clamp(3px, 1.2vh, 22px) 4px;
+    font-size: clamp(0.92rem, 2.5vh, 2.15rem);
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    white-space: nowrap;
+    min-height: 0;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+}
+
+.pro-sb-board-3p .pro-ctrl-btn,
+.pro-sb-board-4p .pro-ctrl-btn {
+    font-size: clamp(0.84rem, 2.1vh, 1.75rem);
+    padding: clamp(3px, 1vh, 18px) 3px;
+}
+
+.pro-ctrl-btn:hover {
+    background: #242e3c;
+    border-color: #4b5b70;
+}
+
+.pro-ctrl-btn:active {
+    transform: scale(0.97);
+}
+
+.pro-ctrl-btn.is-active {
+    background: #1c3326;
+    border-color: #00e676;
+    color: #00e676;
+}
+
+.pro-ctrl-btn.is-ratio-active {
+    background: #172330;
+    border-color: #38bdf8;
+    color: #ffffff;
+}
+
+.pro-ctrl-btn.is-running {
+    background: #2b2110;
+    border-color: #ff9800;
+    color: #ffdf33;
+}
+
+.pro-ctrl-full {
+    grid-column: 1 / -1;
+}
+
+/* 하단 [다음 턴 ➔] / [↩ 턴 취소] / [-1 파울] 액션 바 */
+.pro-bottom-action-bar {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr 5px 0.95fr;
+    align-items: stretch;
+    gap: 4px;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.pro-btn-next-turn {
+    background: #ff9800;
+    color: #000000;
+    border: 2px solid #ffeb3b;
+    border-radius: 9px;
+    padding: clamp(5px, 1.7vh, 24px) 2px;
+    font-size: clamp(0.86rem, 2.3vh, 1.95rem);
+    font-weight: 900;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.pro-btn-next-turn:hover {
+    background: #ffa726;
+}
+
+.pro-btn-cancel-turn {
+    background: #4a1d6e;
+    color: #f3e8ff;
+    border: 2px solid #c084fc;
+    border-radius: 9px;
+    padding: clamp(5px, 1.7vh, 24px) 2px;
+    font-size: clamp(0.86rem, 2.3vh, 1.95rem);
+    font-weight: 900;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.pro-btn-cancel-turn:hover {
+    background: #5b2487;
+}
+
+.pro-yellow-divider-v {
+    width: 5px;
+    background: #ffeb3b;
+    border-radius: 3px;
+    box-shadow: 0 0 10px rgba(255, 235, 59, 0.9);
+}
+
+.pro-btn-foul {
+    background: #3b1414;
+    color: #ff8a80;
+    border: 2px solid #ffeb3b;
+    border-radius: 9px;
+    padding: clamp(5px, 1.7vh, 24px) 2px;
+    font-size: clamp(0.86rem, 2.3vh, 1.95rem);
+    font-weight: 900;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.pro-btn-foul:hover {
+    background: #521b1b;
+}
+
+.pro-sb-board-3p .pro-btn-next-turn,
+.pro-sb-board-3p .pro-btn-cancel-turn,
+.pro-sb-board-3p .pro-btn-foul,
+.pro-sb-board-4p .pro-btn-next-turn,
+.pro-sb-board-4p .pro-btn-cancel-turn,
+.pro-sb-board-4p .pro-btn-foul {
+    font-size: clamp(0.78rem, 1.9vh, 1.6rem);
+    padding: clamp(4px, 1.5vh, 20px) 2px;
+}
+

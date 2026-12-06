@@ -108,6 +108,58 @@ def _bump_patch_version(version_str):
     return f"v{major}.{minor}.{patch + 1}"
 
 
+def _bump_minor_version(version_str):
+    """'v1.0.0' 형태의 버전 문자열에서 기능 버전(minor)을 +1 하고 patch를 0으로 초기화합니다. (예: v1.0.20 -> v1.1.0)"""
+    m = _VERSION_RE.match((version_str or '').strip())
+    if not m:
+        return 'v1.1.0'
+    major, minor, patch = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    return f"v{major}.{minor + 1}.0"
+
+
+def _bump_major_version(version_str):
+    """'v1.0.0' 형태의 버전 문자열에서 주 버전(major)을 +1 하고 minor·patch를 0으로 초기화합니다. (예: v1.0.20 -> v2.0.0)"""
+    m = _VERSION_RE.match((version_str or '').strip())
+    if not m:
+        return 'v2.0.0'
+    major, minor, patch = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    return f"v{major + 1}.0.0"
+
+
+def _version_tuple(version_str):
+    """버전 문자열을 비교 가능한 (major, minor, patch) 튜플로 변환합니다."""
+    m = _VERSION_RE.match((version_str or '').strip())
+    if not m:
+        return (0, 0, 0)
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+
+
+def _read_pending_bump_type():
+    """프로젝트 루트의 VERSION_BUMP 파일에 적힌 다음 번 bump 방식을 읽습니다.
+    내용: 'minor' / 'major' / 'patch' 또는 목표 버전 직접 지정 (예: 'v1.1.0').
+    파일이 없거나 내용이 비어 있으면 None (기본 patch bump)."""
+    try:
+        path = os.path.join(_get_project_root(), 'VERSION_BUMP')
+        with open(path, 'r', encoding='utf-8') as f:
+            text = f.read().strip().lower()
+    except OSError:
+        return None
+    if text in ('minor', 'major', 'patch'):
+        return text
+    m = _VERSION_RE.match(text)
+    if m:
+        return f"v{int(m.group(1))}.{int(m.group(2))}.{int(m.group(3))}"
+    return None
+
+
+def _consume_pending_bump():
+    """VERSION_BUMP 파일을 삭제합니다 (다음 변경부터는 기본 patch bump로 돌아감). 삭제 실패는 무시합니다."""
+    try:
+        os.remove(os.path.join(_get_project_root(), 'VERSION_BUMP'))
+    except OSError:
+        pass
+
+
 def _scan_project_source_hashes():
     """프로젝트 전체 추적 대상(.py/.js/.html/.css) 파일의 SHA-256 해시 맵과 통합 트리 해시를 계산합니다."""
     project_root = _get_project_root()
@@ -251,11 +303,26 @@ def check_and_record_app_version(create_backup=True):
             }
 
         is_initial = latest is None
+        bump_note = ''
         if is_initial:
             new_version = 'v1.0.0'
             added, modified, deleted = [], [], []
         else:
-            new_version = _bump_patch_version(latest['version'])
+            pending = _read_pending_bump_type()
+            if pending == 'minor':
+                new_version = _bump_minor_version(latest['version'])
+                bump_note = f"minor bump 적용 ({latest['version']} -> {new_version})"
+                _consume_pending_bump()
+            elif pending == 'major':
+                new_version = _bump_major_version(latest['version'])
+                bump_note = f"major bump 적용 ({latest['version']} -> {new_version})"
+                _consume_pending_bump()
+            elif pending and _version_tuple(pending) > _version_tuple(latest['version']):
+                new_version = pending
+                bump_note = f"목표 버전 적용 ({latest['version']} -> {new_version})"
+                _consume_pending_bump()
+            else:
+                new_version = _bump_patch_version(latest['version'])
             try:
                 old_map = json.loads(latest['files_json'] or '{}')
             except Exception:
@@ -263,6 +330,8 @@ def check_and_record_app_version(create_backup=True):
             added, modified, deleted = _diff_file_maps(old_map, files_map)
 
         summary = _build_auto_summary(is_initial, len(files_map), added, modified, deleted)
+        if bump_note:
+            summary = f"{bump_note} · {summary}"
         backup_filename = f"auto_ver_{new_version}_{ts_tag}.zip" if create_backup else ''
 
         cur = conn.execute('''
@@ -409,6 +478,56 @@ def update_app_version_memo(version_id, memo_text):
         conn.close()
 
     return clean_memo
+
+
+def update_app_version_number(version_id, new_version):
+    """특정 버전 이력의 버전 번호를 직접 수정합니다 (자동 증가가 잘못됐을 때 정정용).
+    연결된 백업 ZIP 파일명이 버전으로 시작하면 함께 이름을 바꿉니다."""
+    raw = str(new_version or '').strip()
+    m = _VERSION_RE.match(raw)
+    if not m:
+        raise ValueError("버전은 v1.2.3 형태(예: v1.1.2)로 입력해주세요.")
+    clean_ver = f"v{int(m.group(1))}.{int(m.group(2))}.{int(m.group(3))}"
+
+    conn = get_db_connection()
+    try:
+        ensure_version_table(conn)
+        row = conn.execute(
+            'SELECT id, version, backup_filename FROM app_versions WHERE id = ?',
+            (int(version_id),)
+        ).fetchone()
+        if not row:
+            raise LookupError("해당 버전 이력을 찾을 수 없습니다.")
+        dup = conn.execute(
+            'SELECT id FROM app_versions WHERE version = ? AND id != ?',
+            (clean_ver, int(version_id))
+        ).fetchone()
+        if dup:
+            raise ValueError(f"이미 {clean_ver} 버전이 존재합니다.")
+        old_ver = str(row['version'])
+        old_backup = (row['backup_filename'] or '').strip()
+        new_backup = old_backup
+        prefix = f"auto_ver_{old_ver}_"
+        if old_backup.startswith(prefix):
+            _, _, _resolve_safe_backup_filepath, _, _ = _import_backup_helpers()
+            old_path = _resolve_safe_backup_filepath(old_backup)
+            if old_path and os.path.isfile(old_path):
+                new_backup = f"auto_ver_{clean_ver}_" + old_backup[len(prefix):]
+                new_path = _resolve_safe_backup_filepath(new_backup)
+                if new_path:
+                    try:
+                        os.rename(old_path, new_path)
+                    except OSError:
+                        new_backup = old_backup
+        conn.execute(
+            'UPDATE app_versions SET version = ?, backup_filename = ? WHERE id = ?',
+            (clean_ver, new_backup, int(version_id))
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    return clean_ver
 
 
 def restore_source_only_from_backup(filename):

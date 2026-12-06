@@ -156,7 +156,7 @@ function renderScorecardCanvas(data) {
     ctx.fillStyle = '#000000';
     ctx.font = 'bold 26px "Pretendard", -apple-system, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`🎱 ${data.clubName || '광주당구모임'} ${matchTypeTitle}`, W / 2, 73, W - 100);
+    ctx.fillText(`${data.clubName || '광주당구모임'} ${matchTypeTitle}`, W / 2, 73, W - 100);
 
     // 서브 메타 정보 (날짜, 테이블, 이닝)
     ctx.fillStyle = '#94a3b8';

@@ -1,0 +1,26 @@
+<!-- 4. 미조작 자동 로그아웃 시간 설정 -->
+<div class="card" data-settings-card="inactivity_timeout" data-default-open="false" style="border: 2px solid #ff9800; background: #181818; margin-top: 15px;">
+    <div class="settings-card-header">
+        <h2 style="color: #ff9800;">⏱️ 미조작 자동 로그아웃 시간 설정</h2>
+        <div class="settings-card-header-right">
+            <span class="settings-card-toggle-pill">▶ 숨김</span>
+        </div>
+    </div>
+    <div class="settings-card-body">
+        <p style="color: #aaa; font-size: 0.9em; margin-bottom: 10px;">당구대 태블릿에서 경기 중(일시정지 제외) 또는 대기 화면에서 설정한 시간 동안 터치가 없으면 경고 후 자동 저장 및 로그아웃됩니다.</p>
+        <div class="form-group">
+            <select id="inactivityTimeoutSelect" style="width: 240px; padding: 10px; font-weight: bold; color: #ff9800; font-size: 1.05em;">
+                <option value="1">1분</option>
+                <option value="5">5분</option>
+                <option value="10" selected>10분 (기본)</option>
+                <option value="20">20분</option>
+                <option value="30">30분</option>
+                <option value="60">60분</option>
+                <option value="90">90분</option>
+                <option value="120">120분</option>
+                <option value="180">180분</option>
+            </select>
+            <button onclick="updateInactivityTimeout()" style="background: #ff9800; color: #000; font-weight: bold; padding: 10px 15px;">설정 저장 💾</button>
+        </div>
+    </div>
+</div>

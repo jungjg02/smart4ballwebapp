@@ -1,0 +1,349 @@
+# routes/auth/login.py
+# -*- coding: utf-8 -*-
+# routes/auth_routes.py(941줄)에서 분할: 로그인·세션 확인·로그아웃. 로직 변경 없음.
+from functools import wraps
+from urllib.parse import unquote
+from flask import Blueprint, request, jsonify, send_file, session, current_app
+from database import get_db_connection, DB_PATH, init_db
+import io
+import os
+import time
+import uuid
+import secrets
+import sqlite3
+import tempfile
+import unicodedata
+from datetime import datetime, timedelta, timezone
+from werkzeug.security import generate_password_hash, check_password_hash
+
+from . import auth_bp
+from .tokens import (  # noqa: F401
+    ADMIN_SESSION_TTL_HOURS,
+    LOGIN_MAX_ATTEMPTS,
+    LOGIN_LOCKOUT_SECONDS,
+    _normalize_club_str,
+    _get_client_ip,
+    _check_login_rate_limit,
+    _record_login_failure,
+    _clear_login_failure,
+    create_admin_session_token,
+    revoke_admin_session_token,
+    extract_admin_token,
+    get_request_auth_context,
+    get_table_user_auth_context,
+    is_valid_table_user_request,
+    is_valid_admin_request,
+    is_authorized_for_club,
+    admin_required,
+    club_or_admin_required,
+    table_or_club_or_admin_required,
+    _is_table_duplicate_login_allowed,
+)
+
+@auth_bp.route('/api/system/login', methods=['POST'])
+def system_login():
+    """
+    통합 시스템 로그인 API (연속 실패 시 5분 일시 잠금 브루트포스 방어 DB 영속화 포함)
+    - 1순위: 시스템 관리자(admins 테이블) 검증 및 전체 권한 토큰 발급
+    - 2순위: 특수목적 계정(special_users) 검증
+        * purpose == 'club_admin' : 지정된 단일 동호회 전용 운영·관리 권한 토큰 발급
+        * purpose == 'tv_monitor' : 지정된 동호회 TV 실시간 모니터링 화면 분기
+    - 3순위: 당구대 사용자(table_users: 태블릿 점수판) 검증 및 중복 로그인 제어
+    """
+    req = request.get_json(force=True)
+    user_id = req.get('user_id', '').strip()
+    password = req.get('password', '').strip()
+
+    lock_remain = _check_login_rate_limit(user_id)
+    if lock_remain > 0:
+        mins, secs = divmod(lock_remain, 60)
+        wait_label = f"{mins}분 {secs}초" if mins > 0 else f"{secs}초"
+        return jsonify({
+            "status": "error",
+            "message": f"로그인 연속 실패 한도를 초과했습니다. 보안 보호를 위해 {wait_label} 후 다시 시도해주세요."
+        }), 429
+
+    conn = get_db_connection()
+
+    # 1. 시스템 관리자 로그인 검증
+    admin_user = conn.execute("SELECT password FROM admins WHERE admin_id = ?", (user_id,)).fetchone()
+    is_admin_matched = False
+
+    if admin_user:
+        db_pwd = admin_user['password']
+        if db_pwd.startswith('pbkdf2:') or db_pwd.startswith('scrypt:'):
+            is_admin_matched = check_password_hash(db_pwd, password)
+        else:
+            # 평문 저장 비밀번호로는 로그인 불가. init_db의 마이그레이션이
+            # 기존 평문을 해시로 전환하므로 정상 계정은 여기까지 오지 않는다.
+            is_admin_matched = False
+    else:
+        admin_count_row = conn.execute("SELECT COUNT(*) AS cnt FROM admins").fetchone()
+        admin_count = admin_count_row['cnt'] if admin_count_row else 0
+        if admin_count == 0 and user_id in ('admin', 'jungjg'):
+            cfg_pwd = conn.execute("SELECT value FROM system_config WHERE key = 'admin_password'").fetchone()
+            if cfg_pwd:
+                c_pwd = cfg_pwd['value']
+                if c_pwd.startswith('pbkdf2:') or c_pwd.startswith('scrypt:'):
+                    is_admin_matched = check_password_hash(c_pwd, password)
+                else:
+                    # 평문 저장 비밀번호로는 로그인 불가 (마이그레이션 대상).
+                    is_admin_matched = False
+
+    if is_admin_matched:
+        conn.close()
+        _clear_login_failure(user_id)
+        admin_token = create_admin_session_token(user_id, role='admin', club_name='')
+        session.clear()
+        session['role'] = 'admin'
+        session['user_id'] = user_id
+        session['club_name'] = ''
+        session['admin_token'] = admin_token
+        return jsonify({
+            "status": "ok",
+            "role": "admin",
+            "user_id": user_id,
+            "session_token": admin_token
+        })
+
+    # 2. 특수목적 사용자(동호회 전용 운영·관리 ID / 동호회별 TV 모니터링 ID) 로그인 검증
+    s_user = conn.execute("SELECT * FROM special_users WHERE user_id = ?", (user_id,)).fetchone()
+    if s_user:
+        db_pwd = s_user['password']
+        matched = False
+        if db_pwd.startswith('pbkdf2:') or db_pwd.startswith('scrypt:'):
+            matched = check_password_hash(db_pwd, password)
+        # 평문 저장 비밀번호로는 로그인 불가. init_db의 마이그레이션이
+        # 기존 평문을 해시로 전환하므로 정상 계정은 여기까지 오지 않는다.
+
+        if matched:
+            s_keys = s_user.keys()
+            club_val = _normalize_club_str(s_user['club_name'] if 'club_name' in s_keys and s_user['club_name'] else '광주당구모임')
+            purpose_val = (s_user['purpose'] or 'tv_monitor').strip()
+
+            if purpose_val == 'club_admin':
+                club_exists = conn.execute("SELECT id FROM clubs WHERE name = ?", (club_val,)).fetchone()
+                conn.close()
+                if not club_exists:
+                    return jsonify({
+                        "status": "error",
+                        "message": f"이 계정에 연결된 동호회('{club_val}')가 존재하지 않습니다. 시스템 관리자에게 문의하세요."
+                    }), 404
+
+                _clear_login_failure(user_id)
+                club_token = create_admin_session_token(user_id, role='club_admin', club_name=club_val)
+                session.clear()
+                session['role'] = 'club_admin'
+                session['user_id'] = user_id
+                session['club_name'] = club_val
+                session['admin_token'] = club_token
+                return jsonify({
+                    "status": "ok",
+                    "role": "club_admin",
+                    "user_id": user_id,
+                    "club_name": club_val,
+                    "purpose": "club_admin",
+                    "is_tv_monitor": False,
+                    "session_token": club_token
+                })
+
+            conn.close()
+            _clear_login_failure(user_id)
+            session.clear()
+            session['role'] = 'special'
+            session['user_id'] = user_id
+            session['club_name'] = club_val
+            return jsonify({
+                "status": "ok",
+                "role": "special",
+                "user_id": user_id,
+                "club_name": club_val,
+                "purpose": purpose_val,
+                "is_tv_monitor": (purpose_val == 'tv_monitor')
+            })
+
+    # 3. 일반 사용자(당구대 태블릿 ID) 로그인 검증
+    t_user = conn.execute("SELECT * FROM table_users WHERE user_id = ?", (user_id,)).fetchone()
+
+    if t_user:
+        db_pwd = t_user['password']
+        matched = False
+        if db_pwd.startswith('pbkdf2:') or db_pwd.startswith('scrypt:'):
+            matched = check_password_hash(db_pwd, password)
+        # 평문 저장 비밀번호로는 로그인 불가. init_db의 마이그레이션이
+        # 기존 평문을 해시로 전환하므로 정상 계정은 여기까지 오지 않는다.
+
+        if matched:
+            existing_token = t_user['session_token'] if 'session_token' in t_user.keys() else ''
+            existing_tokens = [t.strip() for t in str(existing_token or '').split(',') if t.strip()]
+            allow_dup = _is_table_duplicate_login_allowed(conn)
+
+            if existing_tokens and not allow_dup:
+                conn.close()
+                return jsonify({
+                    "status": "error",
+                    "message": f"현재 '{user_id}'(테이블 {t_user['table_no']}번)은 이미 다른 기기에서 사용 중입니다.\n\n게임 진행 중인 기기를 보호하기 위해 중복 접속이 차단되었습니다.\n기존 기기를 정상 로그아웃하거나 관리자에게 강제 종료를 요청하세요."
+                }), 409
+
+            new_token = str(uuid.uuid4())
+            if allow_dup and existing_tokens:
+                combined_tokens = (existing_tokens + [new_token])[-20:]
+                stored_token_value = ','.join(combined_tokens)
+            else:
+                stored_token_value = new_token
+
+            conn.execute("UPDATE table_users SET session_token = ? WHERE user_id = ?", (stored_token_value, user_id))
+            conn.commit()
+
+            user_keys = t_user.keys()
+            c3_val = t_user['c3_count'] if 'c3_count' in user_keys and t_user['c3_count'] is not None else 1
+            free_val = t_user['free_count'] if 'free_count' in user_keys and t_user['free_count'] is not None else 0
+
+            conn.close()
+            _clear_login_failure(user_id)
+            session.clear()
+            session['role'] = 'user'
+            session['user_id'] = user_id
+
+            return jsonify({
+                "status": "ok",
+                "role": "user",
+                "user_id": user_id,
+                "session_token": new_token,
+                "club_name": t_user['club_name'],
+                "table_no": t_user['table_no'],
+                "game_rule": t_user['game_rule'] or '2p_4ball_1cushion',
+                "cushion_config": {
+                    "c3": c3_val,
+                    "free": free_val
+                }
+            })
+
+    conn.close()
+    _record_login_failure(user_id)
+    return jsonify({"status": "error", "message": "아이디 또는 비밀번호가 일치하지 않습니다."}), 401
+
+
+@auth_bp.route('/api/system/check_session', methods=['POST'])
+def check_session():
+    """
+    세션 유효성 검사 및 관리자 원격 보정(remote_adjust) 역동기화 API
+    - 시스템 관리자(admin) / 동호회 운영자(club_admin): DB 토큰 및 만료 시각 검증
+    - 당구대(user): 3초 주기 Heartbeat 검증 + 원격 보정 발생 시 최신 테이블 상태(live_sync) 반환
+    """
+    req = request.get_json(force=True)
+    user_id = req.get('user_id', '').strip()
+    session_token = req.get('session_token', '').strip()
+    role = req.get('role', 'user')
+
+    if role in ('admin', 'club_admin'):
+        ctx = get_request_auth_context(session_token)
+        if ctx['valid'] and ctx['role'] == role:
+            return jsonify({
+                "valid": True,
+                "role": ctx['role'],
+                "club_name": ctx['club_name']
+            })
+        return jsonify({
+            "valid": False,
+            "message": "세션이 만료되었거나 유효하지 않습니다. 다시 로그인해주세요."
+        }), 401
+
+    if role == 'special':
+        return jsonify({"valid": True})
+
+    if not user_id or not session_token:
+        return jsonify({"valid": False, "message": "세션 정보가 없습니다."}), 401
+
+    conn = get_db_connection()
+    user = conn.execute(
+        "SELECT club_name, table_no, session_token FROM table_users WHERE user_id = ?",
+        (user_id,)
+    ).fetchone()
+
+    if not user:
+        conn.close()
+        return jsonify({"valid": False, "message": "존재하지 않는 사용자 계정입니다."}), 404
+
+    active_tokens = [t.strip() for t in str(user['session_token'] or '').split(',') if t.strip()]
+    if not active_tokens or session_token not in active_tokens:
+        conn.close()
+        return jsonify({
+            "valid": False,
+            "message": "관리자에 의해 해당 당구대의 경기 및 접속이 강제 종료되었습니다."
+        }), 401
+
+    live_sync_payload = None
+    try:
+        adj_row = conn.execute(
+            "SELECT value FROM system_config WHERE key = ?",
+            (f"remote_adjust_sync:{user['club_name']}:{user['table_no']}",)
+        ).fetchone()
+        if adj_row and adj_row['value']:
+            live_row = conn.execute(
+                "SELECT * FROM club_live_tables WHERE club_name = ? AND table_no = ? AND status = 'playing'",
+                (user['club_name'], user['table_no'])
+            ).fetchone()
+            if live_row:
+                live_sync_payload = {
+                    "adjust_token": str(adj_row['value']),
+                    "club_name": live_row['club_name'],
+                    "table_no": live_row['table_no'],
+                    "inning": live_row['inning'],
+                    "turn": live_row['turn'],
+                    "p1_score": live_row['p1_score'],
+                    "p2_score": live_row['p2_score'],
+                    "p3_score": live_row['p3_score'],
+                    "p4_score": live_row['p4_score']
+                }
+    except sqlite3.OperationalError:
+        pass
+
+    conn.close()
+    resp = {"valid": True}
+    if live_sync_payload:
+        resp["live_sync"] = live_sync_payload
+    return jsonify(resp)
+
+
+@auth_bp.route('/api/system/logout', methods=['POST'])
+def system_logout():
+    """
+    시스템 로그아웃 API
+    - 관리자/동호회 운영자 로그아웃 시 DB 토큰 폐기 및 Flask 세션 초기화
+    - 당구대 사용자 로그아웃 시 해당 기기 토큰만 제거하고, 남은 기기가 없을 때 라이브 상태를 'finished'로 전환
+    """
+    req = request.get_json(silent=True) or {}
+    user_id = req.get('user_id', '').strip()
+    session_token = req.get('session_token', '').strip()
+    role = req.get('role', '').strip()
+
+    admin_tok = session_token if role in ('admin', 'club_admin') else extract_admin_token()
+    if admin_tok:
+        revoke_admin_session_token(admin_tok)
+
+    if user_id and session_token and role not in ('admin', 'club_admin'):
+        conn = get_db_connection()
+        t_user = conn.execute(
+            "SELECT club_name, table_no, session_token FROM table_users WHERE user_id = ?",
+            (user_id,)
+        ).fetchone()
+        if t_user:
+            existing_tokens = [t.strip() for t in str(t_user['session_token'] or '').split(',') if t.strip()]
+            if session_token in existing_tokens:
+                remaining_tokens = [t for t in existing_tokens if t != session_token]
+                new_token_str = ','.join(remaining_tokens)
+                conn.execute(
+                    "UPDATE table_users SET session_token = ? WHERE user_id = ?",
+                    (new_token_str, user_id)
+                )
+                if not remaining_tokens:
+                    conn.execute(
+                        "UPDATE club_live_tables SET status = 'finished' WHERE club_name = ? AND table_no = ?",
+                        (t_user['club_name'], t_user['table_no'])
+                    )
+        conn.commit()
+        conn.close()
+
+    session.clear()
+    return jsonify({"status": "ok"})
