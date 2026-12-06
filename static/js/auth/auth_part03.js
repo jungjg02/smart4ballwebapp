@@ -41,7 +41,7 @@ function renderSystemAdminsList(admins) {
         const safeIdJs = _escapeAuthJs(a.admin_id);
 
         const pwdBadge = isDefPwd
-            ? '<span style="background:rgba(255,82,82,0.18); color:#ff8a80; border:1px solid #ff5252; font-size:0.74em; font-weight:bold; padding:1px 6px; border-radius:4px;">⚠️ 초기비번(0031) 사용중</span>'
+            ? '<span style="background:rgba(255,82,82,0.18); color:#ff8a80; border:1px solid #ff5252; font-size:0.74em; font-weight:bold; padding:1px 6px; border-radius:4px;">⚠️ 초기비번(1234) 사용중</span>'
             : '<span style="background:rgba(0,230,118,0.15); color:#00e676; border:1px solid #00e676; font-size:0.74em; font-weight:bold; padding:1px 6px; border-radius:4px;">🔒 보안 비번 설정됨</span>';
 
         const curBadge = isCurrent

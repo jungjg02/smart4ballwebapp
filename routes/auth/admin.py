@@ -43,7 +43,7 @@ from .tokens import (  # noqa: F401
 @auth_bp.route('/api/system/admins', methods=['GET'])
 @admin_required
 def list_system_admins():
-    """등록된 최고 시스템 관리자 목록 및 초기 비밀번호('0031') 사용 여부 조회 API"""
+    """등록된 최고 시스템 관리자 목록 및 초기 비밀번호('1234') 사용 여부 조회 API"""
     conn = get_db_connection()
     rows = conn.execute("SELECT admin_id, password FROM admins ORDER BY admin_id ASC").fetchall()
     conn.close()
@@ -53,9 +53,9 @@ def list_system_admins():
         pwd_val = r['password'] or ''
         is_default = False
         if pwd_val.startswith('pbkdf2:') or pwd_val.startswith('scrypt:'):
-            is_default = check_password_hash(pwd_val, '0031')
+            is_default = check_password_hash(pwd_val, '1234')
         else:
-            is_default = (pwd_val == '0031')
+            is_default = (pwd_val == '1234')
         admins_list.append({
             "admin_id": r['admin_id'],
             "is_default_password": is_default

@@ -13,7 +13,7 @@ def seed_initial_data(cursor):
     """기본 데이터(관리자 계정·시스템 설정·기본 동호회)를 시드합니다.
     (원본 init_db()의 시드 부분. INSERT OR IGNORE라 기존 DB에는 영향 없음)"""
     if cursor.execute("SELECT COUNT(*) AS cnt FROM admins").fetchone()['cnt'] == 0:
-        # 알려진 기본 비밀번호('0031' 등)를 쓰지 않는다. 최초 1회만 무작위 초기
+        # 알려진 기본 비밀번호('1234' 등)를 쓰지 않는다. 최초 1회만 무작위 초기
         # 비밀번호를 생성해 해시로 저장하고, 평문은 관리자만 읽을 수 있는 파일에
         # 남긴다. 로그인 후 반드시 변경할 것. (기존 DB에는 영향 없음)
         initial_pwd = secrets.token_urlsafe(12)
