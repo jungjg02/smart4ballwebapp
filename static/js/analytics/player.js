@@ -127,7 +127,7 @@ function openPlayerAnalytics(playerName, clubName, candidates, limit, playerId) 
 
     const limitLabel = currentAnalyticsLimit > 0 ? `최근 ${currentAnalyticsLimit}G` : '전체';
     titleEl.innerText = `📊 [${playerName}] 상세 전적 및 경기력 분석 (${limitLabel})`;
-    contentEl.innerHTML = `<p style="text-align:center; color:#aaa; padding:25px;">'${playerName}' 선수의 경기 기록(${limitLabel})을 분석하고 있습니다...</p>`;
+    contentEl.innerHTML = `<p style="text-align:center; color:#aaa; padding:25px;">'${escapeHtml(playerName)}' 선수의 경기 기록(${limitLabel})을 분석하고 있습니다...</p>`;
     overlay.style.display = 'flex';
 
     const pidParam = (currentAnalyticsPlayerId !== null && currentAnalyticsPlayerId !== undefined)
@@ -156,7 +156,7 @@ function openPlayerAnalytics(playerName, clubName, candidates, limit, playerId) 
             renderAnalyticsModalContent(data, safeClub, currentAnalyticsCandidates);
         })
         .catch(err => {
-            contentEl.innerHTML = `<p style="color:#ff5252; text-align:center; padding:20px;">데이터 분석 로드 실패: ${err.message}</p>`;
+            contentEl.innerHTML = `<p style="color:#ff5252; text-align:center; padding:20px;">데이터 분석 로드 실패: ${escapeHtml(err.message)}</p>`;
         });
 }
 

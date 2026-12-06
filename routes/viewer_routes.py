@@ -46,6 +46,14 @@ def _resolve_game_rule_info(conn, game_rule):
     return rule_id, False
 
 
+# NOTE (공개 범위 구분 — 2026-12-06 보안 수정):
+#   이 파일의 두 엔드포인트(/viewer/<match_id>, /api/viewer/<match_id>/live)는
+#   의도적으로 공개입니다. QR 코드를 찍은 손님·관중이 로그인 없이 TV/모바일로
+#   진행 중인 경기 점수만 볼 수 있게 하기 위함이며, 노출되는 데이터는
+#   현재 진행 중인 경기의 점수·이닝·선수 이름으로 한정됩니다.
+#   반면 과거 전적·상세 스코어카드(/api/clubs/history/...)는 로그인 필수입니다
+#   (routes/match/history.py — table_or_club_or_admin_required).
+#   공개 뷰어에 과거 전적·회비·개인정보를 추가하지 마세요.
 @viewer_bp.route('/viewer/<int:match_id>')
 def mobile_viewer(match_id):
     """

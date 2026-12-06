@@ -180,7 +180,7 @@ function fetchAndExpandInningsDetail(matchId, clubName, detailRow) {
             const matchSummaryText = buildHistoryMatchHighlightSummary(m, playersData[0]?.inningsBreakdown, playersData[1]?.inningsBreakdown);
             const tournamentBannerHtml = (m.match_type === 'tournament')
                 ? `<div style="background:rgba(245,158,11,0.16); border-left:3px solid #f59e0b; padding:5px 10px; border-radius:5px; margin-bottom:7px; font-size:0.84em; color:#fde68a;">
-                       <strong style="color:#fbbf24;">🥇 대진표 토너먼트 대회 경기</strong>${m.tournament_round ? ` · 라운드: <strong>${m.tournament_round}</strong>` : ''}
+                       <strong style="color:#fbbf24;">🥇 대진표 토너먼트 대회 경기</strong>${m.tournament_round ? ` · 라운드: <strong>${escapeHtml(m.tournament_round)}</strong>` : ''}
                    </div>`
                 : '';
 
@@ -199,7 +199,7 @@ function fetchAndExpandInningsDetail(matchId, clubName, detailRow) {
                 return `
                     <div style="line-height:1.9; padding:4px 0; border-bottom: ${idx < playersData.length - 1 ? '1px solid #1e242b' : 'none'};">
                         <span style="display:inline-block; min-width:160px; font-weight:bold; color:${idx === 0 ? '#00e676' : '#38bdf8'};">
-                            ${rankLabel}${p.name} <small style="color:#aaa;">(Avg ${pAvg} / HR ${p.highRun || 0})</small>:
+                            ${rankLabel}${escapeHtml(p.name)} <small style="color:#aaa;">(Avg ${pAvg} / HR ${p.highRun || 0})</small>:
                         </span>
                         <span style="display:inline-block; background:${pStyle.bg}; color:${pStyle.color}; border:1px solid ${pStyle.color}; font-size:0.76em; font-weight:bold; padding:1px 7px; border-radius:10px; margin-right:6px;">${pStyle.badge}</span>
                         ${formatInningBadgesInline(p.inningsBreakdown, p.cushionStartInning || 0)}
@@ -213,7 +213,7 @@ function fetchAndExpandInningsDetail(matchId, clubName, detailRow) {
                     <div style="background:#12161b; border:1px solid #2e3744; border-radius:8px; padding:10px 14px; text-align:left;">
                         ${tournamentBannerHtml}
                         <div style="background:rgba(168,85,247,0.12); border-left:3px solid #a855f7; padding:6px 10px; border-radius:5px; margin-bottom:9px; font-size:0.86em; color:#f3e8ff;">
-                            <strong style="color:#d8b4fe;">📝 경기 핵심 한줄 요약:</strong> ${matchSummaryText}
+                            <strong style="color:#d8b4fe;">📝 경기 핵심 한줄 요약:</strong> ${escapeHtml(matchSummaryText)}
                         </div>
                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
                             <strong style="color:#38bdf8; font-size:0.9em;">📊 참가자 전체 이닝별 득점 흐름 상세보기 (최대 ${inn}이닝)</strong>

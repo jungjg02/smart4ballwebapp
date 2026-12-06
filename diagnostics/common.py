@@ -109,8 +109,28 @@ def setup_diagnostic_fixtures(client, admin_headers):
     }
 
 
+def _diag_like_pattern(prefix):
+    """LIKE 패턴용 접두사 이스케이프: '_'와 '%'를 와일드카드가 아닌 문자 그대로 매칭합니다.
+
+    기존 패턴 '__DIAG_TEST__%'은 '_'가 와일드카드라 의도하지 않은 ID까지
+    매칭할 수 있었습니다 (과다 삭제 위험). ESCAPE '\'와 함께 사용합니다.
+    """
+    escaped = (
+        str(prefix)
+        .replace('\\', '\\\\')
+        .replace('_', '\\_')
+        .replace('%', '\\%')
+    )
+    return escaped + '%'
+
+
 def cleanup_diagnostic_artifacts(saved_tournament_row, saved_configs):
-    """점검에 사용된 임시 테스트 데이터·영수증 파일·세션·로그인 실패 카운터를 완전히 정리하고 기존 대회/시스템 설정을 원상복구합니다."""
+    """점검에 사용된 임시 테스트 데이터·영수증 파일·세션·로그인 실패 카운터를 완전히 정리하고 기존 대회/시스템 설정을 원상복구합니다.
+
+    임시 데이터 삭제분은 원복 단계보다 먼저 커밋합니다. 원복 단계에서
+    오류가 나면 그전에는 전체 트랜잭션이 롤백되어 임시 관리자 계정까지
+    그대로 남았는데, 이제는 삭제분이 확정된 뒤 원복만 별도로 시도합니다.
+    """
     conn = get_db_connection()
     cursor = conn.cursor()
     receipt_dirs = (
@@ -162,6 +182,7 @@ def cleanup_diagnostic_artifacts(saved_tournament_row, saved_configs):
             except sqlite3.OperationalError:
                 pass
 
+        diag_pattern = _diag_like_pattern(DIAG_PREFIX)
         for tbl, col in [
             ("players", "name"),
             ("player_handicap_history", "player_name"),
@@ -171,44 +192,54 @@ def cleanup_diagnostic_artifacts(saved_tournament_row, saved_configs):
             ("admins", "admin_id"),
         ]:
             try:
-                cursor.execute(f"DELETE FROM {tbl} WHERE {col} LIKE ?", (f"{DIAG_PREFIX}%",))
+                cursor.execute(f"DELETE FROM {tbl} WHERE {col} LIKE ? ESCAPE '\\'", (diag_pattern,))
             except sqlite3.OperationalError:
                 pass
 
         try:
             cursor.execute(
-                "DELETE FROM login_rate_limits WHERE LOWER(user_id) LIKE ?",
-                (f"{DIAG_PREFIX.lower()}%",)
+                "DELETE FROM login_rate_limits WHERE LOWER(user_id) LIKE ? ESCAPE '\\'",
+                (_diag_like_pattern(DIAG_PREFIX.lower()),)
             )
         except sqlite3.OperationalError:
             pass
 
-        # 기존 토너먼트 상태 원복
-        if saved_tournament_row is not None:
-            cursor.execute(
-                "INSERT OR REPLACE INTO tournament_state (id, data) VALUES (1, ?)",
-                (saved_tournament_row,)
-            )
-        else:
-            cursor.execute("DELETE FROM tournament_state WHERE id = 1")
-
-        # 기존 system_config 원복 (점검 중 새로 생긴 키는 제거하고 원래 키/값 복원)
-        if saved_configs is not None:
-            saved_keys = set(saved_configs.keys())
-            try:
-                cur_keys = {r["key"] for r in cursor.execute("SELECT key FROM system_config").fetchall()}
-                for extra_key in (cur_keys - saved_keys):
-                    if extra_key != 'flask_secret_key':
-                        cursor.execute("DELETE FROM system_config WHERE key = ?", (extra_key,))
-            except sqlite3.OperationalError:
-                pass
-
-            for k, v in saved_configs.items():
-                cursor.execute(
-                    "INSERT OR REPLACE INTO system_config (key, value) VALUES (?, ?)",
-                    (k, v)
-                )
-
+        # 임시 데이터 삭제분을 먼저 커밋합니다. 이후 원복 단계에서 오류가 나도
+        # 임시 관리자 계정 등 삭제분이 롤백되지 않습니다.
         conn.commit()
+
+        # 기존 토너먼트 상태 원복 (실패해도 삭제분에는 영향 없음)
+        try:
+            if saved_tournament_row is not None:
+                cursor.execute(
+                    "INSERT OR REPLACE INTO tournament_state (id, data) VALUES (1, ?)",
+                    (saved_tournament_row,)
+                )
+            else:
+                cursor.execute("DELETE FROM tournament_state WHERE id = 1")
+            conn.commit()
+        except sqlite3.OperationalError:
+            conn.rollback()
+
+        # 기존 system_config 원복 (점검 중 새로 생긴 키는 제거하고 원래 키/값 복원; 실패해도 삭제분에는 영향 없음)
+        if saved_configs is not None:
+            try:
+                saved_keys = set(saved_configs.keys())
+                try:
+                    cur_keys = {r["key"] for r in cursor.execute("SELECT key FROM system_config").fetchall()}
+                    for extra_key in (cur_keys - saved_keys):
+                        if extra_key != 'flask_secret_key':
+                            cursor.execute("DELETE FROM system_config WHERE key = ?", (extra_key,))
+                except sqlite3.OperationalError:
+                    pass
+
+                for k, v in saved_configs.items():
+                    cursor.execute(
+                        "INSERT OR REPLACE INTO system_config (key, value) VALUES (?, ?)",
+                        (k, v)
+                    )
+                conn.commit()
+            except sqlite3.OperationalError:
+                conn.rollback()
     finally:
         conn.close()

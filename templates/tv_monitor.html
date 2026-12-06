@@ -16,6 +16,7 @@
 
     {% include 'includes/tv/tv_monitor_bottom_board.html' %}
 
+    <script src="{{ url_for('static', filename='js/live_sync.js') }}?v={{ app_version }}"></script>
     <script>
         const pathParts = window.location.pathname.split('/').filter(Boolean);
         const urlClub = pathParts.length > 1 ? decodeURIComponent(pathParts[1]) : null;
@@ -356,7 +357,7 @@
 
         fetchCustomGameRules();
         setInterval(fetchCustomGameRules, 15000);
-        setInterval(fetchLiveTables, refreshInterval);
+        connectLiveSync(targetClub, { onUpdate: (tables) => renderGrid(tables) });
         setInterval(fetchTvBoardExtras, 5000);
         fetchLiveTables();
         fetchTvBoardExtras();

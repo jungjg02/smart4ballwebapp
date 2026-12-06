@@ -26,6 +26,9 @@ from routes.player_routes import player_bp
 from routes.match_routes import match_bp
 from routes.tournament_routes import tournament_bp
 from routes.viewer_routes import viewer_bp
+from routes.live_sync_routes import live_sync_bp
+from services.backup_verify import backup_verify_bp
+from services.audit_log import audit_bp
 
 # 자동 버전 관리 서비스 임포트
 from services.version_service import (
@@ -124,6 +127,9 @@ app.register_blueprint(player_bp)
 app.register_blueprint(match_bp)
 app.register_blueprint(tournament_bp)
 app.register_blueprint(viewer_bp)
+app.register_blueprint(live_sync_bp)
+app.register_blueprint(backup_verify_bp)
+app.register_blueprint(audit_bp)
 
 
 # =========================================================================

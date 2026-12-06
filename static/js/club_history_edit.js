@@ -161,8 +161,8 @@ function openEditHistoryModal(matchId, clubName) {
     document.getElementById('editHistoryScore2').disabled = false;
     document.getElementById('editHistoryWinner').innerHTML = `
         <option value="AUTO">자동 계산 (수지 비율 기준)</option>
-        <option value="${m.p1_name}">${m.p1_name} 승리</option>
-        <option value="${m.p2_name}">${m.p2_name} 승리</option>
+        <option value="${escapeHtml(m.p1_name)}">${escapeHtml(m.p1_name)} 승리</option>
+        <option value="${escapeHtml(m.p2_name)}">${escapeHtml(m.p2_name)} 승리</option>
         <option value="무승부">무승부</option>
     `;
     if (m.winner === m.p1_name || m.winner === m.p2_name || m.winner === '무승부') {

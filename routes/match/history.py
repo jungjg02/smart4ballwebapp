@@ -89,6 +89,7 @@ def save_club_match():
 
 
 @match_bp.route('/api/clubs/history/<club_name>', methods=['GET'])
+@table_or_club_or_admin_required
 def get_club_history(club_name):
     """
     동호회 전적 히스토리 목록 조회 API
@@ -174,6 +175,7 @@ def get_club_history(club_name):
 
 
 @match_bp.route('/api/clubs/history/match/<int:history_id>', methods=['GET'])
+@table_or_club_or_admin_required
 def get_match_scorecard_detail(history_id):
     """특정 단일 경기의 상세 이닝 및 지표 데이터 조회 API (다인전 확정 순위·고유번호 포함)"""
     conn = get_db_connection()

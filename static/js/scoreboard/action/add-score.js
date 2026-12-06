@@ -312,8 +312,8 @@ function toggleHistoryModal(show) {
         let p2Name = sbState.players[1] ? sbState.players[1].name : '선수2';
         container.innerHTML = sbState.actionHistory.map(item => `
             <div class="history-item">
-                <div><strong style="color:var(--accent);">${item.inning}이닝</strong> | ${item.desc}</div>
-                <div class="history-time">(${p1Name} ${item.p1Score} : ${p2Name} ${item.p2Score}) [${item.time}]</div>
+                <div><strong style="color:var(--accent);">${item.inning}이닝</strong> | ${escapeHtml(item.desc)}</div>
+                <div class="history-time">(${escapeHtml(p1Name)} ${item.p1Score} : ${escapeHtml(p2Name)} ${item.p2Score}) [${item.time}]</div>
             </div>`).join('');
     }
 }

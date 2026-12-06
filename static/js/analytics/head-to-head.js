@@ -61,7 +61,7 @@ function openHeadToHeadModal(p1Name, p2Name, clubName, p1Id = null, p2Id = null)
     const title = document.getElementById('h2hModalTitle');
 
     title.innerText = `⚔️ [${p1Name}] vs [${p2Name}] 상대 전적 비교`;
-    content.innerHTML = `<p style="text-align:center; color:#aaa; padding:25px;">'${p1Name}' vs '${p2Name}' 맞대결 전적을 분석하고 있습니다...</p>`;
+    content.innerHTML = `<p style="text-align:center; color:#aaa; padding:25px;">'${escapeHtml(p1Name)}' vs '${escapeHtml(p2Name)}' 맞대결 전적을 분석하고 있습니다...</p>`;
     overlay.style.display = 'flex';
 
     populateH2HSelectors(p1Name, p2Name, safeClub);
@@ -95,7 +95,7 @@ function openHeadToHeadModal(p1Name, p2Name, clubName, p1Id = null, p2Id = null)
             renderHeadToHeadModalContent(data, safeClub);
         })
         .catch(err => {
-            content.innerHTML = `<p style="color:#ff5252; text-align:center; padding:20px;">맞대결 전적 로드 실패: ${err.message}</p>`;
+            content.innerHTML = `<p style="color:#ff5252; text-align:center; padding:20px;">맞대결 전적 로드 실패: ${escapeHtml(err.message)}</p>`;
         });
 }
 
@@ -153,7 +153,7 @@ function renderHeadToHeadModalContent(data, clubName) {
             <div style="text-align:center; padding: 40px 15px;">
                 <div style="font-size:2.5em; margin-bottom:10px;">⚔️</div>
                 <h4 style="color:#fff; margin-bottom:6px;">두 선수 간의 맞대결 기록이 아직 없습니다.</h4>
-                <p style="font-size:0.88em; color:#aaa;">[${p1.name}] 선수와 [${p2.name}] 선수가 함께 치른 정식 경기 전적이 쌓이면 상대 전적과 맞대결 에버리지가 이곳에 자동 집계됩니다.</p>
+                <p style="font-size:0.88em; color:#aaa;">[${escapeHtml(p1.name)}] 선수와 [${escapeHtml(p2.name)}] 선수가 함께 치른 정식 경기 전적이 쌓이면 상대 전적과 맞대결 에버리지가 이곳에 자동 집계됩니다.</p>
             </div>
         `;
         return;
@@ -162,18 +162,18 @@ function renderHeadToHeadModalContent(data, clubName) {
     const p1WinPct = data.p1_win_rate || 0.0;
     const p2WinPct = data.p2_win_rate || 0.0;
     const p1FormerHtml = (Array.isArray(p1.former_names) && p1.former_names.length > 0)
-        ? `<div style="font-size:0.75em; color:#a5b4fc;">(구: ${p1.former_names.join(', ')})</div>`
+        ? `<div style="font-size:0.75em; color:#a5b4fc;">(구: ${p1.former_names.map(escapeHtml).join(', ')})</div>`
         : '';
     const p2FormerHtml = (Array.isArray(p2.former_names) && p2.former_names.length > 0)
-        ? `<div style="font-size:0.75em; color:#a5b4fc;">(구: ${p2.former_names.join(', ')})</div>`
+        ? `<div style="font-size:0.75em; color:#a5b4fc;">(구: ${p2.former_names.map(escapeHtml).join(', ')})</div>`
         : '';
 
     const matchesRows = (data.matches || []).map(m => {
         const isP1Win = m.winner === p1.name;
         const isP2Win = m.winner === p2.name;
         const resultBadge = isP1Win
-            ? `<span style="color:#00e676; font-weight:bold;">${p1.name} 승</span>`
-            : (isP2Win ? `<span style="color:#38bdf8; font-weight:bold;">${p2.name} 승</span>` : `<span style="color:#aaa;">무승부</span>`);
+            ? `<span style="color:#00e676; font-weight:bold;">${escapeHtml(p1.name)} 승</span>`
+            : (isP2Win ? `<span style="color:#38bdf8; font-weight:bold;">${escapeHtml(p2.name)} 승</span>` : `<span style="color:#aaa;">무승부</span>`);
 
         const isFriendly = m.match_type === 'friendly';
         const isTournament = m.match_type === 'tournament';
@@ -181,19 +181,19 @@ function renderHeadToHeadModalContent(data, clubName) {
             ? `<span style="background:rgba(255,152,0,0.2); color:#ff9800; border:1px solid #ff9800; font-size:0.75em; padding:1px 5px; border-radius:3px; font-weight:bold;">친선</span>`
             : (isTournament ? `<span style="background:rgba(245,158,11,0.2); color:#fbbf24; border:1px solid #f59e0b; font-size:0.75em; padding:1px 5px; border-radius:3px; font-weight:bold;">대회</span>`
                             : `<span style="background:rgba(56,189,248,0.2); color:#38bdf8; border:1px solid #38bdf8; font-size:0.75em; padding:1px 5px; border-radius:3px; font-weight:bold;">공식</span>`);
-        const tRoundLabel = (isTournament && m.tournament_round) ? `<div style="font-size:0.72em; color:#fbbf24; margin-top:2px;">${m.tournament_round}</div>` : '';
+        const tRoundLabel = (isTournament && m.tournament_round) ? `<div style="font-size:0.72em; color:#fbbf24; margin-top:2px;">${escapeHtml(m.tournament_round)}</div>` : '';
 
         const p1RecNote = (m.p1_recorded_name && m.p1_recorded_name !== p1.name)
-            ? `<div style="font-size:0.72em; color:#a5b4fc;">[당시: ${m.p1_recorded_name}]</div>`
+            ? `<div style="font-size:0.72em; color:#a5b4fc;">[당시: ${escapeHtml(m.p1_recorded_name)}]</div>`
             : '';
         const p2RecNote = (m.p2_recorded_name && m.p2_recorded_name !== p2.name)
-            ? `<div style="font-size:0.72em; color:#a5b4fc;">[당시: ${m.p2_recorded_name}]</div>`
+            ? `<div style="font-size:0.72em; color:#a5b4fc;">[당시: ${escapeHtml(m.p2_recorded_name)}]</div>`
             : '';
 
         let cInfo = '';
         if (m.p1_cushion_start > 0 || m.p2_cushion_start > 0) {
-            let p1C = m.p1_cushion_start > 0 ? `${p1.name} ${m.p1_cushion_start}이닝 진입` : '';
-            let p2C = m.p2_cushion_start > 0 ? `${p2.name} ${m.p2_cushion_start}이닝 진입` : '';
+            let p1C = m.p1_cushion_start > 0 ? `${escapeHtml(p1.name)} ${m.p1_cushion_start}이닝 진입` : '';
+            let p2C = m.p2_cushion_start > 0 ? `${escapeHtml(p2.name)} ${m.p2_cushion_start}이닝 진입` : '';
             let parts = [p1C, p2C].filter(Boolean).join(' / ');
             cInfo = `<div style="font-size:0.75em; color:#ff9800;">🎯 쿠션: ${parts}</div>`;
         }
@@ -224,8 +224,8 @@ function renderHeadToHeadModalContent(data, clubName) {
             <div style="background:#101214; border:1px solid #333; border-radius:10px; padding:16px; margin-bottom:15px;">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
                     <div style="text-align:center; flex:1;">
-                        <span style="font-size:0.8em; color:#aaa; background:#222; padding:2px 8px; border-radius:4px;">${p1.club}</span>
-                        <div style="font-size:1.4em; font-weight:bold; color:#00e676; margin-top:4px;">${p1.name}</div>
+                        <span style="font-size:0.8em; color:#aaa; background:#222; padding:2px 8px; border-radius:4px;">${escapeHtml(p1.club)}</span>
+                        <div style="font-size:1.4em; font-weight:bold; color:#00e676; margin-top:4px;">${escapeHtml(p1.name)}</div>
                         ${p1FormerHtml}
                         <div style="font-size:0.85em; color:#888;">수지 ${p1.handicap}점 (목표 ${p1.target})</div>
                         <div style="font-size:2.2em; font-weight:bold; color:#fff; margin-top:6px;">${data.p1_wins}승</div>
@@ -238,8 +238,8 @@ function renderHeadToHeadModalContent(data, clubName) {
                     </div>
 
                     <div style="text-align:center; flex:1;">
-                        <span style="font-size:0.8em; color:#aaa; background:#222; padding:2px 8px; border-radius:4px;">${p2.club}</span>
-                        <div style="font-size:1.4em; font-weight:bold; color:#38bdf8; margin-top:4px;">${p2.name}</div>
+                        <span style="font-size:0.8em; color:#aaa; background:#222; padding:2px 8px; border-radius:4px;">${escapeHtml(p2.club)}</span>
+                        <div style="font-size:1.4em; font-weight:bold; color:#38bdf8; margin-top:4px;">${escapeHtml(p2.name)}</div>
                         ${p2FormerHtml}
                         <div style="font-size:0.85em; color:#888;">수지 ${p2.handicap}점 (목표 ${p2.target})</div>
                         <div style="font-size:2.2em; font-weight:bold; color:#fff; margin-top:6px;">${data.p2_wins}승</div>

@@ -12,7 +12,7 @@ function renderAnalyticsModalContent(data, clubName, candidates) {
 
     const formerNames = Array.isArray(data?.former_names) ? data.former_names.filter(Boolean) : [];
     const formerTagHtml = formerNames.length > 0
-        ? ` <span style="color:#a5b4fc; font-size:0.9em;">(구: ${formerNames.join(', ')})</span>`
+        ? ` <span style="color:#a5b4fc; font-size:0.9em;">(구: ${formerNames.map(escapeHtml).join(', ')})</span>`
         : '';
 
     const nameHistoryHtml = (Array.isArray(data?.name_history) && data.name_history.length > 0) ? `
@@ -22,8 +22,8 @@ function renderAnalyticsModalContent(data, clubName, candidates) {
                 ${data.name_history.map(nh => `
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:4px 6px; border-bottom:1px solid #283244;">
                         <span style="color:#94a3b8;">${nh.changed_at ? String(nh.changed_at).slice(0, 16) : ''}</span>
-                        <span style="font-weight:bold; color:#e2e8f0;"><span style="color:#fca5a5;">${nh.old_name}</span> ➔ <span style="color:#00e676;">${nh.new_name}</span></span>
-                        <span style="color:#888;">${nh.reason || '이름 변경'}</span>
+                        <span style="font-weight:bold; color:#e2e8f0;"><span style="color:#fca5a5;">${escapeHtml(nh.old_name)}</span> ➔ <span style="color:#00e676;">${escapeHtml(nh.new_name)}</span></span>
+                        <span style="color:#888;">${escapeHtml(nh.reason || '이름 변경')}</span>
                     </div>
                 `).join('')}
             </div>
@@ -364,14 +364,14 @@ function renderAnalyticsModalContent(data, clubName, candidates) {
                         const pointsColor = isReverted ? '#ff5252' : '#38bdf8';
                         const pointsText = h.points_added > 0 ? `+${h.points_added}` : `${h.points_added}`;
                         const oldNameNote = (h.player_name && h.player_name !== data.player_name)
-                            ? ` <span style="color:#a5b4fc; font-size:0.82em;">[당시: ${h.player_name}]</span>`
+                            ? ` <span style="color:#a5b4fc; font-size:0.82em;">[당시: ${escapeHtml(h.player_name)}]</span>`
                             : '';
 
                         return `
                             <div style="display:flex; justify-content:space-between; padding:4px 6px; border-bottom:1px solid #282828;">
                                 <span style="color:#aaa;">${h.promoted_at ? h.promoted_at.slice(0, 16) : ''}</span>
                                 <span style="font-weight:bold; color:#fff;">${h.old_handicap}점 ➔ <span style="color:${isReverted ? '#ff9800' : '#00e676'};">${h.new_handicap}점</span> (<span style="color:${pointsColor};">${pointsText}</span>)${oldNameNote}</span>
-                                <span style="color:#888;">${h.reason || '승급'}</span>
+                                <span style="color:#888;">${escapeHtml(h.reason || '승급')}</span>
                             </div>
                         `;
                     }).join('')}
@@ -400,7 +400,7 @@ function renderAnalyticsModalContent(data, clubName, candidates) {
             ? `<span style="background:rgba(255,152,0,0.2); color:#ff9800; border:1px solid #ff9800; font-size:0.75em; padding:1px 5px; border-radius:3px; font-weight:bold;">친선</span>`
             : (isTournament ? `<span style="background:rgba(245,158,11,0.2); color:#fbbf24; border:1px solid #f59e0b; font-size:0.75em; padding:1px 5px; border-radius:3px; font-weight:bold;">대회</span>`
                             : `<span style="background:rgba(56,189,248,0.2); color:#38bdf8; border:1px solid #38bdf8; font-size:0.75em; padding:1px 5px; border-radius:3px; font-weight:bold;">공식</span>`);
-        const tRoundLabel = (isTournament && m.tournament_round) ? `<div style="font-size:0.72em; color:#fbbf24; margin-top:2px;">${m.tournament_round}</div>` : '';
+        const tRoundLabel = (isTournament && m.tournament_round) ? `<div style="font-size:0.72em; color:#fbbf24; margin-top:2px;">${escapeHtml(m.tournament_round)}</div>` : '';
 
         const multiTag = isMultiRow
             ? `<span style="background:rgba(168,85,247,0.2); color:#d8b4fe; border:1px solid #a855f7; font-size:0.72em; padding:1px 4px; border-radius:3px; font-weight:bold; margin-left:3px;">${m.player_count || 3}인</span>`
@@ -412,7 +412,7 @@ function renderAnalyticsModalContent(data, clubName, candidates) {
             : '';
 
         const recordedAliasNote = (m.my_recorded_name && m.my_recorded_name !== data.player_name)
-            ? `<div style="font-size:0.74em; color:#a5b4fc; margin-top:2px;">[당시: ${m.my_recorded_name}]</div>`
+            ? `<div style="font-size:0.74em; color:#a5b4fc; margin-top:2px;">[당시: ${escapeHtml(m.my_recorded_name)}]</div>`
             : '';
 
         const innsBadges = (m.innings_breakdown && m.innings_breakdown.length)
@@ -437,7 +437,7 @@ function renderAnalyticsModalContent(data, clubName, candidates) {
             : '';
 
         const highlightLineHtml = m.highlight_summary
-            ? `<div style="margin-bottom:4px; color:#e2e8f0;"><strong style="color:#ffeb3b;">📝 경기 핵심 요약:</strong> ${m.highlight_summary}</div>`
+            ? `<div style="margin-bottom:4px; color:#e2e8f0;"><strong style="color:#ffeb3b;">📝 경기 핵심 요약:</strong> ${escapeHtml(m.highlight_summary)}</div>`
             : '';
 
         return `
@@ -445,7 +445,7 @@ function renderAnalyticsModalContent(data, clubName, candidates) {
                 <td style="padding: 6px 4px;">${m.date}${recordedAliasNote}</td>
                 <td style="padding: 6px 4px;">${typeBadge}${multiTag}${tRoundLabel}</td>
                 <td style="padding: 6px 4px; font-weight:bold;">
-                    ${m.opponent} ${!isMultiRow ? `(${m.opp_handicap || '-'})` : ''}
+                    ${escapeHtml(m.opponent)} ${!isMultiRow ? `(${m.opp_handicap || '-'})` : ''}
                     ${h2hBtnHtml}
                 </td>
                 <td style="padding: 6px 4px;">${m.my_score} : ${m.opp_score}</td>
@@ -473,7 +473,7 @@ function renderAnalyticsModalContent(data, clubName, candidates) {
 
             <div style="display:flex; justify-content:space-between; align-items:center; background:#101214; padding:8px 14px; border-radius:6px; margin-bottom:12px; border:1px solid #2a2e33; flex-wrap:wrap; gap:6px;">
                 <span style="font-weight:bold; color:var(--accent); font-size:0.95em;"><img src="/static/img/favicon.png" alt="" style="height:1.1em;vertical-align:middle;border-radius:3px;"> ${resolvedClub || '전체 대회'} 공식 전적 분석 보고서</span>
-                <span style="font-size:0.8em; color:#888;">선수: ${pidVal !== null ? `<span style="color:#64748b;">#${pidVal}</span> ` : ''}<strong style="color:#fff;">${data.player_name}</strong>${formerTagHtml} (${data.current_handicap}점) | 분석 기준: <strong style="color:var(--accent);">${limitLabel}</strong></span>
+                <span style="font-size:0.8em; color:#888;">선수: ${pidVal !== null ? `<span style="color:#64748b;">#${pidVal}</span> ` : ''}<strong style="color:#fff;">${escapeHtml(data.player_name)}</strong>${formerTagHtml} (${data.current_handicap}점) | 분석 기준: <strong style="color:var(--accent);">${limitLabel}</strong></span>
             </div>
 
             ${playStyleCardHtml}

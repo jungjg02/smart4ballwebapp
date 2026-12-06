@@ -14,14 +14,20 @@ try:
         admin_required,
         club_or_admin_required,
         get_request_auth_context,
-        is_authorized_for_club
+        is_authorized_for_club,
+        _check_login_rate_limit,
+        _record_login_failure,
+        _clear_login_failure
     )
 except ImportError:
     from auth_routes import (
         admin_required,
         club_or_admin_required,
         get_request_auth_context,
-        is_authorized_for_club
+        is_authorized_for_club,
+        _check_login_rate_limit,
+        _record_login_failure,
+        _clear_login_failure
     )
 
 try:
@@ -68,10 +74,24 @@ def get_clubs():
 @club_bp.route('/api/clubs/verify_password', methods=['POST'])
 @club_bp.route('/api/clubs/verify', methods=['POST'])
 def verify_club_password():
-    """동호회 접근 시 비밀번호 검증 API"""
+    """동호회 접근 시 비밀번호 검증 API (연속 실패 시 5분 일시 잠금 — 시스템 로그인과 동일한 login_rate_limits 방식)"""
     req = request.get_json(force=True)
     club_name = req.get('club_name') or req.get('name', '').strip()
     password = req.get('password', '').strip()
+
+    # 브루트포스 방어: 동일 IP + 동호회 조합의 연속 실패를 시스템 로그인과
+    # 동일하게 제한합니다 (5회 실패 시 5분 잠금). 키에 'club:' 접두사를 붙여
+    # 시스템 로그인 계정의 실패 이력과 충돌하지 않게 합니다.
+    rate_key = f"club:{club_name.strip().lower()}"
+    lock_remain = _check_login_rate_limit(rate_key)
+    if lock_remain > 0:
+        mins, secs = divmod(lock_remain, 60)
+        wait_label = f"{mins}분 {secs}초" if mins > 0 else f"{secs}초"
+        return jsonify({
+            "status": "error",
+            "valid": False,
+            "message": f"비밀번호 연속 실패 한도를 초과했습니다. 보안 보호를 위해 {wait_label} 후 다시 시도해주세요."
+        }), 429
 
     conn = get_db_connection()
     club = conn.execute("SELECT password FROM clubs WHERE name = ?", (club_name,)).fetchone()
@@ -92,8 +112,10 @@ def verify_club_password():
         matched = False
 
     if matched:
+        _clear_login_failure(rate_key)
         return jsonify({"status": "ok", "valid": True})
     else:
+        _record_login_failure(rate_key)
         return jsonify({"status": "error", "valid": False, "message": "비밀번호가 일치하지 않습니다."}), 401
 
 

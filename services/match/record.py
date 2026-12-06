@@ -3,9 +3,36 @@
 # (services/match_service.py에서 분할 · 로직 변경 없음)
 
 import json
+import re
 from datetime import datetime
 from database import get_db_connection, resolve_player_id
 from .utils import KST, _ensure_match_history_columns, _normalize_inning_array
+
+
+# 팀전 라벨('A팀(이름1, 이름2)' / 'B팀(이름3, 이름4)') — 프론트엔드
+# determineMatchResult가 팀전 승자·선공을 팀 라벨로 보내기 때문에
+# 단일 선수 고유번호로 바로 해석되지 않는다.
+_TEAM_LABEL_RE = re.compile(r'^[AB]팀\((.+)\)$')
+
+
+def _resolve_team_label_member_id(cursor, team_label, club_name, allow_history_lookup):
+    """팀전 라벨에서 승리 팀의 첫 번째 팀원을 대표 선수로 해석합니다.
+
+    팀 승리는 단일 선수의 승리가 아니므로 winner_id/first_attacker_id에
+    단일 선수 고유번호를 넣을 수 없고, NULL로 남으면 전적·랭킹 집계에서
+    해당 경기의 승자가 사라집니다. 팀 라벨에 적힌 첫 번째 팀원을
+    대표값으로 기록합니다 (개인 전적에는 팀 경기로 별도 표시됨).
+    """
+    m = _TEAM_LABEL_RE.match(str(team_label or '').strip())
+    if not m:
+        return None
+    first_name = m.group(1).split(',')[0].strip()
+    if not first_name:
+        return None
+    return resolve_player_id(
+        cursor, first_name, club_name=club_name,
+        allow_history_lookup=allow_history_lookup
+    )
 
 
 def save_detailed_match_record(data):
@@ -140,12 +167,22 @@ def save_detailed_match_record(data):
     else:
         winner_id = resolve_player_id(cursor, winner, club_name=club_name, explicit_id=data.get('winner_id'), allow_history_lookup=allow_hist)
 
+    # 팀전(team_2v2_special): 승자가 'A팀(이름1, 이름2)' 같은 팀 라벨이라
+    # 단일 선수로 해석되지 않아 winner_id가 NULL이 된다. 승리 팀의 첫 번째
+    # 팀원을 대표 winner_id로 기록한다 (무승부는 NULL 유지).
+    if winner_id is None and game_rule == 'team_2v2_special' and winner not in (None, '', '무승부'):
+        winner_id = _resolve_team_label_member_id(cursor, winner, club_name, allow_hist)
+
     if first_attacker == p1_name:
         first_attacker_id = p1_id
     elif not is_multi_individual and first_attacker == p2_name:
         first_attacker_id = p2_id
     else:
         first_attacker_id = resolve_player_id(cursor, first_attacker, club_name=club_name, explicit_id=data.get('first_attacker_id'), allow_history_lookup=allow_hist)
+
+    # 선공도 팀 라벨이면 같은 방식으로 대표 선수를 기록한다.
+    if first_attacker_id is None and game_rule == 'team_2v2_special' and first_attacker:
+        first_attacker_id = _resolve_team_label_member_id(cursor, first_attacker, club_name, allow_hist)
 
     cursor.execute('''
         INSERT INTO club_match_history (

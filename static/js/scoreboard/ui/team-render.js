@@ -30,8 +30,8 @@ function buildProTeamCardHtml(teamArr, teamLabel, isTeamTurn, activePlayerNum, t
     const idx0 = (teamArr[0].originalIndex !== undefined) ? teamArr[0].originalIndex : (teamLabel === 'A팀' ? 0 : 1);
     const idx1 = (teamArr[1].originalIndex !== undefined) ? teamArr[1].originalIndex : (teamLabel === 'A팀' ? 2 : 3);
     const teamNamesHtml = canSelectNickname
-        ? `<span onclick="event.stopPropagation(); openSbPlayerSelectModal(${idx0});" style="cursor:pointer; text-decoration:underline dotted rgba(0,230,118,0.65); text-underline-offset:4px;" title="터치하여 첫 번째 팀원 선택">${teamArr[0].name}<span style="font-size:0.54em; color:#00e676;">▾</span></span>·<span onclick="event.stopPropagation(); openSbPlayerSelectModal(${idx1});" style="cursor:pointer; text-decoration:underline dotted rgba(0,230,118,0.65); text-underline-offset:4px;" title="터치하여 두 번째 팀원 선택">${teamArr[1].name}<span style="font-size:0.54em; color:#00e676;">▾</span></span>`
-        : `${teamArr[0].name}·${teamArr[1].name}`;
+        ? `<span onclick="event.stopPropagation(); openSbPlayerSelectModal(${idx0});" style="cursor:pointer; text-decoration:underline dotted rgba(0,230,118,0.65); text-underline-offset:4px;" title="터치하여 첫 번째 팀원 선택">${escapeHtml(teamArr[0].name)}<span style="font-size:0.54em; color:#00e676;">▾</span></span>·<span onclick="event.stopPropagation(); openSbPlayerSelectModal(${idx1});" style="cursor:pointer; text-decoration:underline dotted rgba(0,230,118,0.65); text-underline-offset:4px;" title="터치하여 두 번째 팀원 선택">${escapeHtml(teamArr[1].name)}<span style="font-size:0.54em; color:#00e676;">▾</span></span>`
+        : `${escapeHtml(teamArr[0].name)}·${escapeHtml(teamArr[1].name)}`;
 
     const headerHcHtml = isUnlimited
         ? `<div class="pro-hc-val">무제한</div><div class="pro-target-val">∞</div>`
