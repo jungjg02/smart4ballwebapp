@@ -30,3 +30,5 @@ venv/
 .idea/
 .vscode/
 .DS_Store
+# 백업 파일 (*.bak*)
+*.bak*
