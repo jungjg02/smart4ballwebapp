@@ -68,8 +68,12 @@ def update_live_table():
             p1_target, p2_target, p3_target, p4_target,
             p1_score, p2_score, p3_score, p4_score,
             inning, turn, p1_avg, p2_avg, p3_avg, p4_avg,
-            p1_hr, p2_hr, p3_hr, p4_hr, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            p1_hr, p2_hr, p3_hr, p4_hr, status,
+            cushion_c3, cushion_free,
+            p1_finishing, p2_finishing, p3_finishing, p4_finishing,
+            p1_cushions_made, p2_cushions_made, p3_cushions_made, p4_cushions_made,
+            p1_cushion_start_inning, p2_cushion_start_inning, p3_cushion_start_inning, p4_cushion_start_inning
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(club_name, table_no) DO UPDATE SET
             game_rule = excluded.game_rule,
             p1_id = excluded.p1_id,
@@ -98,7 +102,21 @@ def update_live_table():
             p2_hr = excluded.p2_hr,
             p3_hr = excluded.p3_hr,
             p4_hr = excluded.p4_hr,
-            status = excluded.status
+            status = excluded.status,
+            cushion_c3 = excluded.cushion_c3,
+            cushion_free = excluded.cushion_free,
+            p1_finishing = excluded.p1_finishing,
+            p2_finishing = excluded.p2_finishing,
+            p3_finishing = excluded.p3_finishing,
+            p4_finishing = excluded.p4_finishing,
+            p1_cushions_made = excluded.p1_cushions_made,
+            p2_cushions_made = excluded.p2_cushions_made,
+            p3_cushions_made = excluded.p3_cushions_made,
+            p4_cushions_made = excluded.p4_cushions_made,
+            p1_cushion_start_inning = excluded.p1_cushion_start_inning,
+            p2_cushion_start_inning = excluded.p2_cushion_start_inning,
+            p3_cushion_start_inning = excluded.p3_cushion_start_inning,
+            p4_cushion_start_inning = excluded.p4_cushion_start_inning
     ''', (
         club_name, table_no, game_rule,
         p_ids[0], p_ids[1], p_ids[2], p_ids[3],
@@ -108,7 +126,15 @@ def update_live_table():
         req.get('inning', 1), req.get('turn', 1),
         str(req.get('p1_avg', '0.000')), str(req.get('p2_avg', '0.000')), str(req.get('p3_avg', '0.000')), str(req.get('p4_avg', '0.000')),
         req.get('p1_hr', 0), req.get('p2_hr', 0), req.get('p3_hr', 0), req.get('p4_hr', 0),
-        req.get('status', 'playing')
+        req.get('status', 'playing'),
+        int((req.get('cushion_config') or {}).get('c3', 0) or 0),
+        int((req.get('cushion_config') or {}).get('free', 0) or 0),
+        1 if req.get('p1_finishing') else 0, 1 if req.get('p2_finishing') else 0,
+        1 if req.get('p3_finishing') else 0, 1 if req.get('p4_finishing') else 0,
+        int(req.get('p1_cushions_made', 0) or 0), int(req.get('p2_cushions_made', 0) or 0),
+        int(req.get('p3_cushions_made', 0) or 0), int(req.get('p4_cushions_made', 0) or 0),
+        int(req.get('p1_cushion_start_inning', 0) or 0), int(req.get('p2_cushion_start_inning', 0) or 0),
+        int(req.get('p3_cushion_start_inning', 0) or 0), int(req.get('p4_cushion_start_inning', 0) or 0)
     ))
     conn.commit()
     conn.close()

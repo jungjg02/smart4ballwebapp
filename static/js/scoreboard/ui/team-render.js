@@ -332,7 +332,14 @@ function updateScoreboardUI(skipServerPush = false) {
                 inning: sbState.inning, turn: sbState.turn,
                 p1_avg: (p1.score / Math.max(1, p1.inningsCount)).toFixed(3), p2_avg: (p2.score / Math.max(1, p2.inningsCount)).toFixed(3),
                 p3_avg: (p3.score / Math.max(1, p3.inningsCount)).toFixed(3), p4_avg: (p4.score / Math.max(1, p4.inningsCount)).toFixed(3),
-                p1_hr: p1.highRun, p2_hr: p2.highRun, p3_hr: p3.highRun, p4_hr: p4.highRun, status: 'playing'
+                p1_hr: p1.highRun, p2_hr: p2.highRun, p3_hr: p3.highRun, p4_hr: p4.highRun, status: 'playing',
+                cushion_config: sbState.cushionConfig || { c3: 0, free: 0 },
+                p1_finishing: p1.finishing ? 1 : 0, p2_finishing: p2.finishing ? 1 : 0,
+                p3_finishing: p3.finishing ? 1 : 0, p4_finishing: p4.finishing ? 1 : 0,
+                p1_cushions_made: p1.cushionsMade || 0, p2_cushions_made: p2.cushionsMade || 0,
+                p3_cushions_made: p3.cushionsMade || 0, p4_cushions_made: p4.cushionsMade || 0,
+                p1_cushion_start_inning: p1.cushionStartInning || 0, p2_cushion_start_inning: p2.cushionStartInning || 0,
+                p3_cushion_start_inning: p3.cushionStartInning || 0, p4_cushion_start_inning: p4.cushionStartInning || 0
             })
         }).catch(() => {});
     }

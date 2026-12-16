@@ -32,3 +32,10 @@ venv/
 .DS_Store
 # 백업 파일 (*.bak*)
 *.bak*
+
+# FlaskFarm 껍데기 플러그인 파일 (저장소 루트, 동기화 삭제 방지)
+/setup.py
+/info.yaml
+/mod_main.py
+/__init__.py
+/templates/smart4ballwebapp_main.html

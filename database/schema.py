@@ -193,6 +193,13 @@ def create_schema(cursor):
         ("p3_score", "INTEGER DEFAULT 0"), ("p4_score", "INTEGER DEFAULT 0"),
         ("p3_avg", "TEXT DEFAULT '0.000'"), ("p4_avg", "TEXT DEFAULT '0.000'"),
         ("p3_hr", "INTEGER DEFAULT 0"), ("p4_hr", "INTEGER DEFAULT 0"),
+        ("cushion_c3", "INTEGER DEFAULT 0"), ("cushion_free", "INTEGER DEFAULT 0"),
+        ("p1_finishing", "INTEGER DEFAULT 0"), ("p2_finishing", "INTEGER DEFAULT 0"),
+        ("p3_finishing", "INTEGER DEFAULT 0"), ("p4_finishing", "INTEGER DEFAULT 0"),
+        ("p1_cushions_made", "INTEGER DEFAULT 0"), ("p2_cushions_made", "INTEGER DEFAULT 0"),
+        ("p3_cushions_made", "INTEGER DEFAULT 0"), ("p4_cushions_made", "INTEGER DEFAULT 0"),
+        ("p1_cushion_start_inning", "INTEGER DEFAULT 0"), ("p2_cushion_start_inning", "INTEGER DEFAULT 0"),
+        ("p3_cushion_start_inning", "INTEGER DEFAULT 0"), ("p4_cushion_start_inning", "INTEGER DEFAULT 0"),
     ])
 
     # 9. 상세 이닝별 타점 및 지표 저장 테이블 (KST 기본시각)

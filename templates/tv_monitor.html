@@ -91,6 +91,30 @@
             };
         }
 
+
+        function cushionBannerHtml(t, scoreVal, finishing, madeVal, startInning, teamLabel) {
+            if (!finishing) return null;
+            const c3 = Number(t.cushion_c3) || 0;
+            const free = Number(t.cushion_free) || 0;
+            const total = Math.max(1, c3 + free);
+            const made = Math.min(total, Math.max(0, Number(madeVal) || 0));
+            const baseTag = (c3 > 0 && free === 0) ? '3C' : ((free > 0 && c3 === 0) ? 'BS' : '3C · BS');
+            const displayTag = total > 1 ? `${baseTag} (${made}/${total})` : baseTag;
+            const cStartInn = Number(startInning) || Number(t.inning) || 1;
+            const cSpent = Math.max(1, (Number(t.inning) || 1) - cStartInn + 1);
+            const statusHint = (total - made) <= 0
+                ? `✅ ${baseTag} 성공!`
+                : `${cStartInn}이닝 진입 ➔ ${cSpent}이닝째`;
+            const title = teamLabel ? `${scoreVal}점 달성 · 팀 마무리` : `${scoreVal}점 달성 · 마무리`;
+            return `
+                <div style="text-align:center; padding:6px 2px;">
+                    <div style="font-size:1.05rem; font-weight:900; color:#ffb74d;">${title}</div>
+                    <div style="font-size:2.6rem; font-weight:900; color:#ffdf33; margin:2px 0; letter-spacing:0.04em;">🎯 ${displayTag}</div>
+                    <div style="font-size:0.85rem; color:#ffb74d;">${statusHint}</div>
+                </div>
+            `;
+        }
+
         function fetchLiveTables() {
             fetch(`/api/clubs/live/${encodeURIComponent(targetClub)}?t=${Date.now()}`, { cache: 'no-store' })
                 .then(res => res.json())
@@ -209,14 +233,14 @@
                                 <div class="player-box ${aTurn ? 'turn-active' : ''}">
                                     <div class="player-name" style="color: #ffffff;">⚪ ${escapeHtmlText(t.p1_name)} / ${escapeHtmlText(t.p3_name)}</div>
                                     <div class="player-target">목표: ${aMeta.targetText}</div>
-                                    <div class="player-score" style="color: #ffffff;">${teamAScore}</div>
+                                    ${cushionBannerHtml(t, teamAScore, t.p1_finishing || t.p3_finishing, (t.p1_cushions_made || 0) + (t.p3_cushions_made || 0), t.p1_cushion_start_inning || t.p3_cushion_start_inning, true) || `<div class="player-score" style="color: #ffffff;">${teamAScore}</div>`}
                                     <div class="player-stats">남은 점수: ${aMeta.remText}</div>
                                 </div>
                                 <div class="vs-divider">VS</div>
                                 <div class="player-box ${bTurn ? 'turn-active' : ''}">
                                     <div class="player-name" style="color: #ffeb3b;">🟡 ${escapeHtmlText(t.p2_name)} / ${escapeHtmlText(t.p4_name)}</div>
                                     <div class="player-target">목표: ${bMeta.targetText}</div>
-                                    <div class="player-score" style="color: #ffeb3b;">${teamBScore}</div>
+                                    ${cushionBannerHtml(t, teamBScore, t.p2_finishing || t.p4_finishing, (t.p2_cushions_made || 0) + (t.p4_cushions_made || 0), t.p2_cushion_start_inning || t.p4_cushion_start_inning, true) || `<div class="player-score" style="color: #ffeb3b;">${teamBScore}</div>`}
                                     <div class="player-stats">남은 점수: ${bMeta.remText}</div>
                                 </div>
                             </div>
@@ -226,12 +250,12 @@
 
                 if (t.p3_name) {
                     const multiPlayers = [
-                        { num: 1, ball: '⚪', color: '#ffffff', name: t.p1_name, target: t.p1_target || 0, score: t.p1_score || 0, avg: t.p1_avg || '0.000', hr: t.p1_hr || 0 },
-                        { num: 2, ball: '🟡', color: '#ffeb3b', name: t.p2_name, target: t.p2_target || 0, score: t.p2_score || 0, avg: t.p2_avg || '0.000', hr: t.p2_hr || 0 },
-                        { num: 3, ball: '⚪', color: '#ffffff', name: t.p3_name, target: t.p3_target || 0, score: t.p3_score || 0, avg: t.p3_avg || '0.000', hr: t.p3_hr || 0 }
+                        { num: 1, ball: '⚪', color: '#ffffff', name: t.p1_name, target: t.p1_target || 0, score: t.p1_score || 0, avg: t.p1_avg || '0.000', hr: t.p1_hr || 0, finishing: t.p1_finishing, made: t.p1_cushions_made, cStart: t.p1_cushion_start_inning },
+                        { num: 2, ball: '🟡', color: '#ffeb3b', name: t.p2_name, target: t.p2_target || 0, score: t.p2_score || 0, avg: t.p2_avg || '0.000', hr: t.p2_hr || 0, finishing: t.p2_finishing, made: t.p2_cushions_made, cStart: t.p2_cushion_start_inning },
+                        { num: 3, ball: '⚪', color: '#ffffff', name: t.p3_name, target: t.p3_target || 0, score: t.p3_score || 0, avg: t.p3_avg || '0.000', hr: t.p3_hr || 0, finishing: t.p3_finishing, made: t.p3_cushions_made, cStart: t.p3_cushion_start_inning }
                     ];
                     if (t.p4_name) {
-                        multiPlayers.push({ num: 4, ball: '🟡', color: '#ffeb3b', name: t.p4_name, target: t.p4_target || 0, score: t.p4_score || 0, avg: t.p4_avg || '0.000', hr: t.p4_hr || 0 });
+                        multiPlayers.push({ num: 4, ball: '🟡', color: '#ffeb3b', name: t.p4_name, target: t.p4_target || 0, score: t.p4_score || 0, avg: t.p4_avg || '0.000', hr: t.p4_hr || 0, finishing: t.p4_finishing, made: t.p4_cushions_made, cStart: t.p4_cushion_start_inning });
                     }
 
                     const ruleSuffix = resolveMonitorRuleSuffix(rule, ` (${multiPlayers.length}인 개인전)`);
@@ -246,7 +270,7 @@
                             <div class="multi-player-box ${isTurn ? 'turn-active' : ''}">
                                 <div class="player-name" style="color: ${p.color};">${p.ball} ${escapeHtmlText(p.name)}</div>
                                 <div class="player-target">${targetSubText}</div>
-                                <div class="multi-player-score" style="color: ${p.color};">${p.score}</div>
+                                ${cushionBannerHtml(t, p.score, p.finishing, p.made, p.cStart, false) || `<div class="multi-player-score" style="color: ${p.color};">${p.score}</div>`}
                                 <div class="player-stats">Avg ${p.avg} | HR ${p.hr}</div>
                             </div>
                         `;
@@ -281,14 +305,14 @@
                             <div class="player-box ${p1Turn ? 'turn-active' : ''}">
                                 <div class="player-name" style="color: #ffffff;">⚪ ${escapeHtmlText(t.p1_name)}</div>
                                 <div class="player-target">목표: ${p1Meta.targetText} (남은: ${p1Meta.remText})</div>
-                                <div class="player-score" style="color: #ffffff;">${t.p1_score}</div>
+                                ${cushionBannerHtml(t, t.p1_score, t.p1_finishing, t.p1_cushions_made, t.p1_cushion_start_inning, false) || `<div class="player-score" style="color: #ffffff;">${t.p1_score}</div>`}
                                 <div class="player-stats">Avg: ${t.p1_avg || '0.000'} | HR: ${t.p1_hr || 0}</div>
                             </div>
                             <div class="vs-divider">VS</div>
                             <div class="player-box ${p2Turn ? 'turn-active' : ''}">
                                 <div class="player-name" style="color: #ffeb3b;">🟡 ${escapeHtmlText(t.p2_name)}</div>
                                 <div class="player-target">목표: ${p2Meta.targetText} (남은: ${p2Meta.remText})</div>
-                                <div class="player-score" style="color: #ffeb3b;">${t.p2_score}</div>
+                                ${cushionBannerHtml(t, t.p2_score, t.p2_finishing, t.p2_cushions_made, t.p2_cushion_start_inning, false) || `<div class="player-score" style="color: #ffeb3b;">${t.p2_score}</div>`}
                                 <div class="player-stats">Avg: ${t.p2_avg || '0.000'} | HR: ${t.p2_hr || 0}</div>
                             </div>
                         </div>
