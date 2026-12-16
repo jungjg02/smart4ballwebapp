@@ -1,0 +1,14 @@
+title: "스마트4구"
+version: "1.0.0"
+package_name: "smart4ballwebapp"
+developer: "jungjg02"
+description: "광주당구모임 스마트4구 웹앱(8723)을 FlaskFarm 안에서 여는 껍데기 플러그인"
+home: "https://github.com/jungjg02/smart4ballwebapp"
+more: "https://raw.githubusercontent.com/jungjg02/smart4ballwebapp/main/README.md"
+
+require_plugin:
+require_os: ['Linux']
+require_running_type:
+need_decrypt_code: false
+need_filesize_check: false
+filesize: 0
