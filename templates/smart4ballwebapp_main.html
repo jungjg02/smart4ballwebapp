@@ -3,7 +3,7 @@
 
 <div style="margin-bottom:8px;">
   <strong>스마트4구 웹앱</strong>
-  <span id="app_status">{% if arg['app_status'] %}실행 중{% else %}응답 없음{% endif %}</span>
+  <span id="app_status">{% if arg['app_status'] %}실행 중{% else %}응답 없음 (4ball webapp가 실행되고 있지 않음) - FF command에서 4ball webapp를 실행해 주세요{% endif %}</span>
   <button type="button" class="btn btn-sm btn-outline-primary" onclick="open_app()">새 탭으로 열기</button>
   <button type="button" class="btn btn-sm btn-outline-secondary" onclick="reload_frame()">새로고침</button>
 </div>
