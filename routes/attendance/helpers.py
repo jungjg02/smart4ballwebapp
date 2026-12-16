@@ -286,6 +286,20 @@ def _get_meeting_type_for_date(conn, club_name, date_str):
     return False
 
 
+def _get_fee_collect_for_date(conn, club_name, date_str):
+    """해당 일자에 회비를 걷는지 반환합니다. 지정 기록이 없으면 정기모임 여부와 같습니다.
+    번개(일반모임)라도 fee_collect를 켜면 회비·물품후원을 기록할 수 있습니다."""
+    row = conn.execute(
+        "SELECT is_regular, fee_collect FROM club_meeting_dates WHERE club_name = ? AND meeting_date = ?",
+        (club_name, date_str)
+    ).fetchone()
+    if row is None:
+        return False
+    if row['fee_collect'] is not None:
+        return bool(int(row['fee_collect']))
+    return bool(int(row['is_regular']))
+
+
 def _get_meeting_note_for_date(conn, club_name, date_str):
     """해당 일자에 기록된 모임이름·간단메모 문자열을 반환합니다."""
     row = conn.execute(

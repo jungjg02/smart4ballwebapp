@@ -15,6 +15,7 @@ DEFAULT_RCLONE_CONFIG_PATH = '/volume1/docker/ff/db/rclone.conf'
 DEFAULT_RCLONE_REMOTE_NAME = 'jincom_sjvame_mydrive'
 DEFAULT_RCLONE_REMOTE_PATH = '4ball_championship_backup'
 DEFAULT_RCLONE_REMOTE = f'{DEFAULT_RCLONE_REMOTE_NAME}:{DEFAULT_RCLONE_REMOTE_PATH}'
+DEFAULT_BACKUP_FILENAME_PREFIX = 'auto_daily_4ball_webapp_'
 DEFAULT_VERSION_BACKUP_MAX_KEEP = 20
 
 _BACKUP_EXCLUDE_DIRS = {
@@ -24,7 +25,7 @@ _BACKUP_EXCLUDE_DIRS = {
 _BACKUP_EXCLUDE_EXTS = {'.pyc', '.pyo', '.pyd', '.log', '.tmp'}
 _DB_RELATED_NAMES = {'billiards.db', 'billiards.db-wal', 'billiards.db-shm'}
 _SAFE_BACKUP_FILENAME_RE = re.compile(r'^[a-zA-Z0-9_.-]+\.zip$')
-_DAILY_BACKUP_RE = re.compile(r'^auto_daily_(?:4ball_championship_)?(\d{8})_?(\d{4}|\d{6})?\.zip$')
+_DAILY_BACKUP_RE = re.compile(r'^auto_daily_(?:[A-Za-z0-9_-]+_)?(\d{8})_?(\d{4}|\d{6})?\.zip$')
 _SAFETY_BACKUP_RE = re.compile(r'^auto_pre_restore_(\d{8})_(\d{6})\.zip$')
 _VERSION_BACKUP_RE = re.compile(r'^auto_ver_v?\d+\.\d+\.\d+_(\d{8})_(\d{6})\.zip$')
 
@@ -353,6 +354,18 @@ def _normalize_rclone_remote(raw_remote):
     return val
 
 
+def _sanitize_backup_filename_prefix(raw):
+    """백업 파일명 접두사를 안전한 파일명 문자(영문·숫자·_·-)만으로 정리합니다.
+    빈 값이거나 정리 후 남는 게 없으면 기본값(auto_daily_4ball_webapp_)을 반환합니다.
+    날짜(YYYYMMDD_HHMMSS)와 바로 붙도록 끝이 '_'가 아니면 '_'를 붙입니다."""
+    cleaned = re.sub(r'[^A-Za-z0-9_-]', '', (raw or '').strip())
+    if not cleaned:
+        return DEFAULT_BACKUP_FILENAME_PREFIX
+    if not cleaned.endswith('_'):
+        cleaned += '_'
+    return cleaned
+
+
 def _get_auto_backup_settings(conn=None):
     """system_config 테이블에서 자동 백업, 주기(매일/간격/매주/Cron), 로컬 경로, 버전 스냅샷 상한 및 커스텀 rclone 설정을 조회합니다."""
     own_conn = False
@@ -387,6 +400,7 @@ def _get_auto_backup_settings(conn=None):
                 'auto_backup_interval_hours',
                 'auto_backup_weekly_day',
                 'auto_backup_cron_expr',
+                'auto_backup_filename_prefix',
                 'auto_backup_last_run_at',
                 'auto_backup_last_run_slot'
             )
@@ -456,6 +470,7 @@ def _get_auto_backup_settings(conn=None):
             weekly_day = 6
 
         cron_expr = (cfg.get('auto_backup_cron_expr') or '0 3 * * *').strip() or '0 3 * * *'
+        filename_prefix = _sanitize_backup_filename_prefix(cfg.get('auto_backup_filename_prefix'))
         last_run_at = (cfg.get('auto_backup_last_run_at') or '').strip()
         last_run_slot = (cfg.get('auto_backup_last_run_slot') or '').strip()
 
@@ -463,6 +478,7 @@ def _get_auto_backup_settings(conn=None):
             "enabled": enabled,
             "retention_days": retention_days,
             "version_max_keep": version_max_keep,
+            "filename_prefix": filename_prefix,
             "local_dir": local_dir,
             "rclone_enabled": rclone_enabled,
             "rclone_bin_path": rclone_bin_path,
@@ -657,7 +673,7 @@ def _prune_old_version_backups(backup_dir, max_keep=None, protected_filenames=No
 
 def _prune_old_daily_backups(backup_dir, retention_days):
     """
-    보관 일수(retention_days)를 초과한 오래된 자동 백업(auto_daily_4ball_championship_*.zip),
+    보관 일수(retention_days)를 초과한 오래된 자동 백업(auto_daily_*.zip),
     복원전 안전 백업(auto_pre_restore_*.zip) 및 상한 초과 버전 스냅샷(auto_ver_*.zip)을 로컬에서 정리하고
     삭제된 파일명 목록을 반환합니다.
     - retention_days가 0 이하(기간제한없음)인 경우 기존 백업 파일을 삭제하지 않고 영구 보관합니다.

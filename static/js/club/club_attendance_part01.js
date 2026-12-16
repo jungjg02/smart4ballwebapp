@@ -50,6 +50,15 @@ function getDateRegularMeetingFlag(clubName, dateStr) {
     return false;
 }
 
+function getDateFeeCollectFlag(clubName, dateStr) {
+    const st = getClubAttendanceState(clubName);
+    const target = String(dateStr || st.selectedDate || getTodayDatePrefix()).slice(0, 10);
+    if (st.dailyFeeCollect && Object.prototype.hasOwnProperty.call(st.dailyFeeCollect, target)) {
+        return Boolean(st.dailyFeeCollect[target]);
+    }
+    return getDateRegularMeetingFlag(clubName, target);
+}
+
 function getDateMeetingNote(clubName, dateStr) {
     const st = getClubAttendanceState(clubName);
     const target = String(dateStr || st.selectedDate || getTodayDatePrefix()).slice(0, 10);
@@ -71,10 +80,14 @@ function getClubAttendanceState(clubName) {
             feeEnabled: clubObj?.fee_enabled !== undefined ? Boolean(clubObj.fee_enabled) : true,
             isRegularMeeting: defaultRegular,
             meetingNote: '',
+            meetingReview: '',
             isThirdSaturday: defaultRegular,
             isThirdWeek: defaultRegular,
             dailyMeetingTypes: { [todayStr]: defaultRegular },
+            dailyFeeCollect: {},
             dailyMeetingNotes: {},
+            dailyMeetingReviews: {},
+            dailySponsorships: {},
             defaultFee: clubObj?.default_fee !== undefined ? Number(clubObj.default_fee) : 10000,
             memberFees: {}, memberCustomFees: {}, dailyRecords: {}, dailyDetails: {},
             monthlyPlayerCounts: {}, monthlyPlannedCounts: {},
@@ -162,17 +175,27 @@ function fetchClubAttendance(clubName, targetDate = null, targetMonth = null, is
                 ? Boolean(data.is_regular_meeting)
                 : false;
             const resolvedNote = String(data.meeting_note || '').trim();
+            const resolvedReview = String(data.meeting_review || '');
             const resolvedThirdSat = data.is_third_saturday !== undefined
                 ? Boolean(data.is_third_saturday)
                 : isThirdSaturdayOfMonth(resolvedDate);
             const meetingTypesMap = Object.assign({}, data.daily_meeting_types || {});
             meetingTypesMap[resolvedDate] = resolvedRegular;
+            const feeCollectMap = Object.assign({}, data.daily_fee_collect || {});
+            feeCollectMap[resolvedDate] = data.fee_collect !== undefined ? Boolean(data.fee_collect) : resolvedRegular;
 
             const meetingNotesMap = Object.assign({}, data.daily_meeting_notes || {});
             if (resolvedNote) {
                 meetingNotesMap[resolvedDate] = resolvedNote;
             } else {
                 delete meetingNotesMap[resolvedDate];
+            }
+
+            const meetingReviewsMap = Object.assign({}, data.daily_meeting_reviews || {});
+            if (resolvedReview.trim()) {
+                meetingReviewsMap[resolvedDate] = resolvedReview;
+            } else {
+                delete meetingReviewsMap[resolvedDate];
             }
 
             Object.assign(st, {
@@ -182,10 +205,14 @@ function fetchClubAttendance(clubName, targetDate = null, targetMonth = null, is
                 feeEnabled: data.fee_enabled !== undefined ? Boolean(data.fee_enabled) : true,
                 isRegularMeeting: resolvedRegular,
                 meetingNote: resolvedNote,
+                meetingReview: resolvedReview,
                 isThirdSaturday: resolvedThirdSat,
                 isThirdWeek: resolvedThirdSat,
                 dailyMeetingTypes: meetingTypesMap,
+                dailyFeeCollect: feeCollectMap,
                 dailyMeetingNotes: meetingNotesMap,
+                dailyMeetingReviews: meetingReviewsMap,
+                dailySponsorships: data.daily_sponsorships || {},
                 defaultFee: data.default_fee !== undefined ? Number(data.default_fee) : 10000,
                 memberFees: data.member_fees || {},
                 memberCustomFees: data.member_custom_fees || {},
@@ -244,6 +271,106 @@ function toggleClubMeetingType(clubName, targetRegular = null) {
     }, clubName, targetDate, false);
 }
 
+function toggleClubFeeCollect(clubName) {
+    const st = getClubAttendanceState(clubName);
+    const targetDate = st.selectedDate || getTodayDatePrefix();
+    const curCollect = getDateFeeCollectFlag(clubName, targetDate);
+    const nextCollect = !curCollect;
+    if (!nextCollect) {
+        const dayDetails = st.dailyDetails[targetDate] || {};
+        const hasPaid = Object.values(dayDetails).some(v => v && v.fee_paid);
+        const msg = hasPaid
+            ? `[${targetDate}] 회비 징수를 끄시겠습니까?\n\n⚠️ 해당 날짜에 등록된 기존 회비·물품후원 납부 내역이 0원으로 초기화됩니다.`
+            : `[${targetDate}] 회비 징수를 끄시겠습니까?`;
+        if (!confirm(msg)) return;
+    }
+    postAttendanceAction('/api/clubs/attendance/fee_collect', {
+        club_name: clubName,
+        attendance_date: targetDate,
+        fee_collect: nextCollect
+    }, clubName, targetDate, false);
+}
+
+function sponsorFormChanged(clubName) {
+    const clubId = 'club-' + clubName.replace(/\s/g, '');
+    const st = getClubAttendanceState(clubName);
+    st.sponsorForm = {
+        name: document.getElementById(`sponsorNameInput_${clubId}`)?.value || '',
+        amount: document.getElementById(`sponsorAmountInput_${clubId}`)?.value || '',
+        memo: document.getElementById(`sponsorMemoInput_${clubId}`)?.value || ''
+    };
+    st.sponsorFormDirty = true;
+    st.sponsorFormDate = st.selectedDate || getTodayDatePrefix();
+}
+
+function addClubSponsorship(clubName) {
+    const clubId = 'club-' + clubName.replace(/\s/g, '');
+    const st = getClubAttendanceState(clubName);
+    const targetDate = st.selectedDate || getTodayDatePrefix();
+    const name = (document.getElementById(`sponsorNameInput_${clubId}`)?.value || '').trim();
+    const amount = Number(document.getElementById(`sponsorAmountInput_${clubId}`)?.value || 0);
+    const memo = (document.getElementById(`sponsorMemoInput_${clubId}`)?.value || '').trim();
+    if (!name) return alert('후원자명을 입력해 주세요.');
+    const editId = Number(document.getElementById(`sponsorEditId_${clubId}`)?.value || 0);
+    const photoFile = document.getElementById(`sponsorPhotoInput_${clubId}`)?.files?.[0];
+    const fd = new FormData();
+    fd.append('club_name', clubName);
+    fd.append('attendance_date', targetDate);
+    fd.append('player_name', name);
+    fd.append('amount', amount);
+    fd.append('memo', memo);
+    if (editId) fd.append('id', editId);
+    if (photoFile) fd.append('photo', photoFile);
+    const saveBtn = document.getElementById(`sponsorSaveBtn_${clubId}`);
+    const origBtnText = saveBtn ? saveBtn.textContent : '';
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '⏳ 저장 중...'; }
+    fetch(editId ? '/api/clubs/attendance/sponsorship/update' : '/api/clubs/attendance/sponsorship', {
+        method: 'POST', body: fd
+    }).then(r => r.json()).then(data => {
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = origBtnText; }
+        if (data.status !== 'ok') return alert(data.message || '저장에 실패했습니다.');
+        st.sponsorEditId = 0;
+        st.sponsorForm = { name: '', amount: '', memo: '' };
+        st.sponsorFormDirty = false;
+        const photoEl = document.getElementById(`sponsorPhotoInput_${clubId}`);
+        if (photoEl) photoEl.value = '';
+        fetchClubAttendance(clubName, targetDate, targetDate.slice(0, 7), true);
+    }).catch(err => {
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = origBtnText; }
+        alert('서버 통신 중 오류가 발생했습니다: ' + err);
+    });
+}
+
+function editClubSponsorship(clubName, sponsorId) {
+    const clubId = 'club-' + clubName.replace(/\s/g, '');
+    const st = getClubAttendanceState(clubName);
+    const targetDate = st.selectedDate || getTodayDatePrefix();
+    const item = ((st.dailySponsorships || {})[targetDate] || []).find(s => Number(s.id) === Number(sponsorId));
+    if (!item) return;
+    const nameInp = document.getElementById(`sponsorNameInput_${clubId}`);
+    const amtInp = document.getElementById(`sponsorAmountInput_${clubId}`);
+    const memoInp = document.getElementById(`sponsorMemoInput_${clubId}`);
+    const editInp = document.getElementById(`sponsorEditId_${clubId}`);
+    const btn = document.getElementById(`sponsorSaveBtn_${clubId}`);
+    if (nameInp) nameInp.value = item.player_name || '';
+    if (amtInp) amtInp.value = item.amount || '';
+    if (memoInp) memoInp.value = item.memo || '';
+    if (editInp) editInp.value = item.id;
+    st.sponsorEditId = item.id;
+    st.sponsorForm = { name: item.player_name || '', amount: item.amount || '', memo: item.memo || '' };
+    st.sponsorFormDirty = true;
+    if (btn) btn.textContent = '💾 수정 저장';
+    nameInp?.focus();
+}
+
+function deleteClubSponsorship(clubName, sponsorId) {
+    if (!confirm('이 물품후원 기록을 삭제하시겠습니까?')) return;
+    const st = getClubAttendanceState(clubName);
+    postAttendanceAction('/api/clubs/attendance/sponsorship/delete', {
+        club_name: clubName, id: sponsorId
+    }, clubName, st.selectedDate || getTodayDatePrefix(), false);
+}
+
 function saveClubMeetingNote(clubName) {
     const clubId = 'club-' + clubName.replace(/\s/g, '');
     const inp = document.getElementById(`meetingNoteInput_${clubId}`);
@@ -283,6 +410,37 @@ function clearClubMeetingNote(clubName) {
     }, clubName, targetDate, false);
 }
 
+function saveClubMeetingReview(clubName) {
+    const clubId = 'club-' + clubName.replace(/\s/g, '');
+    const inp = document.getElementById(`meetingReviewInput_${clubId}`);
+    if (!inp) return;
+    const reviewVal = String(inp.value || '');
+    const targetDate = getClubAttendanceState(clubName).selectedDate || getTodayDatePrefix();
+    postAttendanceAction('/api/clubs/attendance/meeting_review', {
+        club_name: clubName,
+        attendance_date: targetDate,
+        meeting_review: reviewVal
+    }, clubName, targetDate, false);
+}
+
+function clearClubMeetingReview(clubName) {
+    const clubId = 'club-' + clubName.replace(/\s/g, '');
+    const inp = document.getElementById(`meetingReviewInput_${clubId}`);
+    const targetDate = getClubAttendanceState(clubName).selectedDate || getTodayDatePrefix();
+    const existing = (getClubAttendanceState(clubName).dailyMeetingReviews || {})[targetDate] || '';
+    if (!existing.trim()) {
+        if (inp) inp.value = '';
+        return;
+    }
+    if (!confirm(`[${targetDate}]에 기록된 후기 메모를 삭제하시겠습니까?`)) return;
+    if (inp) inp.value = '';
+    postAttendanceAction('/api/clubs/attendance/meeting_review', {
+        club_name: clubName,
+        attendance_date: targetDate,
+        meeting_review: ''
+    }, clubName, targetDate, false);
+}
+
 function setAttendanceFeeTab(clubName, tabKey) {
     const st = getClubAttendanceState(clubName);
     st.feeFilterTab = ['ALL', 'PAID', 'UNPAID'].includes(tabKey) ? tabKey : 'ALL';
@@ -300,6 +458,7 @@ function selectAttendanceDate(clubName, dateStr) {
     st.selectedDate = dateStr;
     st.isRegularMeeting = getDateRegularMeetingFlag(clubName, dateStr);
     st.meetingNote = getDateMeetingNote(clubName, dateStr);
+    st.meetingReview = (st.dailyMeetingReviews || {})[dateStr] || '';
     st.isThirdSaturday = isThirdSaturdayOfMonth(dateStr);
     st.isThirdWeek = st.isThirdSaturday;
     if (newMonth !== st.currentMonth || !st.loaded) fetchClubAttendance(clubName, dateStr, newMonth, false);

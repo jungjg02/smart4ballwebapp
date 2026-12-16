@@ -34,6 +34,7 @@ from .helpers import (  # noqa: F401
     _is_third_saturday_of_month,
     _ensure_attendance_and_fee_schema,
     _get_meeting_type_for_date,
+    _get_fee_collect_for_date,
     _get_meeting_note_for_date,
     _get_club_settings,
     _get_club_default_fee,
@@ -60,7 +61,7 @@ def update_club_attendance_fee():
 
     conn = get_db_connection()
     _ensure_attendance_and_fee_schema(conn)
-    is_regular = _get_meeting_type_for_date(conn, club_name, attendance_date)
+    is_regular = _get_fee_collect_for_date(conn, club_name, attendance_date)
     default_fee = _get_club_default_fee(conn, club_name)
 
     is_only_plus_change = (
@@ -117,10 +118,10 @@ def update_club_attendance_fee():
     else:
         if 'payment_method' in req and req['payment_method'] is not None:
             req_method = str(req['payment_method']).strip()
-            new_paid, new_method = (1, req_method) if req_method in ('transfer', 'cash') else (0, '')
+            new_paid, new_method = (1, req_method) if req_method in ('transfer', 'cash', 'sponsor') else (0, '')
         elif 'fee_paid' in req and req['fee_paid'] is not None:
             new_paid = 1 if bool(req['fee_paid']) else 0
-            new_method = (cur_method if cur_method in ('transfer', 'cash') else 'cash') if new_paid == 1 else ''
+            new_method = (cur_method if cur_method in ('transfer', 'cash', 'sponsor') else 'cash') if new_paid == 1 else ''
         else:
             new_paid = 1 if cur_paid else 0
             new_method = cur_method if new_paid == 1 else ''
@@ -190,7 +191,7 @@ def bulk_update_club_attendance_fee():
 
     conn = get_db_connection()
     _ensure_attendance_and_fee_schema(conn)
-    if not _get_meeting_type_for_date(conn, club_name, attendance_date):
+    if not _get_fee_collect_for_date(conn, club_name, attendance_date):
         conn.close()
         return jsonify({
             "status": "error",

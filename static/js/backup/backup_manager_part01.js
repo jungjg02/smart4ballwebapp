@@ -106,6 +106,7 @@ function loadAutoBackupList() {
     const weeklyDaySel = document.getElementById('autoBackupWeeklyDaySelect');
     const cronExprInp = document.getElementById('autoBackupCronExprInput');
     const scheduleStatusText = document.getElementById('autoBackupScheduleStatusText');
+    const filenamePrefixInput = document.getElementById('autoBackupFilenamePrefixInput');
 
     if (!statusBadge && !listContainer) return;
 
@@ -154,6 +155,10 @@ function loadAutoBackupList() {
             if (cronExprInp && data.cron_expr) {
                 cronExprInp.value = data.cron_expr;
             }
+            if (filenamePrefixInput && data.filename_prefix) {
+                filenamePrefixInput.value = data.filename_prefix;
+            }
+            onAutoBackupFilenamePrefixChange();
             onAutoBackupScheduleModeChange();
 
             if (localDirInput && data.local_dir) {
@@ -286,9 +291,20 @@ function loadAutoBackupList() {
         });
 }
 
+function onAutoBackupFilenamePrefixChange() {
+    const prefixInput = document.getElementById('autoBackupFilenamePrefixInput');
+    const preview = document.getElementById('autoBackupFilenamePreview');
+    if (!preview) return;
+    let prefix = prefixInput ? prefixInput.value.replace(/[^A-Za-z0-9_-]/g, '') : '';
+    if (!prefix) prefix = 'auto_daily_4ball_webapp_';
+    if (!prefix.endsWith('_')) prefix += '_';
+    preview.textContent = prefix + 'YYYYMMDD_HHMMSS.zip';
+}
+
 function saveAutoBackupConfig() {
     const enabledEl = document.getElementById('autoBackupEnabledSelect');
     const retentionEl = document.getElementById('autoBackupRetentionSelect');
+    const filenamePrefixEl = document.getElementById('autoBackupFilenamePrefixInput');
     const localDirEl = document.getElementById('autoBackupLocalDirInput');
     const rcloneConfigEl = document.getElementById('autoBackupRcloneConfigInput');
     const rcloneEnEl = document.getElementById('autoBackupRcloneEnabledSelect');
@@ -318,6 +334,7 @@ function saveAutoBackupConfig() {
     const intervalHours = intervalHoursEl ? (parseInt(intervalHoursEl.value, 10) || 6) : 6;
     const weeklyDay = weeklyDayEl ? (parseInt(weeklyDayEl.value, 10) || 0) : 6;
     const cronExpr = cronExprEl ? cronExprEl.value.trim() : '0 3 * * *';
+    const filenamePrefix = filenamePrefixEl ? filenamePrefixEl.value.trim() : 'auto_daily_4ball_webapp_';
 
     fetch('/api/backups/auto/config', {
         method: 'POST',
@@ -325,6 +342,7 @@ function saveAutoBackupConfig() {
         body: JSON.stringify({
             auto_backup_enabled: enabled,
             auto_backup_retention_days: retentionDays,
+            auto_backup_filename_prefix: filenamePrefix,
             auto_backup_local_dir: localDir,
             auto_backup_rclone_bin: rcloneCustomSettingsState.binPath || '/usr/bin/rclone',
             auto_backup_rclone_config: rcloneConfigPath,

@@ -359,7 +359,7 @@ def ensure_daily_auto_backup(force=False, sync_rclone=False):
                     slot_key = f"manual:{now_dt.strftime('%Y-%m-%d %H:%M:%S')}"
 
             backup_dir = _get_backups_dir(settings['local_dir'])
-            daily_filename = f"auto_daily_4ball_championship_{today_ts}.zip"
+            daily_filename = f"{settings['filename_prefix']}{today_ts}.zip"
             daily_path = os.path.join(backup_dir, daily_filename)
 
             zip_buf, _ = _build_full_backup_zip_bytes()

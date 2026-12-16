@@ -9,6 +9,7 @@
 //   - call document.addEventListener (원본 L1326-L1353)
 //   - window.updateAutoBackupRcloneDetailSummary = ... (원본 L1356-L1356)
 //   - window.onAutoBackupScheduleModeChange = ... (원본 L1357-L1357)
+//   - window.onAutoBackupFilenamePrefixChange = ... (백업 파일명 접두사 미리보기)
 //   - window.setAutoBackupCronPreset = ... (원본 L1358-L1358)
 //   - window.downloadAutoBackupItem = ... (원본 L1359-L1359)
 //   - window.loadAutoBackupList = ... (원본 L1360-L1360)
@@ -319,6 +320,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // 전역 바인딩
 window.updateAutoBackupRcloneDetailSummary = updateAutoBackupRcloneDetailSummary;
 window.onAutoBackupScheduleModeChange = onAutoBackupScheduleModeChange;
+window.onAutoBackupFilenamePrefixChange = onAutoBackupFilenamePrefixChange;
 window.setAutoBackupCronPreset = setAutoBackupCronPreset;
 window.downloadAutoBackupItem = downloadAutoBackupItem;
 window.loadAutoBackupList = loadAutoBackupList;

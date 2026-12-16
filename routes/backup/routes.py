@@ -24,9 +24,11 @@ try:
         DEFAULT_RCLONE_CONFIG_PATH,
         DEFAULT_RCLONE_REMOTE_NAME,
         DEFAULT_RCLONE_REMOTE,
+        DEFAULT_BACKUP_FILENAME_PREFIX,
         _DAILY_BACKUP_RE,
         _parse_cron_expression,
         _normalize_hhmm,
+        _sanitize_backup_filename_prefix,
         _find_rclone_executable,
         _split_rclone_remote,
         _compose_rclone_remote,
@@ -53,9 +55,11 @@ except ImportError:
         DEFAULT_RCLONE_CONFIG_PATH,
         DEFAULT_RCLONE_REMOTE_NAME,
         DEFAULT_RCLONE_REMOTE,
+        DEFAULT_BACKUP_FILENAME_PREFIX,
         _DAILY_BACKUP_RE,
         _parse_cron_expression,
         _normalize_hhmm,
+        _sanitize_backup_filename_prefix,
         _find_rclone_executable,
         _split_rclone_remote,
         _compose_rclone_remote,
@@ -183,13 +187,14 @@ def list_auto_backups():
     today_filename = (
         today_daily_files[0]['filename']
         if today_backed_up
-        else f"auto_daily_4ball_championship_{now_dt.strftime('%Y%m%d_%H%M%S')}.zip"
+        else f"{settings['filename_prefix']}{now_dt.strftime('%Y%m%d_%H%M%S')}.zip"
     )
 
     return jsonify({
         "status": "ok",
         "enabled": enabled,
         "retention_days": retention_days,
+        "filename_prefix": settings['filename_prefix'],
         "local_dir": configured_local_dir,
         "actual_dir": backup_dir,
         "rclone_enabled": rclone_enabled,
@@ -298,6 +303,12 @@ def update_auto_backup_config():
         except ValueError as ve:
             return jsonify({"status": "error", "message": f"Cron 표현식 오류: {str(ve)}"}), 400
 
+    filename_prefix = _sanitize_backup_filename_prefix(
+        req.get('auto_backup_filename_prefix')
+        if req.get('auto_backup_filename_prefix') is not None
+        else prev_settings.get('filename_prefix')
+    )
+
     conn = get_db_connection()
     conn.execute('''
         CREATE TABLE IF NOT EXISTS system_config (
@@ -321,6 +332,7 @@ def update_auto_backup_config():
         ('auto_backup_interval_hours', str(interval_hours)),
         ('auto_backup_weekly_day', str(weekly_day)),
         ('auto_backup_cron_expr', cron_expr),
+        ('auto_backup_filename_prefix', filename_prefix),
         ('auto_backup_last_run_slot', '')
     ]
     for k, v in pairs:
@@ -347,6 +359,7 @@ def update_auto_backup_config():
         "status": "ok",
         "enabled": enabled,
         "retention_days": retention_days,
+        "filename_prefix": filename_prefix,
         "local_dir": local_dir,
         "actual_dir": actual_dir,
         "rclone_enabled": rclone_enabled,

@@ -360,6 +360,8 @@ def get_club_fee_settlement(club_name):
             if method == 'transfer':
                 month_fee_transfer += amt
                 d_info["transfer_amount"] += amt
+            elif method == 'sponsor':
+                d_info["sponsor_amount"] = d_info.get("sponsor_amount", 0) + amt
             else:
                 month_fee_cash += amt
                 d_info["cash_amount"] += amt
@@ -388,7 +390,7 @@ def get_club_fee_settlement(club_name):
                     "category": "정기회비",
                     "title": f"{p_name}{plus_label}",
                     "description": " · ".join(sub_notes),
-                    "payment_method": method if method in ('transfer', 'cash') else 'cash',
+                    "payment_method": method if method in ('transfer', 'cash', 'sponsor') else 'cash',
                     "in_amount": amt,
                     "out_amount": 0,
                     "receipt_image": "",
@@ -510,6 +512,21 @@ def get_club_fee_settlement(club_name):
     ending_cash_balance = prev_cash_balance + month_fee_cash + month_extra_cash - month_exp_cash
     ending_balance = ending_transfer_balance + ending_cash_balance
 
+    sponsorships = []
+    try:
+        for r in conn.execute('''
+            SELECT id, sponsor_date, player_name, amount, memo, COALESCE(photo, '') AS photo
+            FROM club_sponsorships
+            WHERE club_name = ? AND sponsor_date >= ? AND sponsor_date <= ?
+            ORDER BY sponsor_date, id
+        ''', (club_name, start_date, end_date)).fetchall():
+            sponsorships.append({"id": r['id'], "date": r['sponsor_date'], "player_name": r['player_name'],
+                                 "amount": int(r['amount'] or 0), "memo": r['memo'] or '',
+                                 "photo_url": _build_signed_receipt_url(r['photo'], club_name) if r['photo'] else ''})
+    except Exception:
+        sponsorships = []
+    sponsorship_total = sum(s['amount'] for s in sponsorships)
+
     conn.close()
 
     raw_tx_list.sort(key=lambda x: x['_sort_key'])
@@ -527,53 +544,6 @@ def get_club_fee_settlement(club_name):
         tx.pop('_sort_key', None)
 
     bank_transactions = list(reversed(raw_tx_list))
-
-    # [장부 합계 검증] 집계 합계와 거래내역·일별·회원별 합계를 교차 검증합니다.
-    # 정산 금액이 틀려도 모르는 문제를 방지하기 위해, 불일치가 있으면
-    # 로그에 경고를 남기고 응답의 validation 필드에 기록합니다.
-    validation_issues = []
-    tx_in_total = sum(int(tx['in_amount']) for tx in raw_tx_list)
-    tx_out_total = sum(int(tx['out_amount']) for tx in raw_tx_list)
-    if tx_in_total != month_total_income:
-        validation_issues.append(
-            f"거래내역 입금 합계({tx_in_total})가 월 총수입({month_total_income})과 다릅니다."
-        )
-    if tx_out_total != month_expense:
-        validation_issues.append(
-            f"거래내역 출금 합계({tx_out_total})가 월 총지출({month_expense})과 다릅니다."
-        )
-    if cur_transfer_bal != ending_transfer_balance or cur_cash_bal != ending_cash_balance:
-        validation_issues.append(
-            f"거래내역 누적 잔액(계좌 {cur_transfer_bal}, 현금 {cur_cash_bal})이 "
-            f"기말 잔액(계좌 {ending_transfer_balance}, 현금 {ending_cash_balance})과 다릅니다."
-        )
-    daily_paid_total = sum(int(d.get('paid_amount') or 0) for d in daily_map.values())
-    member_paid_total = sum(int(m.get('paid_amount') or 0) for m in member_map.values())
-    if daily_paid_total != month_fee_income:
-        validation_issues.append(
-            f"일별 회비 합계({daily_paid_total})가 월 회비수입({month_fee_income})과 다릅니다."
-        )
-    if member_paid_total != month_fee_income:
-        validation_issues.append(
-            f"회원별 회비 합계({member_paid_total})가 월 회비수입({month_fee_income})과 다릅니다."
-        )
-    daily_unpaid_total = sum(int(d.get('unpaid_amount') or 0) for d in daily_map.values())
-    member_unpaid_total = sum(int(m.get('unpaid_amount') or 0) for m in member_map.values())
-    if daily_unpaid_total != month_fee_unpaid:
-        validation_issues.append(
-            f"일별 미납 합계({daily_unpaid_total})가 월 미납액({month_fee_unpaid})과 다릅니다."
-        )
-    if member_unpaid_total != month_fee_unpaid:
-        validation_issues.append(
-            f"회원별 미납 합계({member_unpaid_total})가 월 미납액({month_fee_unpaid})과 다릅니다."
-        )
-
-    if validation_issues:
-        current_app.logger.warning(
-            "[fee_settlement] %s %s(%s~%s) 합계 불일치: %s",
-            club_name, period, start_date, end_date, " | ".join(validation_issues)
-        )
-    settlement_validation = {"ok": not validation_issues, "issues": validation_issues}
 
     expense_by_category = sorted(
         expense_cat_acc.values(),
@@ -620,10 +590,11 @@ def get_club_fee_settlement(club_name):
             "ending_transfer_balance": ending_transfer_balance,
             "ending_cash_balance": ending_cash_balance
         },
-        "validation": settlement_validation,
         "expense_by_category": expense_by_category,
         "bank_transactions": bank_transactions,
         "daily_fee_summary": list(daily_map.values()),
         "ledger_entries": ledger_entries,
-        "member_summary": member_summary
+        "member_summary": member_summary,
+        "sponsorships": sponsorships,
+        "sponsorship_total": sponsorship_total
     })

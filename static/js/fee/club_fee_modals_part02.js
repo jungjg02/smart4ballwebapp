@@ -242,8 +242,8 @@ function copyAttendanceList(clubName) {
     const st = getClubAttendanceState(clubName);
     const attOn = Boolean(st.attendanceEnabled), feeOn = Boolean(st.feeEnabled);
     const targetDate = st.selectedDate || getTodayDatePrefix();
-    const isRegularDay = typeof getDateRegularMeetingFlag === 'function'
-        ? getDateRegularMeetingFlag(clubName, targetDate)
+    const isRegularDay = typeof getDateFeeCollectFlag === 'function'
+        ? getDateFeeCollectFlag(clubName, targetDate)
         : true;
     const effectiveFeeOn = feeOn && isRegularDay;
 
@@ -251,7 +251,7 @@ function copyAttendanceList(clubName) {
     const { allAttending } = getCombinedDateAttendees(clubName, targetDate);
     if (allAttending.length === 0) return alert(`[${targetDate}]에 등록된 인원이 없습니다.`);
 
-    let totalPeople = 0, attendedCnt = 0, plannedCnt = 0, paidCnt = 0, paidSum = 0, transferSum = 0, cashSum = 0, unpaidCnt = 0, unpaidSum = 0;
+    let totalPeople = 0, attendedCnt = 0, plannedCnt = 0, paidCnt = 0, paidSum = 0, transferSum = 0, cashSum = 0, sponsorSum = 0, unpaidCnt = 0, unpaidSum = 0;
     const rowsText = allAttending.map((p, idx) => {
         const curName = p.currentName || p.name;
         const effectiveDefault = isRegularDay ? getMemberEffectiveFee(clubName, curName) : 0;
@@ -262,7 +262,7 @@ function copyAttendanceList(clubName) {
         totalPeople += headcount;
         const amt = isRegularDay ? Number(info.fee_amount ?? effectiveDefault * headcount) : 0;
         if (effectiveFeeOn) {
-            if (info.fee_paid) { paidCnt++; paidSum += amt; info.payment_method === 'transfer' ? (transferSum += amt) : (cashSum += amt); }
+            if (info.fee_paid) { paidCnt++; paidSum += amt; info.payment_method === 'transfer' ? (transferSum += amt) : (info.payment_method === 'sponsor' ? (sponsorSum += amt) : (cashSum += amt)); }
             else { unpaidCnt++; unpaidSum += amt; }
         }
 
@@ -271,7 +271,7 @@ function copyAttendanceList(clubName) {
             if (!info.fee_paid) feeTag = ` - ❌미납(${formatWon(amt)})`;
             else {
                 const sub = [info.payment_method === 'transfer' && info.bank_name, info.paid_date && info.paid_date !== targetDate && `${info.paid_date.slice(5)} 입금`, info.payment_memo].filter(Boolean).join(', ');
-                feeTag = ` - ${info.payment_method === 'transfer' ? '🏦계좌이체' : '💵현장현금'}(${formatWon(amt)}${sub ? ' · ' + sub : ''})`;
+                feeTag = ` - ${info.payment_method === 'transfer' ? '🏦계좌이체' : (info.payment_method === 'sponsor' ? '🎁물품후원' : '💵현장현금')}(${formatWon(amt)}${sub ? ' · ' + sub : ''})`;
             }
         }
         const displayName = p.isRenamed ? `${p.name}(현:${curName})` : p.name;
@@ -285,7 +285,7 @@ function copyAttendanceList(clubName) {
     text += attOn ? `등록 인원: ${allAttending.length}명${plannedCnt > 0 ? ` (출석 ${attendedCnt}명 / 예정 ${plannedCnt}명)` : ''} · 동반 포함 총 ${totalPeople}명\n` : `정산 인원: ${allAttending.length}팀 (총 ${totalPeople}명)\n`;
     text += `--------------------------\n${rowsText.join('\n')}\n`;
     if (effectiveFeeOn) {
-        text += `--------------------------\n💰 정기회비 수납: ${paidCnt}팀 / 총 ${formatWon(paidSum)}\n   └ 🏦 계좌이체: ${formatWon(transferSum)} / 💵 현장현금: ${formatWon(cashSum)}\n`;
+        text += `--------------------------\n💰 정기회비 수납: ${paidCnt}팀 / 총 ${formatWon(paidSum)}\n   └ 🏦 계좌이체: ${formatWon(transferSum)} / 💵 현장현금: ${formatWon(cashSum)}${sponsorSum > 0 ? ` / 🎁 물품후원: ${formatWon(sponsorSum)}` : ''}\n`;
         if (unpaidCnt > 0) text += `⚠️ 미납 인원: ${unpaidCnt}팀 (${formatWon(unpaidSum)})\n`;
         text += `📅 ${st.currentMonth} 월 누적 수납: ${formatWon(st.monthlyFeeTotal)}`;
     }
@@ -295,8 +295,8 @@ function copyAttendanceList(clubName) {
 function copyUnpaidMembersReminder(clubName) {
     const st = getClubAttendanceState(clubName);
     const targetDate = st.selectedDate || getTodayDatePrefix();
-    const isRegularDay = typeof getDateRegularMeetingFlag === 'function'
-        ? getDateRegularMeetingFlag(clubName, targetDate)
+    const isRegularDay = typeof getDateFeeCollectFlag === 'function'
+        ? getDateFeeCollectFlag(clubName, targetDate)
         : true;
     if (!isRegularDay) {
         return alert('일반모임에서는 회비를 걷지 않습니다.');

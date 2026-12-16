@@ -301,11 +301,31 @@ def create_schema(cursor):
             meeting_date TEXT NOT NULL,
             is_regular INTEGER NOT NULL DEFAULT 1,
             meeting_note TEXT NOT NULL DEFAULT '',
+            meeting_review TEXT NOT NULL DEFAULT '',
+            fee_collect INTEGER,
             UNIQUE(club_name, meeting_date)
         )
     ''')
     _safe_add_columns(cursor, 'club_meeting_dates', [
         ("meeting_note", "TEXT NOT NULL DEFAULT ''"),
+        ("meeting_review", "TEXT NOT NULL DEFAULT ''"),
+        ("fee_collect", "INTEGER"),
+    ])
+
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS club_sponsorships (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            club_name TEXT NOT NULL,
+            sponsor_date TEXT NOT NULL,
+            player_name TEXT NOT NULL DEFAULT '',
+            amount INTEGER NOT NULL DEFAULT 0,
+            memo TEXT NOT NULL DEFAULT '',
+            photo TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT ''
+        )
+    ''')
+    _safe_add_columns(cursor, 'club_sponsorships', [
+        ("photo", "TEXT NOT NULL DEFAULT ''"),
     ])
 
     cursor.execute('''

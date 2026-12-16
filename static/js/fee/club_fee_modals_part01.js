@@ -214,11 +214,11 @@ function renderPayDetailCalendar() {
 function openPaymentDetailModal(clubName, playerName, preferredMethod = null, inputId = null) {
     const st = getClubAttendanceState(clubName);
     const targetDate = st.selectedDate || getTodayDatePrefix();
-    const isRegularDay = typeof getDateRegularMeetingFlag === 'function'
-        ? getDateRegularMeetingFlag(clubName, targetDate)
+    const isRegularDay = typeof getDateFeeCollectFlag === 'function'
+        ? getDateFeeCollectFlag(clubName, targetDate)
         : true;
     if (!isRegularDay) {
-        return alert('일반모임에서는 회비를 걷지 않습니다.\n회비를 수납하려면 상단에서 [🗓️ 정기모임]으로 전환해주세요.');
+        return alert('이 날짜는 회비 징수가 꺼져 있습니다.\n회비를 수납하려면 상단에서 [💰 오늘 회비 걷음]을 켜 주세요.');
     }
 
     const todayStr = getTodayDatePrefix();
@@ -240,7 +240,7 @@ function openPaymentDetailModal(clubName, playerName, preferredMethod = null, in
         document.getElementById(inputId).blur();
     }
 
-    const activeMethod = preferredMethod || (curInfo.payment_method === 'transfer' ? 'transfer' : 'cash');
+    const activeMethod = preferredMethod || (['transfer', 'sponsor'].includes(curInfo.payment_method) ? curInfo.payment_method : 'cash');
     const rawPaidDate = curInfo.paid_date || (activeMethod === 'transfer' ? todayStr : targetDate);
     const validPaidDate = /^\d{4}-\d{2}-\d{2}$/.test(rawPaidDate) ? rawPaidDate : todayStr;
 
@@ -265,7 +265,7 @@ function openPaymentDetailModal(clubName, playerName, preferredMethod = null, in
                 <div style="font-size:0.8em; color:#94a3b8; margin-top:2px;">정기모임 일자: ${targetDate} ${st.attendanceEnabled ? (curInfo.attendance_status === 'planned' ? '· 📅 참석 예정' : '· ✅ 출석 완료') : ''}</div>
             </div>
             <span class="att-pill" style="background:${curInfo.fee_paid ? 'rgba(0,230,118,0.18)' : 'rgba(255,82,82,0.18)'}; color:${curInfo.fee_paid ? '#00e676' : '#ff8a80'};">
-                ${curInfo.fee_paid ? (curInfo.payment_method === 'transfer' ? '이체 완료' : '현금 완료') : '미납'}
+                ${curInfo.fee_paid ? (curInfo.payment_method === 'transfer' ? '이체 완료' : (curInfo.payment_method === 'sponsor' ? '🎁 물품후원 완료' : '현금 완료')) : '미납'}
             </span>
         </div>
         <input type="hidden" id="payDetailPlayerIdHidden" value="${resolvedPid !== null && resolvedPid !== undefined ? resolvedPid : ''}">
@@ -274,6 +274,7 @@ function openPaymentDetailModal(clubName, playerName, preferredMethod = null, in
         <div style="display:flex; gap:8px; margin-bottom:12px;">
             <button type="button" id="payDetailBtnTransfer" onclick="selectPaymentDetailMethod('transfer')" style="flex:1; padding:10px; border-radius:7px; font-weight:bold; cursor:pointer;">🏦 계좌이체</button>
             <button type="button" id="payDetailBtnCash" onclick="selectPaymentDetailMethod('cash')" style="flex:1; padding:10px; border-radius:7px; font-weight:bold; cursor:pointer;">💵 현장현금</button>
+            <button type="button" id="payDetailBtnSponsor" onclick="selectPaymentDetailMethod('sponsor')" style="flex:1; padding:10px; border-radius:7px; font-weight:bold; cursor:pointer;">🎁 물품후원</button>
         </div>
         <div style="display:flex; gap:10px; margin-bottom:8px; flex-wrap:wrap;">
             <div style="flex:1; min-width:190px;">
@@ -303,7 +304,7 @@ function openPaymentDetailModal(clubName, playerName, preferredMethod = null, in
         </div>
         <div style="margin-bottom:14px;">
             <label style="display:block; font-size:0.84em; color:#cbd5e1; font-weight:bold; margin-bottom:4px;">입금자명 / 비고 메모 (선택):</label>
-            <input type="text" id="payDetailMemoInput" value="${escapeHtmlAttr(curInfo.payment_memo || '')}" placeholder="예: 배우자 명의 입금, 총무 직접 수령" style="width:100%; box-sizing:border-box; background:#101419; color:#fff; border:1px solid #444; border-radius:6px; padding:6px 9px;">
+            <input type="text" id="payDetailMemoInput" value="${escapeHtmlAttr(curInfo.payment_memo || '')}" placeholder="예: 배우자 명의 입금, 홍어회 후원" style="width:100%; box-sizing:border-box; background:#101419; color:#fff; border:1px solid #444; border-radius:6px; padding:6px 9px;">
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; border-top:1px solid #2d333b; padding-top:12px;">
             <div>${curInfo.fee_paid ? `<button type="button" onclick="setPaymentDetailUnpaid('${safeClubJs}', '${safePlayerJs}')" class="att-btn" style="background:#451a1a; color:#fca5a5; border:1px solid #ef4444; padding:8px 12px;">❌ 미납 전환</button>` : ''}</div>
@@ -322,10 +323,12 @@ function selectPaymentDetailMethod(method) {
     const hiddenEl = document.getElementById('payDetailMethodHidden');
     const btnT = document.getElementById('payDetailBtnTransfer');
     const btnC = document.getElementById('payDetailBtnCash');
+    const btnS = document.getElementById('payDetailBtnSponsor');
     const bankSec = document.getElementById('payDetailBankSection');
     if (hiddenEl) hiddenEl.value = method;
     if (btnT) Object.assign(btnT.style, { border: method === 'transfer' ? '2px solid #38bdf8' : '1px solid #334155', background: method === 'transfer' ? '#0284c7' : '#161b22', color: method === 'transfer' ? '#fff' : '#7dd3fc' });
     if (btnC) Object.assign(btnC.style, { border: method === 'cash' ? '2px solid #00e676' : '1px solid #334155', background: method === 'cash' ? '#00e676' : '#161b22', color: method === 'cash' ? '#000' : '#86efac' });
+    if (btnS) Object.assign(btnS.style, { border: method === 'sponsor' ? '2px solid #fbbf24' : '1px solid #334155', background: method === 'sponsor' ? '#f59e0b' : '#161b22', color: method === 'sponsor' ? '#000' : '#fde047' });
     if (bankSec) bankSec.style.display = method === 'transfer' ? 'block' : 'none';
 }
 

@@ -207,10 +207,22 @@ function renderFeeSettlementModal() {
         </div>
     `;
 
+    const sponsorshipList = data.sponsorships || [];
+    const sponsorshipHtml = sponsorshipList.length ? `
+        <div style="background:#171408; border:1.5px solid #a16207; border-radius:10px; padding:10px 14px; margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+                <strong style="color:#fde047; font-size:0.92em;">🎁 물품후원 내역</strong>
+                <span style="color:#fde047; font-size:0.85em; font-weight:bold;">합계 ${formatWon(data.sponsorship_total || 0)} 상당 <span style="color:#94a3b8; font-weight:normal;">(현금 수입에는 포함되지 않음)</span></span>
+            </div>
+            ${sponsorshipList.map(sp => `<div style="display:flex; gap:8px; flex-wrap:wrap; font-size:0.86em; color:#e2e8f0; padding:2px 0;"><span style="color:#94a3b8;">${escapeHtmlAttr(sp.date)}</span><strong>${escapeHtmlAttr(sp.player_name)}</strong><span style="color:#fde047;">${sp.amount ? formatWon(sp.amount) + ' 상당' : ''}</span><span>${escapeHtmlAttr(sp.memo || '')}</span>${sp.photo_url ? `<a href="${escapeHtmlAttr(sp.photo_url)}" target="_blank" rel="noopener"><img src="${escapeHtmlAttr(sp.photo_url)}" alt="후원 사진" style="height:44px; border-radius:5px; border:1px solid #475569; vertical-align:middle;"></a>` : ''}</div>`).join('')}
+        </div>
+    ` : '';
+
     bodyEl.innerHTML = `
         ${collapsibleAddFormHtml}
         ${periodToolbarHtml}
         ${kpiHtml}
+        ${sponsorshipHtml}
         ${categoryBarHtml}
         ${tabsAndSearchHtml}
         <div id="settleDynamicTabBody">${buildActiveTabBodyHtml()}</div>

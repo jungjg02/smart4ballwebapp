@@ -73,6 +73,9 @@ function buildCenterControlPanelHtml(dockPos = 'center') {
             <button type="button" class="pro-ctrl-btn" onclick="cancelInning()" style="background:#4a1d6e; border-color:#c084fc; color:#f3e8ff;">
                 ↩ 턴 취소
             </button>
+            <button type="button" id="btnProVoiceToggle" class="pro-ctrl-btn ${isVoiceOn ? 'is-active' : ''}" onclick="toggleProVoice()">
+                ${isVoiceOn ? '🎙 음성' : '🔇 음소거'}
+            </button>
         `
         : `
             <button type="button" id="btnSbFullscreen" class="pro-ctrl-btn ${ratioBtnClass}" onclick="handleProAspectRatioClick()" title="터치 시 화면 비율 순환 (전체화면 ➔ 16:9 ➔ 18:9 ➔ 20:9)">

@@ -34,12 +34,15 @@ from .helpers import (  # noqa: F401
     _is_third_saturday_of_month,
     _ensure_attendance_and_fee_schema,
     _get_meeting_type_for_date,
+    _get_fee_collect_for_date,
     _get_meeting_note_for_date,
     _get_club_settings,
     _get_club_default_fee,
     _get_player_fee,
     _get_club_member_fees_map,
     _find_attendance_row,
+    _save_receipt_file,
+    _remove_receipt_file,
 )
 
 def _norm_club_name(val):
@@ -97,26 +100,59 @@ def get_club_attendance(club_name):
     }
 
     meeting_override_rows = conn.execute('''
-        SELECT meeting_date, is_regular, COALESCE(meeting_note, '') AS meeting_note
+        SELECT meeting_date, is_regular, fee_collect, COALESCE(meeting_note, '') AS meeting_note, COALESCE(meeting_review, '') AS meeting_review
         FROM club_meeting_dates
         WHERE club_name = ? AND meeting_date LIKE ?
     ''', (club_name, f"{target_month}%")).fetchall()
 
     daily_meeting_types = {}
+    daily_fee_collect = {}
     daily_meeting_notes = {}
+    daily_meeting_reviews = {}
     for r in meeting_override_rows:
         m_dt = r['meeting_date']
         daily_meeting_types[m_dt] = bool(int(r['is_regular']))
+        daily_fee_collect[m_dt] = bool(int(r['fee_collect'])) if r['fee_collect'] is not None else bool(int(r['is_regular']))
         note_val = str(r['meeting_note'] or '').strip()
         if note_val:
             daily_meeting_notes[m_dt] = note_val
+        review_val = str(r['meeting_review'] or '')
+        if review_val.strip():
+            daily_meeting_reviews[m_dt] = review_val
 
     is_regular_meeting = _get_meeting_type_for_date(conn, club_name, target_date)
     meeting_note = _get_meeting_note_for_date(conn, club_name, target_date)
     is_third_saturday = _is_third_saturday_of_month(target_date)
     daily_meeting_types[target_date] = is_regular_meeting
+    fee_collect = _get_fee_collect_for_date(conn, club_name, target_date)
+    daily_fee_collect[target_date] = fee_collect
     if meeting_note:
         daily_meeting_notes[target_date] = meeting_note
+
+    sponsorships = []
+    daily_sponsorships = {}
+    try:
+        for r in conn.execute('''
+            SELECT id, sponsor_date, player_name, amount, memo, COALESCE(photo, '') AS photo
+            FROM club_sponsorships
+            WHERE club_name = ? AND sponsor_date LIKE ?
+            ORDER BY sponsor_date, id
+        ''', (club_name, f"{target_month}%")).fetchall():
+            photo_file = r['photo'] or ''
+            photo_url = ''
+            if photo_file:
+                try:
+                    from routes.fee_ledger.receipt import _build_signed_receipt_url
+                    photo_url = _build_signed_receipt_url(photo_file, club_name)
+                except Exception:
+                    photo_url = ''
+            item = {"id": r['id'], "date": r['sponsor_date'], "player_name": r['player_name'],
+                    "amount": int(r['amount'] or 0), "memo": r['memo'] or '', "photo_url": photo_url}
+            sponsorships.append(item)
+            daily_sponsorships.setdefault(r['sponsor_date'], []).append(item)
+    except Exception:
+        sponsorships = []
+        daily_sponsorships = {}
 
     month_rows = conn.execute('''
         SELECT attendance_date, player_id, player_name,
@@ -142,6 +178,7 @@ def get_club_attendance(club_name):
     monthly_fee_total = 0
     monthly_transfer_total = 0
     monthly_cash_total = 0
+    monthly_sponsor_total = 0
     monthly_paid_count = 0
 
     def _build_detail_dict(row_obj, fallback_date):
@@ -213,6 +250,8 @@ def get_club_attendance(club_name):
             monthly_paid_count += 1
             if detail_obj['payment_method'] == 'transfer':
                 monthly_transfer_total += detail_obj['fee_amount']
+            elif detail_obj['payment_method'] == 'sponsor':
+                monthly_sponsor_total += detail_obj['fee_amount']
             else:
                 monthly_cash_total += detail_obj['fee_amount']
 
@@ -257,12 +296,14 @@ def get_club_attendance(club_name):
     if is_manager_view:
         daily_fee_total = sum(v['fee_amount'] for v in attendee_details.values() if v['fee_paid'])
         daily_transfer_total = sum(v['fee_amount'] for v in attendee_details.values() if v['fee_paid'] and v.get('payment_method') == 'transfer')
-        daily_cash_total = sum(v['fee_amount'] for v in attendee_details.values() if v['fee_paid'] and v.get('payment_method') != 'transfer')
+        daily_cash_total = sum(v['fee_amount'] for v in attendee_details.values() if v['fee_paid'] and v.get('payment_method') not in ('transfer', 'sponsor'))
+        daily_sponsor_total = sum(v['fee_amount'] for v in attendee_details.values() if v['fee_paid'] and v.get('payment_method') == 'sponsor')
         daily_paid_count = sum(1 for v in attendee_details.values() if v['fee_paid'])
     else:
         daily_fee_total = 0
         daily_transfer_total = 0
         daily_cash_total = 0
+        daily_sponsor_total = 0
         daily_paid_count = 0
 
     conn.close()
@@ -273,7 +314,13 @@ def get_club_attendance(club_name):
         "attendance_enabled": attendance_enabled,
         "fee_enabled": fee_enabled,
         "is_regular_meeting": is_regular_meeting,
+        "fee_collect": fee_collect,
+        "daily_fee_collect": daily_fee_collect,
         "meeting_note": meeting_note,
+        "meeting_review": daily_meeting_reviews.get(target_date, ""),
+        "daily_meeting_reviews": daily_meeting_reviews,
+        "sponsorships": sponsorships,
+        "daily_sponsorships": daily_sponsorships,
         "is_third_saturday": is_third_saturday,
         "is_third_week": is_third_saturday,
         "daily_meeting_types": daily_meeting_types,
@@ -295,11 +342,13 @@ def get_club_attendance(club_name):
         "daily_fee_total": daily_fee_total,
         "daily_transfer_total": daily_transfer_total,
         "daily_cash_total": daily_cash_total,
+        "daily_sponsor_total": daily_sponsor_total,
         "daily_paid_count": daily_paid_count,
         "monthly_headcount": monthly_headcount,
         "monthly_fee_total": monthly_fee_total,
         "monthly_transfer_total": monthly_transfer_total,
         "monthly_cash_total": monthly_cash_total,
+        "monthly_sponsor_total": monthly_sponsor_total,
         "monthly_paid_count": monthly_paid_count
     })
 
@@ -340,6 +389,42 @@ def update_club_meeting_note():
     })
 
 
+@club_bp.route('/api/clubs/attendance/meeting_review', methods=['POST'])
+@club_or_admin_required
+def update_club_meeting_review():
+    """특정 일자의 정모·번개 후기 메모(글자 제한 없음)를 저장/수정/삭제하는 API"""
+    req = request.get_json(force=True)
+    club_name = (req.get('club_name') or '').strip()
+    today_str = _today_kst_str()
+    attendance_date = (req.get('attendance_date') or req.get('date') or today_str).strip()
+    meeting_review = str(req.get('meeting_review') or '')
+
+    if not club_name or not attendance_date:
+        return jsonify({"status": "error", "message": "동호회명과 일자가 필요합니다."}), 400
+    if not is_authorized_for_club(club_name):
+        return jsonify({"status": "error", "message": "본인 소속 동호회의 후기 메모만 변경할 수 있습니다."}), 403
+
+    conn = get_db_connection()
+    _ensure_attendance_and_fee_schema(conn)
+    cur_regular = _get_meeting_type_for_date(conn, club_name, attendance_date)
+
+    conn.execute('''
+        INSERT INTO club_meeting_dates (club_name, meeting_date, is_regular, meeting_review)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(club_name, meeting_date) DO UPDATE SET
+            meeting_review = excluded.meeting_review
+    ''', (club_name, attendance_date, 1 if cur_regular else 0, meeting_review))
+    conn.commit()
+    conn.close()
+
+    return jsonify({
+        "status": "ok",
+        "date": attendance_date,
+        "meeting_review": meeting_review,
+        "is_regular_meeting": cur_regular
+    })
+
+
 @club_bp.route('/api/clubs/attendance/meeting_type', methods=['POST'])
 @club_or_admin_required
 def toggle_club_meeting_type():
@@ -360,11 +445,12 @@ def toggle_club_meeting_type():
     new_regular = bool(req['is_regular']) if ('is_regular' in req and req['is_regular'] is not None) else (not cur_regular)
 
     conn.execute('''
-        INSERT INTO club_meeting_dates (club_name, meeting_date, is_regular)
-        VALUES (?, ?, ?)
+        INSERT INTO club_meeting_dates (club_name, meeting_date, is_regular, fee_collect)
+        VALUES (?, ?, ?, ?)
         ON CONFLICT(club_name, meeting_date) DO UPDATE SET
-            is_regular = excluded.is_regular
-    ''', (club_name, attendance_date, 1 if new_regular else 0))
+            is_regular = excluded.is_regular,
+            fee_collect = excluded.fee_collect
+    ''', (club_name, attendance_date, 1 if new_regular else 0, 1 if new_regular else 0))
 
     if not new_regular:
         conn.execute('''
@@ -393,3 +479,179 @@ def toggle_club_meeting_type():
         "date": attendance_date,
         "is_regular_meeting": new_regular
     })
+
+
+@club_bp.route('/api/clubs/attendance/fee_collect', methods=['POST'])
+@club_or_admin_required
+def toggle_club_fee_collect():
+    """특정 일자의 회비 징수 여부를 모임 구분과 별도로 켜고 끄는 API.
+    번개(일반모임)라도 켜면 회비·물품후원을 기록할 수 있습니다. 끄면 그날 납부 내역을 초기화합니다."""
+    req = request.get_json(force=True)
+    club_name = (req.get('club_name') or '').strip()
+    today_str = _today_kst_str()
+    attendance_date = (req.get('attendance_date') or req.get('date') or today_str).strip()
+
+    if not club_name or not attendance_date:
+        return jsonify({"status": "error", "message": "동호회명과 일자가 필요합니다."}), 400
+    if not is_authorized_for_club(club_name):
+        return jsonify({"status": "error", "message": "본인 소속 동호회의 회비 징수 여부만 변경할 수 있습니다."}), 403
+
+    conn = get_db_connection()
+    _ensure_attendance_and_fee_schema(conn)
+    cur_regular = _get_meeting_type_for_date(conn, club_name, attendance_date)
+    cur_collect = _get_fee_collect_for_date(conn, club_name, attendance_date)
+    new_collect = bool(req['fee_collect']) if ('fee_collect' in req and req['fee_collect'] is not None) else (not cur_collect)
+
+    conn.execute('''
+        INSERT INTO club_meeting_dates (club_name, meeting_date, is_regular, fee_collect)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(club_name, meeting_date) DO UPDATE SET
+            fee_collect = excluded.fee_collect
+    ''', (club_name, attendance_date, 1 if cur_regular else 0, 1 if new_collect else 0))
+
+    if not new_collect:
+        conn.execute('''
+            UPDATE club_attendance
+            SET fee_paid = 0, fee_amount = 0, payment_method = '', paid_date = '', bank_name = '', payment_memo = ''
+            WHERE club_name = ? AND attendance_date = ?
+        ''', (club_name, attendance_date))
+    else:
+        default_fee = _get_club_default_fee(conn, club_name)
+        att_rows = conn.execute('''
+            SELECT id, player_id, player_name, COALESCE(plus_count, 0) AS plus_count, COALESCE(fee_paid, 0) AS fee_paid
+            FROM club_attendance
+            WHERE club_name = ? AND attendance_date = ?
+        ''', (club_name, attendance_date)).fetchall()
+        for ar in att_rows:
+            if not ar['fee_paid']:
+                plus_cnt = max(0, int(ar['plus_count'] or 0))
+                p_fee = _get_player_fee(conn, club_name, ar['player_name'], default_fee, player_id=ar['player_id']) * (1 + plus_cnt)
+                conn.execute("UPDATE club_attendance SET fee_amount = ? WHERE id = ?", (p_fee, ar['id']))
+
+    conn.commit()
+    conn.close()
+
+    return jsonify({
+        "status": "ok",
+        "date": attendance_date,
+        "is_regular_meeting": cur_regular,
+        "fee_collect": new_collect
+    })
+
+
+@club_bp.route('/api/clubs/attendance/sponsorship', methods=['POST'])
+@club_or_admin_required
+def add_club_sponsorship():
+    # 회비 징수 여부와 상관없이 물품후원 기록 추가 (사진 첨부 시 multipart)
+    req = request.form if request.files or request.form else request.get_json(force=True)
+    club_name = (req.get('club_name') or '').strip()
+    sponsor_date = (req.get('attendance_date') or req.get('date') or _today_kst_str()).strip()
+    player_name = str(req.get('player_name') or '').strip()
+    memo = str(req.get('memo') or '').strip()
+    try:
+        amount = int(req.get('amount') or 0)
+    except (TypeError, ValueError):
+        amount = 0
+    if not club_name or not sponsor_date or not player_name:
+        return jsonify({"status": "error", "message": "동호회명·일자·후원자명이 필요합니다."}), 400
+    if not is_authorized_for_club(club_name):
+        return jsonify({"status": "error", "message": "본인 소속 동호회의 후원만 기록할 수 있습니다."}), 403
+    conn = get_db_connection()
+    _ensure_attendance_and_fee_schema(conn)
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS club_sponsorships (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            club_name TEXT NOT NULL,
+            sponsor_date TEXT NOT NULL,
+            player_name TEXT NOT NULL DEFAULT '',
+            amount INTEGER NOT NULL DEFAULT 0,
+            memo TEXT NOT NULL DEFAULT '',
+            photo TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT ''
+        )
+    ''')
+    try:
+        conn.execute("ALTER TABLE club_sponsorships ADD COLUMN photo TEXT NOT NULL DEFAULT ''")
+    except Exception:
+        pass
+    photo_file = ''
+    upload = request.files.get('photo') if request.files else None
+    if upload and getattr(upload, 'filename', ''):
+        try:
+            photo_file = _save_receipt_file(upload)
+        except ValueError as e:
+            conn.close()
+            return jsonify({"status": "error", "message": str(e)}), 400
+    cur = conn.execute(
+        "INSERT INTO club_sponsorships (club_name, sponsor_date, player_name, amount, memo, photo, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (club_name, sponsor_date, player_name, amount, memo, photo_file, _now_kst_str()))
+    conn.commit()
+    conn.close()
+    return jsonify({"status": "ok", "id": cur.lastrowid})
+
+
+@club_bp.route('/api/clubs/attendance/sponsorship/delete', methods=['POST'])
+@club_or_admin_required
+def delete_club_sponsorship():
+    # 물품후원 기록 삭제
+    req = request.get_json(force=True)
+    club_name = (req.get('club_name') or '').strip()
+    try:
+        sponsor_id = int(req.get('id') or 0)
+    except (TypeError, ValueError):
+        sponsor_id = 0
+    if not club_name or not sponsor_id:
+        return jsonify({"status": "error", "message": "동호회명과 기록 번호가 필요합니다."}), 400
+    if not is_authorized_for_club(club_name):
+        return jsonify({"status": "error", "message": "본인 소속 동호회의 후원만 삭제할 수 있습니다."}), 403
+    conn = get_db_connection()
+    old = conn.execute("SELECT COALESCE(photo, '') AS photo FROM club_sponsorships WHERE id = ? AND club_name = ?",
+                       (sponsor_id, club_name)).fetchone()
+    conn.execute("DELETE FROM club_sponsorships WHERE id = ? AND club_name = ?", (sponsor_id, club_name))
+    if old and old['photo']:
+        _remove_receipt_file(old['photo'])
+    conn.commit()
+    conn.close()
+    return jsonify({"status": "ok"})
+
+
+@club_bp.route('/api/clubs/attendance/sponsorship/update', methods=['POST'])
+@club_or_admin_required
+def update_club_sponsorship():
+    # 물품후원 기록 수정 (사진 첨부 시 multipart)
+    req = request.form if request.files or request.form else request.get_json(force=True)
+    club_name = (req.get('club_name') or '').strip()
+    player_name = str(req.get('player_name') or '').strip()
+    memo = str(req.get('memo') or '').strip()
+    try:
+        sponsor_id = int(req.get('id') or 0)
+        amount = int(req.get('amount') or 0)
+    except (TypeError, ValueError):
+        sponsor_id = 0
+        amount = 0
+    if not club_name or not sponsor_id or not player_name:
+        return jsonify({"status": "error", "message": "동호회명·기록 번호·후원자명이 필요합니다."}), 400
+    if not is_authorized_for_club(club_name):
+        return jsonify({"status": "error", "message": "본인 소속 동호회의 후원만 수정할 수 있습니다."}), 403
+    conn = get_db_connection()
+    upload = request.files.get('photo') if request.files else None
+    if upload and getattr(upload, 'filename', ''):
+        try:
+            new_photo = _save_receipt_file(upload)
+        except ValueError as e:
+            conn.close()
+            return jsonify({"status": "error", "message": str(e)}), 400
+        old = conn.execute("SELECT COALESCE(photo, '') AS photo FROM club_sponsorships WHERE id = ? AND club_name = ?",
+                           (sponsor_id, club_name)).fetchone()
+        conn.execute(
+            "UPDATE club_sponsorships SET player_name = ?, amount = ?, memo = ?, photo = ? WHERE id = ? AND club_name = ?",
+            (player_name, amount, memo, new_photo, sponsor_id, club_name))
+        if old and old['photo']:
+            _remove_receipt_file(old['photo'])
+    else:
+        conn.execute(
+            "UPDATE club_sponsorships SET player_name = ?, amount = ?, memo = ? WHERE id = ? AND club_name = ?",
+            (player_name, amount, memo, sponsor_id, club_name))
+    conn.commit()
+    conn.close()
+    return jsonify({"status": "ok"})

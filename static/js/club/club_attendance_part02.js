@@ -46,8 +46,8 @@ function bulkUpdateAttendanceFee(clubName, isPaid, paymentMethod = 'cash') {
     const st = getClubAttendanceState(clubName);
     const todayStr = getTodayDatePrefix();
     const targetDate = st.selectedDate || todayStr;
-    if (!getDateRegularMeetingFlag(clubName, targetDate)) {
-        return alert('일반모임에서는 회비를 걷지 않습니다.');
+    if (!getDateFeeCollectFlag(clubName, targetDate)) {
+        return alert('이 날짜는 회비 징수가 꺼져 있습니다. 상단에서 [💰 오늘 회비 걷음]을 먼저 켜 주세요.');
     }
     const attendees = st.dailyRecords[targetDate] || [];
     if (attendees.length === 0) return alert(`[${targetDate}]에 등록된 인원이 없습니다.`);
@@ -88,7 +88,8 @@ function buildAttendanceCalendarHtml(clubName, st) {
         const dateKey = `${monthStr}-${String(day).padStart(2, '0')}`;
         const isRegDay = getDateRegularMeetingFlag(clubName, dateKey);
         const dayNote = getDateMeetingNote(clubName, dateKey);
-        const dayFeeOn = feeOn && isRegDay;
+        const dayReview = (st.dailyMeetingReviews || {})[dateKey] || '';
+        const dayFeeOn = feeOn && getDateFeeCollectFlag(clubName, dateKey);
         const attendees = st.dailyRecords[dateKey] || [], dayMap = st.dailyDetails[dateKey] || {}, cnt = attendees.length;
         let dayPeople = 0, dayAtt = 0, dayPlan = 0, dayPaid = 0, daySum = 0;
         if (cnt > 0) {
@@ -113,7 +114,14 @@ function buildAttendanceCalendarHtml(clubName, st) {
             ? '2px solid #ffeb3b'
             : (isToday ? '1.5px solid #38bdf8' : (cnt > 0 ? (isOnlyPlanned ? '1px solid #581c87' : '1px solid #1f4d36') : (dayNote ? '1px solid #a16207' : (isRegDay && feeOn ? '1px dashed #6b5b1e' : '1px solid #262c36'))));
 
-        const tooltipAttr = escapeHtmlAttr(dayNote ? `[${dateKey}] ${dayNote}` : dateKey);
+        const daySponsors = (st.dailySponsorships || {})[dateKey] || [];
+        const tooltipAttr = escapeHtmlAttr(`[${dateKey}]${dayNote ? ' ' + dayNote : ''}${dayReview.trim() ? ' 📖후기 있음' : ''}${daySponsors.length ? ' 🎁후원 ' + daySponsors.length + '건' : ''}`);
+        const reviewTagHtml = dayReview.trim()
+            ? `<div style="margin-top:2px; padding:1px 3px; background:rgba(125,211,252,0.16); border:1px solid rgba(125,211,252,0.42); border-radius:4px; color:#7dd3fc; font-size:0.65em; font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; box-sizing:border-box;">📖 후기</div>`
+            : '';
+        const sponsorTagHtml = daySponsors.length
+            ? `<div style="margin-top:2px; padding:1px 3px; background:rgba(253,224,71,0.16); border:1px solid rgba(253,224,71,0.42); border-radius:4px; color:#fde047; font-size:0.65em; font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; box-sizing:border-box;">🎁 후원</div>`
+            : '';
         const noteTagHtml = dayNote
             ? `<div style="margin-top:2px; padding:1px 3px; background:rgba(251,191,36,0.16); border:1px solid rgba(251,191,36,0.42); border-radius:4px; color:#fde047; font-size:0.65em; font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; box-sizing:border-box;">${escapeHtmlAttr(dayNote)}</div>`
             : '';
@@ -126,6 +134,8 @@ function buildAttendanceCalendarHtml(clubName, st) {
                     ${isToday ? '<span style="font-size:0.65em; color:#38bdf8; font-weight:bold;">오늘</span>' : (isRegDay && feeOn ? '<span style="font-size:0.62em; color:#ffeb3b; font-weight:bold;">정기</span>' : (dayNote ? '<span style="font-size:0.62em; color:#fde047;">📝</span>' : ''))}
                 </div>
                 ${noteTagHtml}
+                ${reviewTagHtml}
+                ${sponsorTagHtml}
                 <div style="min-width:0;">
                     ${cnt > 0 ? `<div style="margin-top:2px; background:${isOnlyPlanned ? '#a855f7' : '#00e676'}; color:${isOnlyPlanned ? '#fff' : '#000'}; font-size:0.69em; font-weight:bold; border-radius:10px; padding:1px 4px; display:inline-block;">${badgeText}</div>` : (dayNote ? '' : '<div style="margin-top:3px; font-size:0.68em; color:#475569;">-</div>')}
                     ${dayFeeOn && cnt > 0 && daySum > 0 ? `<div style="font-size:0.65em; color:#ffeb3b; margin-top:1px;">${(daySum / 10000).toFixed(daySum % 10000 === 0 ? 0 : 1)}만</div>` : ''}
