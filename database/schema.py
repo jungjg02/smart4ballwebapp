@@ -333,6 +333,7 @@ def create_schema(cursor):
     ''')
     _safe_add_columns(cursor, 'club_sponsorships', [
         ("photo", "TEXT NOT NULL DEFAULT ''"),
+        ("photos", "TEXT NOT NULL DEFAULT ''"),
     ])
 
     cursor.execute('''

@@ -515,14 +515,22 @@ def get_club_fee_settlement(club_name):
     sponsorships = []
     try:
         for r in conn.execute('''
-            SELECT id, sponsor_date, player_name, amount, memo, COALESCE(photo, '') AS photo
+            SELECT id, sponsor_date, player_name, amount, memo, COALESCE(photo, '') AS photo, COALESCE(photos, '') AS photos
             FROM club_sponsorships
             WHERE club_name = ? AND sponsor_date >= ? AND sponsor_date <= ?
             ORDER BY sponsor_date, id
         ''', (club_name, start_date, end_date)).fetchall():
+            import json as _json
+            try:
+                _files = [str(x) for x in _json.loads(r['photos'] or '[]') if x]
+            except Exception:
+                _files = []
+            if r['photo'] and r['photo'] not in _files:
+                _files.insert(0, r['photo'])
+            _urls = [_build_signed_receipt_url(pf, club_name) for pf in _files]
             sponsorships.append({"id": r['id'], "date": r['sponsor_date'], "player_name": r['player_name'],
                                  "amount": int(r['amount'] or 0), "memo": r['memo'] or '',
-                                 "photo_url": _build_signed_receipt_url(r['photo'], club_name) if r['photo'] else ''})
+                                 "photo_url": _urls[0] if _urls else '', "photo_urls": _urls})
     except Exception:
         sponsorships = []
     sponsorship_total = sum(s['amount'] for s in sponsorships)

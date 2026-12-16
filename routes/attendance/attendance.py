@@ -133,21 +133,22 @@ def get_club_attendance(club_name):
     daily_sponsorships = {}
     try:
         for r in conn.execute('''
-            SELECT id, sponsor_date, player_name, amount, memo, COALESCE(photo, '') AS photo
+            SELECT id, sponsor_date, player_name, amount, memo, COALESCE(photo, '') AS photo, COALESCE(photos, '') AS photos
             FROM club_sponsorships
             WHERE club_name = ? AND sponsor_date LIKE ?
             ORDER BY sponsor_date, id
         ''', (club_name, f"{target_month}%")).fetchall():
-            photo_file = r['photo'] or ''
-            photo_url = ''
-            if photo_file:
+            photo_files = _sponsor_photo_list(r['photo'], r['photos'])
+            photo_urls = []
+            for pf in photo_files:
                 try:
                     from routes.fee_ledger.receipt import _build_signed_receipt_url
-                    photo_url = _build_signed_receipt_url(photo_file, club_name)
+                    photo_urls.append(_build_signed_receipt_url(pf, club_name))
                 except Exception:
-                    photo_url = ''
+                    pass
             item = {"id": r['id'], "date": r['sponsor_date'], "player_name": r['player_name'],
-                    "amount": int(r['amount'] or 0), "memo": r['memo'] or '', "photo_url": photo_url}
+                    "amount": int(r['amount'] or 0), "memo": r['memo'] or '',
+                    "photo_url": photo_urls[0] if photo_urls else '', "photo_urls": photo_urls}
             sponsorships.append(item)
             daily_sponsorships.setdefault(r['sponsor_date'], []).append(item)
     except Exception:
@@ -539,6 +540,20 @@ def toggle_club_fee_collect():
     })
 
 
+def _sponsor_photo_list(photo, photos):
+    import json as _json
+    files = []
+    try:
+        parsed = _json.loads(photos or '[]')
+        if isinstance(parsed, list):
+            files = [str(x) for x in parsed if x]
+    except Exception:
+        files = []
+    if photo and photo not in files:
+        files.insert(0, photo)
+    return files
+
+
 @club_bp.route('/api/clubs/attendance/sponsorship', methods=['POST'])
 @club_or_admin_required
 def add_club_sponsorship():
@@ -570,21 +585,27 @@ def add_club_sponsorship():
             created_at TEXT NOT NULL DEFAULT ''
         )
     ''')
-    try:
-        conn.execute("ALTER TABLE club_sponsorships ADD COLUMN photo TEXT NOT NULL DEFAULT ''")
-    except Exception:
-        pass
-    photo_file = ''
-    upload = request.files.get('photo') if request.files else None
-    if upload and getattr(upload, 'filename', ''):
+    for _col in ('photo', 'photos'):
         try:
-            photo_file = _save_receipt_file(upload)
-        except ValueError as e:
-            conn.close()
-            return jsonify({"status": "error", "message": str(e)}), 400
+            conn.execute(f"ALTER TABLE club_sponsorships ADD COLUMN {_col} TEXT NOT NULL DEFAULT ''")
+        except Exception:
+            pass
+    import json as _json
+    photo_files = []
+    uploads = request.files.getlist('photo') if request.files else []
+    for upload in uploads:
+        if upload and getattr(upload, 'filename', ''):
+            try:
+                photo_files.append(_save_receipt_file(upload))
+            except ValueError as e:
+                for pf in photo_files:
+                    _remove_receipt_file(pf)
+                conn.close()
+                return jsonify({"status": "error", "message": str(e)}), 400
     cur = conn.execute(
-        "INSERT INTO club_sponsorships (club_name, sponsor_date, player_name, amount, memo, photo, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (club_name, sponsor_date, player_name, amount, memo, photo_file, _now_kst_str()))
+        "INSERT INTO club_sponsorships (club_name, sponsor_date, player_name, amount, memo, photo, photos, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (club_name, sponsor_date, player_name, amount, memo,
+         photo_files[0] if photo_files else '', _json.dumps(photo_files), _now_kst_str()))
     conn.commit()
     conn.close()
     return jsonify({"status": "ok", "id": cur.lastrowid})
@@ -605,11 +626,12 @@ def delete_club_sponsorship():
     if not is_authorized_for_club(club_name):
         return jsonify({"status": "error", "message": "본인 소속 동호회의 후원만 삭제할 수 있습니다."}), 403
     conn = get_db_connection()
-    old = conn.execute("SELECT COALESCE(photo, '') AS photo FROM club_sponsorships WHERE id = ? AND club_name = ?",
+    old = conn.execute("SELECT COALESCE(photo, '') AS photo, COALESCE(photos, '') AS photos FROM club_sponsorships WHERE id = ? AND club_name = ?",
                        (sponsor_id, club_name)).fetchone()
     conn.execute("DELETE FROM club_sponsorships WHERE id = ? AND club_name = ?", (sponsor_id, club_name))
-    if old and old['photo']:
-        _remove_receipt_file(old['photo'])
+    if old:
+        for pf in _sponsor_photo_list(old['photo'], old['photos']):
+            _remove_receipt_file(pf)
     conn.commit()
     conn.close()
     return jsonify({"status": "ok"})
@@ -634,20 +656,32 @@ def update_club_sponsorship():
     if not is_authorized_for_club(club_name):
         return jsonify({"status": "error", "message": "본인 소속 동호회의 후원만 수정할 수 있습니다."}), 403
     conn = get_db_connection()
-    upload = request.files.get('photo') if request.files else None
-    if upload and getattr(upload, 'filename', ''):
+    for _col in ('photo', 'photos'):
         try:
-            new_photo = _save_receipt_file(upload)
+            conn.execute(f"ALTER TABLE club_sponsorships ADD COLUMN {_col} TEXT NOT NULL DEFAULT ''")
+        except Exception:
+            pass
+    import json as _json
+    uploads = [u for u in (request.files.getlist('photo') if request.files else [])
+               if u and getattr(u, 'filename', '')]
+    if uploads:
+        new_photos = []
+        try:
+            for upload in uploads:
+                new_photos.append(_save_receipt_file(upload))
         except ValueError as e:
+            for pf in new_photos:
+                _remove_receipt_file(pf)
             conn.close()
             return jsonify({"status": "error", "message": str(e)}), 400
-        old = conn.execute("SELECT COALESCE(photo, '') AS photo FROM club_sponsorships WHERE id = ? AND club_name = ?",
+        old = conn.execute("SELECT COALESCE(photo, '') AS photo, COALESCE(photos, '') AS photos FROM club_sponsorships WHERE id = ? AND club_name = ?",
                            (sponsor_id, club_name)).fetchone()
         conn.execute(
-            "UPDATE club_sponsorships SET player_name = ?, amount = ?, memo = ?, photo = ? WHERE id = ? AND club_name = ?",
-            (player_name, amount, memo, new_photo, sponsor_id, club_name))
-        if old and old['photo']:
-            _remove_receipt_file(old['photo'])
+            "UPDATE club_sponsorships SET player_name = ?, amount = ?, memo = ?, photo = ?, photos = ? WHERE id = ? AND club_name = ?",
+            (player_name, amount, memo, new_photos[0], _json.dumps(new_photos), sponsor_id, club_name))
+        if old:
+            for pf in _sponsor_photo_list(old['photo'], old['photos']):
+                _remove_receipt_file(pf)
     else:
         conn.execute(
             "UPDATE club_sponsorships SET player_name = ?, amount = ?, memo = ? WHERE id = ? AND club_name = ?",

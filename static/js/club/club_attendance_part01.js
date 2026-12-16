@@ -312,7 +312,7 @@ function addClubSponsorship(clubName) {
     const memo = (document.getElementById(`sponsorMemoInput_${clubId}`)?.value || '').trim();
     if (!name) return alert('후원자명을 입력해 주세요.');
     const editId = Number(document.getElementById(`sponsorEditId_${clubId}`)?.value || 0);
-    const photoFile = document.getElementById(`sponsorPhotoInput_${clubId}`)?.files?.[0];
+    const photoFiles = document.getElementById(`sponsorPhotoInput_${clubId}`)?.files || [];
     const fd = new FormData();
     fd.append('club_name', clubName);
     fd.append('attendance_date', targetDate);
@@ -320,7 +320,7 @@ function addClubSponsorship(clubName) {
     fd.append('amount', amount);
     fd.append('memo', memo);
     if (editId) fd.append('id', editId);
-    if (photoFile) fd.append('photo', photoFile);
+    for (const pf of photoFiles) fd.append('photo', pf);
     const saveBtn = document.getElementById(`sponsorSaveBtn_${clubId}`);
     const origBtnText = saveBtn ? saveBtn.textContent : '';
     if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '⏳ 저장 중...'; }

@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from database import resolve_player_id
 
 KST = timezone(timedelta(hours=9))
-ALLOWED_RECEIPT_EXTS = {'.jpg', '.jpeg', '.png', '.gif', '.webp', '.heic', '.heif', '.bmp'}
+ALLOWED_RECEIPT_EXTS = {'.jpg', '.jpeg', '.jfif', '.png', '.gif', '.webp', '.heic', '.heif', '.bmp'}
 VALID_LEDGER_PAYMENT_METHODS = ('transfer', 'card', 'cash')
 VALID_LEDGER_EXPENSE_CATEGORIES = (
     '구장비',
@@ -97,7 +97,7 @@ def _save_receipt_file(file_storage):
     if not ext:
         ext = '.jpg'
     if ext not in ALLOWED_RECEIPT_EXTS:
-        raise ValueError("지원하지 않는 이미지 형식입니다. (JPG, PNG, WEBP, GIF, HEIC 가능)")
+        raise ValueError("지원하지 않는 이미지 형식입니다. (JPG, JFIF, PNG, WEBP, GIF, HEIC 가능)")
 
     ts_prefix = _now_kst().strftime('%Y%m%d_%H%M%S')
     unique_tag = uuid.uuid4().hex[:8]
