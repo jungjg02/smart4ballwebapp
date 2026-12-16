@@ -7,13 +7,13 @@
   <button type="button" class="btn btn-sm btn-outline-primary" onclick="open_app()">새 탭으로 열기</button>
   <button type="button" class="btn btn-sm btn-outline-secondary" onclick="reload_frame()">새로고침</button>
 </div>
-<div id="https_notice" style="display:none; margin-bottom:8px;">
-  https로 접속 중이라 화면 안에 http 웹앱을 띄울 수 없습니다. 새 탭으로 열어 주세요.
-</div>
 <iframe id="app_frame" style="width:100%; height:calc(100vh - 160px); border:1px solid #ccc;"></iframe>
 
 <script type="text/javascript">
 function app_url() {
+  if (window.location.protocol === 'https:') {
+    return 'https://4ball.jungjg.dedyn.io/';
+  }
   return 'http://' + window.location.hostname + ':8723/';
 }
 function open_app() {
@@ -23,12 +23,7 @@ function reload_frame() {
   document.getElementById('app_frame').src = app_url();
 }
 $(document).ready(function() {
-  if (window.location.protocol === 'https:') {
-    document.getElementById('https_notice').style.display = 'block';
-    document.getElementById('app_frame').style.display = 'none';
-  } else {
-    reload_frame();
-  }
+  reload_frame();
 });
 </script>
 {% endblock %}
