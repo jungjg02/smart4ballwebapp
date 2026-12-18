@@ -12,6 +12,7 @@ import os
 import sys
 import random
 import argparse
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from datetime import datetime, timedelta
 from database import get_db_connection, init_db
 from services.match_service import save_detailed_match_record
