@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>연습 카운터</title>
+<style>
+  body{background:#0e1319;color:#eee;font-family:'Malgun Gothic',sans-serif;margin:0;padding:20px;text-align:center}
+  h1{color:#00e676}
+  .big{font-size:6em;font-weight:900;line-height:1.1}
+  .sub{color:#9fd8ff;font-size:1.2em}
+  button{font-size:1.3em;font-weight:bold;border:none;border-radius:12px;padding:18px 30px;margin:8px;cursor:pointer}
+  .plus{background:#00e676;color:#000}
+  .minus{background:#37474f;color:#fff}
+  .turn{background:#2196F3;color:#fff}
+  .reset{background:#f44336;color:#fff;font-size:1em;padding:12px 20px}
+  .stats{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+  .stat{background:#181c20;border:1px solid #333;border-radius:10px;padding:14px 22px;min-width:110px}
+  .stat b{display:block;font-size:1.7em;color:#ffdf33}
+  a{color:#38bdf8}
+</style>
+</head>
+<body>
+<h1>🎯 연습 카운터</h1>
+<div class="sub"><span id="inning">1</span>이닝 · 이번 이닝 <span id="run">0</span>점</div>
+<div class="big" id="total">0</div>
+<div>
+  <button class="minus" onclick="add(-1)">−1</button>
+  <button class="plus" onclick="add(1)">+1 득점</button>
+  <button class="plus" onclick="add(2)">+2</button>
+</div>
+<div>
+  <button class="turn" onclick="nextInning()">이닝 종료 (공타 포함)</button>
+</div>
+<div class="stats">
+  <div class="stat">에버<b id="avg">0.000</b></div>
+  <div class="stat">하이런<b id="hr">0</b></div>
+  <div class="stat">공타<b id="blank">0</b></div>
+  <div class="stat">공타율<b id="blankRate">0%</b></div>
+</div>
+<p><button class="reset" onclick="resetAll()">처음부터 다시</button></p>
+<p><a href="/extras">← 부가기능으로</a></p>
+<script>
+// 혼자 연습용 단순 카운터. 기록은 이 기기에만 저장되고 서버 전적에는 들어가지 않습니다.
+let st = JSON.parse(localStorage.getItem('practice_counter') || 'null') ||
+  {inning:1, run:0, total:0, hr:0, blanks:0, doneInnings:0};
+function save(){ localStorage.setItem('practice_counter', JSON.stringify(st)); }
+function render(){
+  document.getElementById('inning').textContent = st.inning;
+  document.getElementById('run').textContent = st.run;
+  document.getElementById('total').textContent = st.total;
+  document.getElementById('hr').textContent = st.hr;
+  document.getElementById('blank').textContent = st.blanks;
+  const inn = Math.max(1, st.doneInnings + (st.run>0?1:0));
+  document.getElementById('avg').textContent = (st.total/inn).toFixed(3);
+  document.getElementById('blankRate').textContent =
+    st.doneInnings ? Math.round(st.blanks/st.doneInnings*100)+'%' : '0%';
+}
+function add(n){
+  if (n<0 && st.run<=0) return;
+  st.run = Math.max(0, st.run+n);
+  st.total = Math.max(0, st.total+n);
+  st.hr = Math.max(st.hr, st.run);
+  save(); render();
+}
+function nextInning(){
+  if (st.run===0) st.blanks++;
+  st.doneInnings++;
+  st.inning++;
+  st.run=0;
+  save(); render();
+}
+function resetAll(){
+  if (!confirm('연습 기록을 처음부터 다시 시작할까요?')) return;
+  st = {inning:1, run:0, total:0, hr:0, blanks:0, doneInnings:0};
+  save(); render();
+}
+render();
+</script>
+</body>
+</html>

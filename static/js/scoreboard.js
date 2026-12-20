@@ -117,6 +117,11 @@ function renderScorecardCanvas(data) {
         H = 850;
         summaryY = 550;
         boxW = 280;
+    } else if (pCount >= 5) {
+        W = 1000;
+        H = 1270;
+        summaryY = 930;
+        boxW = 280;
     } else if (pCount >= 4) {
         W = 700;
         H = 1270;
@@ -256,6 +261,12 @@ function renderScorecardCanvas(data) {
         ctx.textAlign = 'center';
         ctx.fillText('VS', 340, 350);
         ctx.fillText('VS', 660, 350);
+    } else if (pCount >= 5) {
+        players.slice(0, 6).forEach((pl, idx) => {
+            const col = idx % 3;
+            const row = Math.floor(idx / 3);
+            drawPlayerBox(pl, 40 + col * 320, 165 + row * 380, boxW, boxH, idx % 2 === 0, idx + 1);
+        });
     } else {
         drawPlayerBox(players[0], 40, 165, boxW, boxH, true, 1);
         drawPlayerBox(players[1], 370, 165, boxW, boxH, false, 2);

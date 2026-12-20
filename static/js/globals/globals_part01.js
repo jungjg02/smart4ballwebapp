@@ -94,6 +94,8 @@ const BUILTIN_GAME_RULES = [
     { value: '2p_4ball_100', label: '개인전 2인 4구 100알치기', player_count: 2, c3_count: 1, bank_count: 0, isCustom: false },
     { value: '3p_4ball_1cushion', label: '개인전 3인 4구', player_count: 3, c3_count: 1, bank_count: 0, isCustom: false },
     { value: '4p_3ball_1cushion', label: '개인전 4인 4구', player_count: 4, c3_count: 1, bank_count: 0, isCustom: false },
+    { value: '5p_4ball_1cushion', label: '개인전 5인 4구', player_count: 5, c3_count: 1, bank_count: 0, isCustom: false },
+    { value: '6p_4ball_1cushion', label: '개인전 6인 4구', player_count: 6, c3_count: 1, bank_count: 0, isCustom: false },
     { value: 'team_2v2_special', label: '팀전 2대2 특수전', player_count: 4, c3_count: 2, bank_count: 1, isCustom: false }
 ];
 

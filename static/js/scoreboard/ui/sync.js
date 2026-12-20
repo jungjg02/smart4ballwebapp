@@ -46,6 +46,7 @@ function getShortRuleTitle(rule, playerCount) {
     }
     if (rule === '2p_4ball_100') return '4구 2인 40분 100알';
     if (rule === 'team_2v2_special') return '팀전 4구 (2:2)';
+    if (playerCount >= 5) return `4구 ${playerCount}인`;
     if (rule === '4p_3ball_1cushion' || playerCount === 4) return '4구 4인';
     if (rule === '3p_4ball_1cushion' || playerCount === 3) return '4구 3인';
     return '4구 2인';

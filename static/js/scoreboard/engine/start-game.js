@@ -114,7 +114,9 @@ function startClubManualGame(clubName, tableNo, ruleOverride, reqCount, timerOve
 
     const fallbackCount = customRuleCfg
         ? (parseInt(customRuleCfg.player_count, 10) || 2)
-        : (rule === 'team_2v2_special' || rule === '4p_3ball_1cushion' ? 4 : (rule === '3p_4ball_1cushion' ? 3 : 2));
+        : (rule === '6p_4ball_1cushion' ? 6 : (rule === '5p_4ball_1cushion' ? 5
+            : (rule === 'team_2v2_special' || rule === '4p_3ball_1cushion' ? 4
+            : (rule === '3p_4ball_1cushion' ? 3 : 2))));
     const count = (typeof getRequiredPlayerCount === 'function') ? getRequiredPlayerCount(rule) : (reqCount || fallbackCount);
 
     if (typeof shotClockLimit !== 'undefined') {

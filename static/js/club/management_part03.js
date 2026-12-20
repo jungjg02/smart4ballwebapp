@@ -251,6 +251,8 @@ function renderTableUsers(users) {
         '2p_4ball_100': '2인 4구 100알',
         '3p_4ball_1cushion': '3인 4구',
         '4p_3ball_1cushion': '4인 4구',
+        '5p_4ball_1cushion': '5인 4구',
+        '6p_4ball_1cushion': '6인 4구',
         'team_2v2_special': '팀전 2v2'
     };
 

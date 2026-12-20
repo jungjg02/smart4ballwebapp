@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>경기 기록 #{{ history_id }}</title>
+<style>
+  body{background:#0e1319;color:#eee;font-family:'Malgun Gothic',sans-serif;margin:0;padding:20px;text-align:center}
+  h1{color:#00e676;font-size:1.3em}
+  .card{background:#181c20;border:1px solid #333;border-radius:10px;padding:18px;margin:14px auto;max-width:640px}
+  .score{font-size:2.6em;font-weight:900}
+  .names{font-size:1.3em;font-weight:bold}
+  table{margin:10px auto;border-collapse:collapse;font-size:.92em}
+  td,th{border:1px solid #2a2f36;padding:5px 9px}
+  .note{color:#aaa;font-size:.9em;line-height:1.5;word-break:break-all}
+  img.qr{background:#fff;padding:8px;border-radius:8px}
+</style>
+</head>
+<body>
+<h1>🏆 경기 기록</h1>
+<div class="card" id="box">불러오는 중…</div>
+<div class="card">
+  <img class="qr" id="qrImg" width="180" height="180" alt="QR 코드">
+  <p class="note">이 QR을 스캔하면 이 기록 페이지를 볼 수 있습니다.<br><span id="pageUrl"></span></p>
+</div>
+<script>
+const ID = {{ history_id }};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+document.getElementById('pageUrl').textContent = location.href;
+document.getElementById('qrImg').src =
+  'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(location.href);
+function inningTable(a, b, na, nb){
+  const n = Math.max(a.length, b.length);
+  if (!n) return '';
+  let head='<tr><th>이닝</th>', ra=`<tr><td>${esc(na)}</td>`, rb=`<tr><td>${esc(nb)}</td>`;
+  for (let i=0;i<n;i++){
+    head+=`<th>${i+1}</th>`;
+    ra+=`<td>${a[i]==null?'-':a[i]}</td>`;
+    rb+=`<td>${b[i]==null?'-':b[i]}</td>`;
+  }
+  return `<table>${head}</tr>${ra}</tr>${rb}</tr></table>`;
+}
+async function load(){
+  const box=document.getElementById('box');
+  try{
+    const r=await fetch('/api/extras/record/'+ID+'?t='+Date.now(),{cache:'no-store'});
+    const d=await r.json();
+    if (d.status!=='ok'){ box.textContent=d.message||'기록을 찾을 수 없습니다.'; return; }
+    const m=d.record;
+    const inn=Math.max(1,m.innings||1);
+    let html=`<p class="note">${esc(m.club_name)} · ${esc(String(m.played_at||'').slice(0,16))} · ${inn}이닝</p>
+      <div class="names">${esc(m.p1_name)} vs ${esc(m.p2_name)}</div>
+      <div class="score">${m.score1} : ${m.score2}</div>
+      <p>승자 <b style="color:#ffdf33">${esc(m.winner||'무승부')}</b> ·
+      에버 ${(m.score1/inn).toFixed(3)} / ${(m.score2/inn).toFixed(3)} ·
+      하이런 ${m.p1_highrun} / ${m.p2_highrun}</p>` +
+      inningTable(m.p1_innings||[], m.p2_innings||[], m.p1_name, m.p2_name);
+    if (m.extra_players && m.extra_players.length){
+      html += '<p class="note">함께 경기한 선수: ' +
+        m.extra_players.map(p=>`${esc(p.name)} ${p.score}점`).join(' · ') + '</p>';
+    }
+    box.innerHTML=html;
+  }catch(e){ box.textContent='기록을 불러오지 못했습니다.'; }
+}
+load();
+</script>
+</body>
+</html>

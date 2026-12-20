@@ -1,0 +1,379 @@
+# routes/extras_routes.py
+# -*- coding: utf-8 -*-
+"""부가 기능 라우트 (2026-12-20 추가)
+
+- 한 줄 방송 오버레이(/overlay/<club>) : OBS 브라우저 소스용 투명 배경
+- 명예의 전당(/hall/<club>) : 일/월/년/전체 에버·하이런·다승·승률 순위
+- 상대 전적(/versus/<club>) : 맞대결 전적 + 평소 에버 대비 변화량
+- 경기 기록 공유(/record/<id>) : 기록 열람 페이지 + QR
+- 연습 카운터(/practice)
+- 부가기능 허브(/extras) : 위 기능 입구 + 점수판 배경색/상단 문구 설정
+
+기존 테이블만 읽는다. 경기 데이터는 변경하지 않는다.
+"""
+
+import json
+from datetime import datetime
+
+from flask import Blueprint, jsonify, render_template, request
+
+from database import get_db_connection
+
+try:
+    from routes.auth_routes import get_request_auth_context, is_authorized_for_club
+except ImportError:  # pragma: no cover
+    from auth_routes import get_request_auth_context, is_authorized_for_club
+
+extras_bp = Blueprint('extras_bp', __name__)
+
+
+def _club_scope_error(club_name):
+    """동호회 전용 운영자가 타 동호회를 조회하면 차단 (기존 tv_board와 같은 규칙)."""
+    ctx = get_request_auth_context()
+    if ctx.get('valid') and ctx.get('role') == 'club_admin' and not is_authorized_for_club(club_name):
+        return jsonify({"status": "error", "message": "타 동호회 정보에는 접근할 수 없습니다."}), 403
+    return None
+
+
+def _parse_innings(raw):
+    try:
+        arr = json.loads(raw or '[]')
+        return [int(x or 0) for x in arr] if isinstance(arr, list) else []
+    except (ValueError, TypeError):
+        return []
+
+
+def _player_rows(conn, club_name, period='all', target=''):
+    """선수별 경기 행 목록을 만든다.
+
+    match_detailed_history 기준. 2인전은 p1/p2 양쪽, 다인전 자식 행
+    (match_id IS NULL, parent_match_id 있음)은 p1만 본인 기록이다.
+    반환: {name: [ {score, innings, highrun, blank_rate, perfect, win, played_at, opp} ]}
+    """
+    query = """
+        SELECT match_id, parent_match_id, p1_name, p2_name, score1, score2,
+               innings, winner, p1_highrun, p2_highrun,
+               p1_blank_rate, p2_blank_rate, p1_innings_json, p2_innings_json,
+               played_at
+        FROM match_detailed_history
+        WHERE club_name = ?
+    """
+    params = [club_name]
+    if period == 'day' and target:
+        query += " AND played_at LIKE ?"
+        params.append(f"{target[:10]}%")
+    elif period == 'month' and target:
+        query += " AND played_at LIKE ?"
+        params.append(f"{target[:7]}%")
+    elif period == 'year' and target:
+        query += " AND played_at LIKE ?"
+        params.append(f"{target[:4]}%")
+    query += " ORDER BY played_at ASC, id ASC"
+
+    by_player = {}
+    for r in conn.execute(query, params).fetchall():
+        winner = (r['winner'] or '').strip()
+        is_child = r['match_id'] is None and r['parent_match_id'] is not None
+        sides = [(r['p1_name'], r['score1'], r['p1_highrun'], r['p1_blank_rate'],
+                  r['p1_innings_json'], r['p2_name'])]
+        if not is_child:
+            sides.append((r['p2_name'], r['score2'], r['p2_highrun'], r['p2_blank_rate'],
+                          r['p2_innings_json'], r['p1_name']))
+        for name, score, hr, blank, inns_json, opp in sides:
+            nm = (name or '').strip()
+            if not nm:
+                continue
+            inns_arr = _parse_innings(inns_json)
+            # 퍼펙트큐: 기록된 이닝이 있고 공타(0점 이닝)가 하나도 없는 경기
+            perfect = bool(inns_arr) and all(x > 0 for x in inns_arr)
+            by_player.setdefault(nm, []).append({
+                "score": int(score or 0),
+                "innings": max(1, int(r['innings'] or 1)),
+                "highrun": int(hr or 0),
+                "blank_rate": float(blank or 0),
+                "perfect": perfect,
+                "win": bool(winner) and winner == nm,
+                "draw": not winner or winner == '무승부',
+                "played_at": str(r['played_at'] or ''),
+                "opp": (opp or '').strip(),
+            })
+    return by_player
+
+
+def _summarize(rows):
+    matches = len(rows)
+    total_score = sum(x['score'] for x in rows)
+    total_innings = sum(x['innings'] for x in rows)
+    wins = sum(1 for x in rows if x['win'])
+    return {
+        "matches": matches,
+        "wins": wins,
+        "losses": sum(1 for x in rows if not x['win'] and not x['draw']),
+        "draws": sum(1 for x in rows if x['draw']),
+        "avg": round(total_score / total_innings, 3) if total_innings else 0,
+        "max_highrun": max([x['highrun'] for x in rows], default=0),
+        "win_rate": round(wins / matches * 100, 1) if matches else 0,
+        "blank_rate": round(sum(x['blank_rate'] for x in rows) / matches, 1) if matches else 0,
+        "perfect_rate": round(sum(1 for x in rows if x['perfect']) / matches * 100, 1) if matches else 0,
+    }
+
+
+def _recent_form(rows, n=5):
+    recent = rows[-n:]
+    form = ''.join('승' if x['win'] else ('무' if x['draw'] else '패') for x in recent)
+    streak = 0
+    for x in reversed(rows):
+        if x['win']:
+            streak += 1
+        else:
+            break
+    if streak >= 3:
+        cheer = f"{streak}연승 중입니다. 기세가 좋습니다."
+    elif recent and all(x['win'] for x in recent) and len(recent) >= 2:
+        cheer = f"최근 {len(recent)}경기 전승입니다."
+    elif recent and sum(1 for x in recent if x['win']) >= 3:
+        cheer = "최근 흐름이 좋습니다."
+    elif recent and not any(x['win'] for x in recent):
+        cheer = "다음 경기에서 반등을 노려보세요."
+    else:
+        cheer = "꾸준히 경기 중입니다."
+    return {"form": form, "win_streak": streak, "cheer": cheer}
+
+
+# =========================================================================
+# 페이지
+# =========================================================================
+
+@extras_bp.route('/extras')
+def extras_hub():
+    return render_template('extras_hub.html')
+
+
+@extras_bp.route('/overlay/<club_name>')
+def overlay_page(club_name):
+    return render_template('extras_overlay.html', club_name=club_name)
+
+
+@extras_bp.route('/hall/<club_name>')
+def hall_page(club_name):
+    return render_template('extras_hall.html', club_name=club_name)
+
+
+@extras_bp.route('/versus/<club_name>')
+def versus_page(club_name):
+    return render_template('extras_versus.html', club_name=club_name)
+
+
+@extras_bp.route('/record/<int:history_id>')
+def record_page(history_id):
+    return render_template('extras_record.html', history_id=history_id)
+
+
+@extras_bp.route('/practice')
+def practice_page():
+    return render_template('extras_practice.html')
+
+
+# =========================================================================
+# API
+# =========================================================================
+
+@extras_bp.route('/api/extras/live/<club_name>', methods=['GET'])
+def extras_live(club_name):
+    """방송 오버레이용 실시간 경기 상태 (club_live_tables 재사용)."""
+    err = _club_scope_error(club_name)
+    if err:
+        return err
+    conn = get_db_connection()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM club_live_tables WHERE club_name = ? AND status = 'playing' "
+            "ORDER BY table_no ASC",
+            (club_name,),
+        ).fetchall()
+    finally:
+        conn.close()
+
+    tables = []
+    for r in rows:
+        players = []
+        for i in range(1, 5):
+            name = (r[f'p{i}_name'] or '').strip()
+            if not name:
+                continue
+            players.append({
+                "name": name,
+                "score": int(r[f'p{i}_score'] or 0),
+                "target": int(r[f'p{i}_target'] or 0),
+                "avg": r[f'p{i}_avg'],
+                "hr": int(r[f'p{i}_hr'] or 0),
+                "attacking": int(r['turn'] or 1) == i,
+            })
+        tables.append({
+            "table_no": r['table_no'],
+            "inning": int(r['inning'] or 1),
+            "turn": int(r['turn'] or 1),
+            "game_rule": r['game_rule'] or '',
+            "players": players,
+        })
+    return jsonify({"status": "ok", "club_name": club_name, "tables": tables})
+
+
+@extras_bp.route('/api/extras/hall/<club_name>', methods=['GET'])
+def extras_hall(club_name):
+    """명예의 전당: 기간별 에버·하이런·다승·승률 순위."""
+    err = _club_scope_error(club_name)
+    if err:
+        return err
+    period = (request.args.get('period') or 'month').strip().lower()
+    if period not in ('day', 'month', 'year', 'all'):
+        period = 'month'
+    now = datetime.now()
+    default_target = {
+        'day': now.strftime('%Y-%m-%d'),
+        'month': now.strftime('%Y-%m'),
+        'year': now.strftime('%Y'),
+        'all': '',
+    }[period]
+    target = (request.args.get('target') or default_target).strip()
+
+    conn = get_db_connection()
+    try:
+        by_player = _player_rows(conn, club_name, period, target)
+    finally:
+        conn.close()
+
+    players = []
+    for name, rows in by_player.items():
+        s = _summarize(rows)
+        s['name'] = name
+        s.update(_recent_form(rows))
+        players.append(s)
+
+    def board(key, min_matches=1):
+        cand = [p for p in players if p['matches'] >= min_matches]
+        return sorted(cand, key=lambda p: (-p[key], -p['matches'], p['name']))[:10]
+
+    return jsonify({
+        "status": "ok",
+        "club_name": club_name,
+        "period": period,
+        "target": target,
+        "boards": {
+            "avg": board('avg'),
+            "highrun": board('max_highrun'),
+            "wins": board('wins'),
+            "win_rate": board('win_rate', min_matches=3),
+        },
+        "players": sorted(players, key=lambda p: (-p['matches'], p['name'])),
+    })
+
+
+@extras_bp.route('/api/extras/players/<club_name>', methods=['GET'])
+def extras_players(club_name):
+    err = _club_scope_error(club_name)
+    if err:
+        return err
+    conn = get_db_connection()
+    try:
+        rows = conn.execute(
+            "SELECT id, name, handicap FROM players WHERE club = ? "
+            "AND COALESCE(is_active, 1) = 1 ORDER BY name ASC",
+            (club_name,),
+        ).fetchall()
+        by_player = _player_rows(conn, club_name)
+    finally:
+        conn.close()
+    names = {r['name'] for r in rows} | set(by_player.keys())
+    return jsonify({
+        "status": "ok",
+        "players": [{"name": n} for n in sorted(names)],
+    })
+
+
+@extras_bp.route('/api/extras/versus/<club_name>', methods=['GET'])
+def extras_versus(club_name):
+    """상대 전적 상세: 맞대결 + 평소 에버 대비 변화량 + 최근 기세."""
+    err = _club_scope_error(club_name)
+    if err:
+        return err
+    p1 = (request.args.get('p1') or '').strip()
+    p2 = (request.args.get('p2') or '').strip()
+    if not p1 or not p2 or p1 == p2:
+        return jsonify({"status": "error", "message": "서로 다른 두 선수를 선택하세요."}), 400
+
+    conn = get_db_connection()
+    try:
+        by_player = _player_rows(conn, club_name)
+    finally:
+        conn.close()
+
+    def side(name, opp):
+        rows = by_player.get(name, [])
+        versus = [x for x in rows if x['opp'] == opp]
+        overall = _summarize(rows)
+        vs = _summarize(versus)
+        return {
+            "name": name,
+            "overall": overall,
+            "versus": vs,
+            "avg_delta": round(vs['avg'] - overall['avg'], 3) if versus else None,
+            **_recent_form(rows),
+            "recent_versus": [
+                {"played_at": x['played_at'][:16], "score": x['score'],
+                 "innings": x['innings'], "win": x['win'], "draw": x['draw']}
+                for x in versus[-10:]
+            ],
+        }
+
+    a, b = side(p1, p2), side(p2, p1)
+    return jsonify({
+        "status": "ok",
+        "club_name": club_name,
+        "p1": a,
+        "p2": b,
+        "meetings": a['versus']['matches'],
+    })
+
+
+@extras_bp.route('/api/extras/record/<int:history_id>', methods=['GET'])
+def extras_record(history_id):
+    """경기 기록 열람 (QR 공유 링크 대상)."""
+    conn = get_db_connection()
+    try:
+        row = conn.execute(
+            """
+            SELECT c.id, c.club_name, c.p1_name, c.p2_name, c.score1, c.score2,
+                   c.innings, c.winner, c.played_at,
+                   COALESCE(m.p1_highrun, 0) AS p1_highrun,
+                   COALESCE(m.p2_highrun, 0) AS p2_highrun,
+                   COALESCE(m.p1_innings_json, '[]') AS p1_innings_json,
+                   COALESCE(m.p2_innings_json, '[]') AS p2_innings_json,
+                   COALESCE(m.match_type, c.match_type, 'official') AS match_type
+            FROM club_match_history c
+            LEFT JOIN match_detailed_history m ON c.id = m.match_id
+            WHERE c.id = ?
+            """,
+            (history_id,),
+        ).fetchone()
+        if not row:
+            return jsonify({"status": "error", "message": "경기 기록을 찾을 수 없습니다."}), 404
+        children = conn.execute(
+            "SELECT p1_name, score1, innings, p1_highrun, p1_innings_json "
+            "FROM match_detailed_history WHERE parent_match_id = ? AND match_id IS NULL "
+            "ORDER BY score1 DESC",
+            (history_id,),
+        ).fetchall()
+    finally:
+        conn.close()
+
+    d = dict(row)
+    d['p1_innings'] = _parse_innings(d.pop('p1_innings_json'))
+    d['p2_innings'] = _parse_innings(d.pop('p2_innings_json'))
+    d['extra_players'] = [
+        {"name": c['p1_name'], "score": int(c['score1'] or 0),
+         "innings": int(c['innings'] or 0), "highrun": int(c['p1_highrun'] or 0),
+         "innings_breakdown": _parse_innings(c['p1_innings_json'])}
+        for c in children
+    ]
+    return jsonify({"status": "ok", "record": d})

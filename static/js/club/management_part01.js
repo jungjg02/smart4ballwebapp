@@ -74,10 +74,12 @@ function getRequiredPlayerCount(rule) {
         const customRule = getCustomGameRuleById(rule);
         if (customRule) {
             const cnt = parseInt(customRule.player_count, 10);
-            return (cnt >= 2 && cnt <= 4) ? cnt : 2;
+            return (cnt >= 2 && cnt <= 6) ? cnt : 2;
         }
     }
     if (rule === '3p_4ball_1cushion') return 3;
+    if (rule === '5p_4ball_1cushion') return 5;
+    if (rule === '6p_4ball_1cushion') return 6;
     if (rule === '4p_3ball_1cushion' || rule === 'team_2v2_special') return 4;
     return 2;
 }

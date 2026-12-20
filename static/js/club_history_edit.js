@@ -294,7 +294,8 @@ function buildAndOpenHistoryScorecardModal(m, clubName) {
         p1: playersArr[0],
         p2: playersArr[1],
         players: playersArr,
-        isHistoryView: true
+        isHistoryView: true,
+        historyId: m.id || null
     };
 
     if (typeof openScorecardModal === 'function') {

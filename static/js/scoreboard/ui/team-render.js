@@ -131,7 +131,19 @@ function buildProTeamCardHtml(teamArr, teamLabel, isTeamTurn, activePlayerNum, t
 function applyBoardGridColumnsByPosition(grid, isMultiRule, playerCount, controlPos) {
     if (!grid) return;
     if (isMultiRule) {
-        if (playerCount >= 4) {
+        if (playerCount >= 5) {
+            const panel = 'clamp(200px, 20%, 300px)';
+            const cols = `repeat(${playerCount}, minmax(0, 1fr))`;
+            if (controlPos === 'left') {
+                grid.style.setProperty('grid-template-columns', `${panel} ${cols}`, 'important');
+            } else if (controlPos === 'center') {
+                const before = Math.floor(playerCount / 2);
+                grid.style.setProperty('grid-template-columns',
+                    `repeat(${before}, minmax(0, 1fr)) ${panel} repeat(${playerCount - before}, minmax(0, 1fr))`, 'important');
+            } else {
+                grid.style.setProperty('grid-template-columns', `${cols} ${panel}`, 'important');
+            }
+        } else if (playerCount >= 4) {
             if (controlPos === 'left') {
                 grid.style.setProperty('grid-template-columns', 'clamp(230px, 25%, 340px) repeat(4, minmax(0, 1fr))', 'important');
             } else if (controlPos === 'center') {
@@ -216,9 +228,8 @@ function updateScoreboardUI(skipServerPush = false) {
             grid.innerHTML = `${leftHtml}${panelHtml}${rightHtml}`;
         }
     } else if (isMultiRule) {
-        const isFour = sbState.players.length >= 4;
-        const visibleCount = isFour ? 4 : 3;
-        grid.className = `${isFour ? 'pro-sb-board pro-sb-board-4p' : 'pro-sb-board pro-sb-board-3p'} ${posClass}`;
+        const visibleCount = sbState.players.length;
+        grid.className = `${visibleCount >= 4 ? 'pro-sb-board pro-sb-board-4p' : 'pro-sb-board pro-sb-board-3p'} ${posClass}`;
         applyBoardGridColumnsByPosition(grid, true, visibleCount, controlPos);
 
         const visiblePlayers = sbState.players.slice(0, visibleCount);
@@ -229,8 +240,9 @@ function updateScoreboardUI(skipServerPush = false) {
         if (controlPos === 'left') {
             grid.innerHTML = `${panelHtml}${cardCols.join('')}`;
         } else if (controlPos === 'center') {
-            const firstPart = cardCols.slice(0, 2).join('');
-            const secondPart = cardCols.slice(2).join('');
+            const splitAt = visibleCount >= 5 ? Math.floor(visibleCount / 2) : 2;
+            const firstPart = cardCols.slice(0, splitAt).join('');
+            const secondPart = cardCols.slice(splitAt).join('');
             grid.innerHTML = `${firstPart}${panelHtml}${secondPart}`;
         } else {
             grid.innerHTML = `${cardCols.join('')}${panelHtml}`;

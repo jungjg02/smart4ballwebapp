@@ -74,6 +74,7 @@
             <div class="tab-buttons" id="tabButtons">
                 <button class="tab-btn" id="btnTabBracket" data-tab-id="bracket" onclick="switchTab('bracket')">🏆 대진표 & 전체 전적</button>
                 <button class="tab-btn active" data-tab-id="settings" onclick="switchTab('settings')">⚙️ 설정 (동호회/사용자ID/선수)</button>
+                <button class="tab-btn" onclick="window.open('/extras','_blank')">✨ 부가기능 (명예의전당·방송·연습)</button>
             </div>
         </div>
 
@@ -193,5 +194,6 @@
     <script src="{{ url_for('static', filename='js/club/tournament_part03.js') }}?v={{ app_version }}"></script>
     <script src="{{ url_for('static', filename='js/main.js') }}?v={{ app_version }}"></script>
     <script src="{{ url_for('static', filename='js/tab_drag.js') }}?v={{ app_version }}"></script>
+    <script src="{{ url_for('static', filename='js/extras.js') }}?v={{ app_version }}"></script>
 </body>
 </html>

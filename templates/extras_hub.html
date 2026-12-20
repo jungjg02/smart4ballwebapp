@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>부가기능</title>
+<style>
+  body{background:#0e1319;color:#eee;font-family:'Malgun Gothic',sans-serif;margin:0;padding:20px}
+  h1{color:#00e676;font-size:1.4em}
+  .card{background:#181c20;border:1px solid #333;border-radius:10px;padding:16px;margin:12px 0}
+  a.btn{display:inline-block;background:#2196F3;color:#fff;text-decoration:none;font-weight:bold;
+    padding:10px 16px;border-radius:8px;margin:4px 4px 4px 0}
+  select,input[type=text]{padding:9px;background:#111;color:#fff;border:1px solid #444;border-radius:6px;font-size:1em}
+  .sw{display:inline-block;width:44px;height:44px;border-radius:8px;border:3px solid transparent;cursor:pointer;margin:4px}
+  .sw.on{border-color:#fff}
+  .note{color:#aaa;font-size:.88em;line-height:1.5}
+  button{background:#00e676;color:#000;font-weight:bold;border:none;padding:10px 16px;border-radius:8px;cursor:pointer}
+</style>
+</head>
+<body>
+<h1>✨ 부가기능</h1>
+<div class="card">
+  <label>동호회 선택:
+    <select id="clubSel"></select>
+  </label>
+  <div style="margin-top:12px">
+    <a class="btn" id="lnkHall" href="#">🏆 명예의 전당</a>
+    <a class="btn" id="lnkVersus" href="#">⚔️ 상대 전적</a>
+    <a class="btn" id="lnkOverlay" href="#">📺 방송 오버레이</a>
+    <a class="btn" href="/practice">🎯 연습 카운터</a>
+  </div>
+  <p class="note">방송 오버레이는 OBS 브라우저 소스에 위 주소를 넣으면 투명 배경 한 줄 점수판으로 표시됩니다.
+  특정 당구대만 보이려면 주소 뒤에 <b>?table=1</b> 처럼 붙이세요. 2초마다 자동 갱신됩니다.</p>
+</div>
+<div class="card">
+  <h3 style="margin-top:0">점수판 배경색 · 상단 문구</h3>
+  <div id="swatches"></div>
+  <p class="note">배경색은 이 기기의 점수판 화면에만 적용됩니다. 기본값으로 되돌리려면 첫 번째(기본)를 고르세요.</p>
+  <label>상단 문구: <input type="text" id="bannerText" size="32" placeholder="예: 광주당구모임 정기모임"></label>
+  <button type="button" onclick="saveBanner()">문구 저장</button>
+  <p class="note">저장한 문구는 점수판 화면 맨 위에 표시됩니다. 비워서 저장하면 사라집니다.</p>
+</div>
+<div class="card">
+  <h3 style="margin-top:0">경기 기록 QR 공유</h3>
+  <p class="note">경기 기록 열람 주소는 <b>/record/기록번호</b> 입니다. 그 페이지를 열면 QR 코드가 함께 표시되어
+  다른 사람이 폰으로 스캔해 기록을 볼 수 있습니다.</p>
+</div>
+<script>
+const COLORS = [
+  {name:'기본', value:''},
+  {name:'검정', value:'#000000'},
+  {name:'남색', value:'#0b1e3a'},
+  {name:'초록', value:'#06351f'},
+  {name:'자주', value:'#33103d'},
+  {name:'갈색', value:'#3a2410'}
+];
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function renderSwatches(){
+  const cur = localStorage.getItem('sb_bg_color') || '';
+  document.getElementById('swatches').innerHTML = COLORS.map(c =>
+    `<span class="sw${c.value===cur?' on':''}" title="${c.name}" style="background:${c.value||'linear-gradient(45deg,#222 50%,#00e676 50%)'}" onclick="setBg('${c.value}')"></span>`
+  ).join('') + `<div class="note">${COLORS.map(c=>c.name).join(' · ')}</div>`;
+}
+function setBg(v){
+  if (v) localStorage.setItem('sb_bg_color', v); else localStorage.removeItem('sb_bg_color');
+  renderSwatches();
+}
+function saveBanner(){
+  const v = document.getElementById('bannerText').value.trim();
+  if (v) localStorage.setItem('sb_banner_text', v); else localStorage.removeItem('sb_banner_text');
+  alert('저장했습니다. 점수판을 열면 반영됩니다.');
+}
+function syncLinks(){
+  const club = document.getElementById('clubSel').value;
+  const enc = encodeURIComponent(club);
+  document.getElementById('lnkHall').href = '/hall/' + enc;
+  document.getElementById('lnkVersus').href = '/versus/' + enc;
+  document.getElementById('lnkOverlay').href = '/overlay/' + enc;
+  localStorage.setItem('extras_club', club);
+}
+async function loadClubs(){
+  const sel = document.getElementById('clubSel');
+  try{
+    const r = await fetch('/api/clubs?t=' + Date.now(), {cache:'no-store'});
+    const d = await r.json();
+    const clubs = Array.isArray(d) ? d : (d.clubs || []);
+    sel.innerHTML = clubs.map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
+  }catch(e){}
+  const saved = localStorage.getItem('extras_club');
+  if (saved && [...sel.options].some(o => o.value === saved)) sel.value = saved;
+  syncLinks();
+}
+document.getElementById('clubSel').addEventListener('change', syncLinks);
+document.getElementById('bannerText').value = localStorage.getItem('sb_banner_text') || '';
+renderSwatches();
+loadClubs();
+</script>
+</body>
+</html>

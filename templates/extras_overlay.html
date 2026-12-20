@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>방송 오버레이 - {{ club_name }}</title>
+<style>
+  html, body { margin:0; padding:0; background:transparent; overflow:hidden;
+    font-family:'Malgun Gothic', sans-serif; }
+  #bar { position:fixed; left:50%; bottom:24px; transform:translateX(-50%);
+    display:flex; align-items:stretch; gap:0; white-space:nowrap;
+    background:rgba(10,14,20,.88); border:2px solid #00e676; border-radius:12px;
+    color:#fff; box-shadow:0 4px 18px rgba(0,0,0,.5); }
+  .pl { padding:10px 22px; text-align:center; }
+  .pl .nm { font-size:22px; font-weight:bold; }
+  .pl .sc { font-size:44px; font-weight:900; line-height:1.05; }
+  .pl .tg { font-size:15px; color:#9fd8ff; }
+  .pl.atk { background:rgba(0,230,118,.18); }
+  .pl.atk .nm::before { content:'● '; color:#00e676; }
+  .mid { display:flex; flex-direction:column; justify-content:center; align-items:center;
+    padding:6px 16px; border-left:1px solid #335; border-right:1px solid #335; }
+  .mid .inn { font-size:30px; font-weight:900; color:#ffdf33; }
+  .mid .lbl { font-size:13px; color:#bbb; }
+  #empty { position:fixed; left:50%; bottom:24px; transform:translateX(-50%);
+    color:#fff; background:rgba(10,14,20,.7); padding:8px 18px; border-radius:10px;
+    font-size:18px; display:none; }
+</style>
+</head>
+<body>
+<div id="bar" style="display:none"></div>
+<div id="empty">진행 중인 경기가 없습니다</div>
+<script>
+const CLUB = {{ club_name|tojson }};
+const params = new URLSearchParams(location.search);
+const tableNo = params.get('table');
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function refresh(){
+  try{
+    const r = await fetch('/api/extras/live/' + encodeURIComponent(CLUB) + '?t=' + Date.now(), {cache:'no-store'});
+    const d = await r.json();
+    let tables = (d && d.tables) || [];
+    if (tableNo) tables = tables.filter(t => String(t.table_no) === String(tableNo));
+    const bar = document.getElementById('bar');
+    const empty = document.getElementById('empty');
+    if (!tables.length){ bar.style.display='none'; empty.style.display='block'; return; }
+    const t = tables[0];
+    const half = Math.ceil(t.players.length/2);
+    const left = t.players.slice(0,half), right = t.players.slice(half);
+    const plHtml = p => `<div class="pl${p.attacking?' atk':''}"><div class="nm">${esc(p.name)}</div>` +
+      `<div class="sc">${p.score}</div><div class="tg">목표 ${p.target||'-'} · HR ${p.hr}</div></div>`;
+    bar.innerHTML = left.map(plHtml).join('') +
+      `<div class="mid"><div class="inn">${t.inning}</div><div class="lbl">이닝 · ${esc(t.table_no)}번대</div></div>` +
+      right.map(plHtml).join('');
+    bar.style.display='flex'; empty.style.display='none';
+  }catch(e){ /* 다음 주기에 재시도 */ }
+}
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

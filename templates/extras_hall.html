@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>명예의 전당 - {{ club_name }}</title>
+<style>
+  body{background:#0e1319;color:#eee;font-family:'Malgun Gothic',sans-serif;margin:0;padding:20px}
+  h1{color:#ffdf33;font-size:1.4em}
+  .tabs button{background:#222;color:#ccc;border:1px solid #444;padding:9px 18px;border-radius:8px;
+    cursor:pointer;font-weight:bold;margin-right:6px}
+  .tabs button.on{background:#ffdf33;color:#000}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:16px}
+  .card{background:#181c20;border:1px solid #333;border-radius:10px;padding:14px}
+  .card h3{margin:0 0 10px;color:#00e676}
+  table{width:100%;border-collapse:collapse;font-size:.95em}
+  td,th{padding:6px 4px;border-bottom:1px solid #2a2f36;text-align:left}
+  td.v{text-align:right;font-weight:bold;color:#ffdf33}
+  .note{color:#aaa;font-size:.88em}
+  a{color:#38bdf8}
+</style>
+</head>
+<body>
+<h1>🏆 명예의 전당 · {{ club_name }}</h1>
+<div class="tabs" id="tabs">
+  <button data-period="day">오늘</button>
+  <button data-period="month" class="on">이번 달</button>
+  <button data-period="year">올해</button>
+  <button data-period="all">전체</button>
+</div>
+<p class="note" id="periodLabel"></p>
+<div class="grid" id="boards"></div>
+<div class="card" style="margin-top:14px">
+  <h3>선수별 지표 (공타율 · 퍼펙트큐 · 최근 기세)</h3>
+  <div id="players"></div>
+</div>
+<p><a href="/extras">← 부가기능으로</a></p>
+<script>
+const CLUB = {{ club_name|tojson }};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const BOARD_DEFS = [
+  ['avg','에버 순위', p=>p.avg.toFixed(3)],
+  ['highrun','하이런 순위', p=>p.max_highrun],
+  ['wins','다승 순위', p=>p.wins + '승'],
+  ['win_rate','승률 순위 (3경기 이상)', p=>p.win_rate + '%']
+];
+async function load(period){
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on', b.dataset.period===period));
+  const r = await fetch(`/api/extras/hall/${encodeURIComponent(CLUB)}?period=${period}&t=${Date.now()}`, {cache:'no-store'});
+  const d = await r.json();
+  document.getElementById('periodLabel').textContent =
+    '기간: ' + (d.target || '전체') + ' · 기록이 있는 선수 ' + d.players.length + '명';
+  document.getElementById('boards').innerHTML = BOARD_DEFS.map(([key,title,fmt])=>{
+    const rows = (d.boards[key]||[]).map((p,i)=>
+      `<tr><td>${i+1}</td><td>${esc(p.name)}</td><td class="v">${fmt(p)}</td><td>${p.matches}경기</td></tr>`).join('')
+      || '<tr><td colspan="4" class="note">기록 없음</td></tr>';
+    return `<div class="card"><h3>${title}</h3><table>${rows}</table></div>`;
+  }).join('');
+  document.getElementById('players').innerHTML =
+    '<table><tr><th>선수</th><th>경기</th><th>에버</th><th>공타율</th><th>퍼펙트큐</th><th>최근 5경기</th><th>한마디</th></tr>' +
+    d.players.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.matches}</td><td>${p.avg.toFixed(3)}</td>` +
+      `<td>${p.blank_rate}%</td><td>${p.perfect_rate}%</td><td>${esc(p.form||'-')}</td><td>${esc(p.cheer)}</td></tr>`).join('') +
+    '</table>';
+}
+document.getElementById('tabs').addEventListener('click', e=>{
+  if (e.target.dataset.period) load(e.target.dataset.period);
+});
+load('month');
+</script>
+</body>
+</html>

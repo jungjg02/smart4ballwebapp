@@ -36,6 +36,8 @@ const GAME_RULE_LABELS = {
     '2p_4ball_100': '개인전 2인 4구 100알치기',
     '3p_4ball_1cushion': '개인전 3인 4구',
     '4p_3ball_1cushion': '개인전 4인 4구',
+    '5p_4ball_1cushion': '개인전 5인 4구',
+    '6p_4ball_1cushion': '개인전 6인 4구',
     'team_2v2_special': '팀전 4구 (2:2)'
 };
 

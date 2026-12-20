@@ -63,7 +63,7 @@ function collectCustomRuleFormValues(ruleId) {
     const rawName = (document.getElementById('cgrNameInput')?.value || '').trim();
     const rawDesc = (document.getElementById('cgrDescInput')?.value || '').trim();
 
-    const playerCount = Math.max(2, Math.min(4, parseInt(getCgrSegmentValue('player_count', '2'), 10) || 2));
+    const playerCount = Math.max(2, Math.min(6, parseInt(getCgrSegmentValue('player_count', '2'), 10) || 2));
     const gameType = getCgrSegmentValue('game_type', '4ball') === '3ball' ? '3ball' : '4ball';
     const c3Count = Math.max(0, Math.min(10, parseInt(document.getElementById('cgrC3Input')?.value, 10) || 0));
     const bankCount = Math.max(0, Math.min(10, parseInt(document.getElementById('cgrBankInput')?.value, 10) || 0));
