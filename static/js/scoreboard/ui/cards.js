@@ -112,11 +112,27 @@ function buildCenterControlPanelHtml(dockPos = 'center') {
             : '<span style="color:#00e676; font-weight:900;">· 대기</span>')
         : '';
 
+    // 샷클락 링 초기 상태 (화면 다시 그릴 때 점 위치가 튀지 않도록 현재 값으로 그림)
+    const shotRingLimit = (shotClockEnabled && typeof shotClockLimit !== 'undefined' && shotClockLimit > 0) ? shotClockLimit : 0;
+    const shotRingTotal = Math.max(shotRingLimit, (typeof shotClockRingTotal !== 'undefined' ? shotClockRingTotal : 0), activeShotSec, 1);
+    const shotRingRemain = Math.max(0, Math.min(shotRingTotal, activeShotSec));
+    const shotRingRatio = shotRingLimit > 0 ? (1 - shotRingRemain / shotRingTotal) : 0;
+    const shotRingColor = shotRingRemain <= 5 ? '#ff5252' : (shotRingRemain <= 10 ? '#ffdf33' : '#38bdf8');
+    const shotRingAngle = (-90 + shotRingRatio * 360) * Math.PI / 180;
+    const shotRingDotX = (50 + 46 * Math.cos(shotRingAngle)).toFixed(2);
+    const shotRingDotY = (50 + 46 * Math.sin(shotRingAngle)).toFixed(2);
+    const shotRingDashOffset = (289.03 * (1 - shotRingRatio)).toFixed(2);
+
     const isFinalLimitInning = Boolean(currentLimit > 0 && sbState.inning >= currentLimit);
     const startedInningCircleHtml = isStarted
         ? `
             <div class="pro-started-inning-wrap">
-                <div class="pro-inning-circle ${isFinalLimitInning ? 'is-final-inning' : ''}" title="${currentLimit > 0 ? `현재 ${sbState.inning}이닝 / 제한 ${currentLimit}이닝` : `현재 ${sbState.inning}이닝`}">
+                <div class="pro-inning-circle ${isFinalLimitInning ? 'is-final-inning' : ''} ${shotRingLimit > 0 ? 'has-shot-ring' : ''}" title="${currentLimit > 0 ? `현재 ${sbState.inning}이닝 / 제한 ${currentLimit}이닝` : `현재 ${sbState.inning}이닝`}">
+                    <svg class="pro-inning-shot-ring" viewBox="0 0 100 100" aria-hidden="true">
+                        <circle class="pro-inning-shot-ring-track" cx="50" cy="50" r="46"></circle>
+                        <circle id="shotClockRingArc" class="pro-inning-shot-ring-arc" cx="50" cy="50" r="46" style="stroke-dashoffset:${shotRingDashOffset}; stroke:${shotRingColor};"></circle>
+                        <circle id="shotClockRingDot" class="pro-inning-shot-ring-dot" cx="${shotRingDotX}" cy="${shotRingDotY}" r="4.5" style="fill:${shotRingColor};"></circle>
+                    </svg>
                     <span class="pro-inning-circle-label">이닝</span>
                     <strong id="currentInning" class="pro-inning-circle-num">${sbState.inning}</strong>
                     ${currentLimit > 0 ? `<span class="pro-inning-circle-limit">/ ${currentLimit}</span>` : ''}

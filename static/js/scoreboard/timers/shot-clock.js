@@ -11,6 +11,7 @@ let shotClockInterval = null;
 let shotClockWarned10 = false;
 let shotClockWarned5 = false;
 let shotClockExpiredWarned = false;
+let shotClockRingTotal = 25; // 이닝 원 링 한 바퀴 기준 초 (연장 시 함께 늘어남)
 
 // 경기 일시 정지(식사/휴식) 및 방치 감지 변수
 let isGamePaused = false;
@@ -104,6 +105,44 @@ function updateShotClockExtensionButtonUI() {
     }
 }
 
+// 이닝 원 테두리 링·점 갱신: 제한시간(예: 25초)에 점이 한 바퀴 돈다
+function updateShotClockRing(instant) {
+    const circle = document.querySelector('.pro-inning-circle');
+    if (!circle) return;
+    const arc = document.getElementById('shotClockRingArc');
+    const dot = document.getElementById('shotClockRingDot');
+    if (!arc || !dot) return;
+
+    const limit = getEffectiveShotClockLimit();
+    if (!limit || limit <= 0) {
+        circle.classList.remove('has-shot-ring');
+        return;
+    }
+    circle.classList.add('has-shot-ring');
+
+    const total = Math.max(1, shotClockRingTotal || limit);
+    const remain = Math.max(0, Math.min(total, parseInt(currentShotClock, 10) || 0));
+    const elapsedRatio = 1 - (remain / total);
+    const circumference = 289.03; // 2 * pi * 46
+    const color = remain <= 5 ? '#ff5252' : (remain <= 10 ? '#ffdf33' : '#38bdf8');
+
+    const svg = arc.ownerSVGElement;
+    if (instant && svg) svg.classList.add('no-transition');
+
+    arc.style.strokeDashoffset = String(circumference * (1 - elapsedRatio));
+    arc.style.stroke = color;
+
+    const angle = (-90 + elapsedRatio * 360) * Math.PI / 180;
+    dot.setAttribute('cx', String(50 + 46 * Math.cos(angle)));
+    dot.setAttribute('cy', String(50 + 46 * Math.sin(angle)));
+    dot.style.fill = color;
+
+    if (instant && svg) {
+        // 리셋 점프가 애니메이션으로 되돌아가지 않도록 한 프레임 뒤 전환 복원
+        requestAnimationFrame(() => requestAnimationFrame(() => svg.classList.remove('no-transition')));
+    }
+}
+
 function startShotClockCountdown(customCfg) {
     if (window.isSimulationMode || isGamePaused) return;
     stopShotClock();
@@ -125,6 +164,8 @@ function startShotClockCountdown(customCfg) {
                     display.style.color = 'var(--accent)';
                 }
             }
+
+            updateShotClockRing(false);
 
             if (currentShotClock === 10 && allowWarn10 && !shotClockWarned10) {
                 shotClockWarned10 = true;
@@ -174,6 +215,7 @@ function extendShotClock() {
     const addSec = getEffectiveShotClockLimit() || 40;
     curPlayer.timeExtensionsRemaining = remExt - 1;
     currentShotClock = (parseInt(currentShotClock, 10) || 0) + addSec;
+    shotClockRingTotal = Math.max(shotClockRingTotal || 0, currentShotClock);
     shotClockWarned10 = false;
     shotClockWarned5 = false;
     shotClockExpiredWarned = false;
@@ -183,6 +225,8 @@ function extendShotClock() {
         display.innerText = `${currentShotClock}초`;
         display.style.color = '#00e676';
     }
+
+    updateShotClockRing(false);
 
     // 0초 만료로 타이머가 이미 정지된 상태에서 연장한 경우 카운트다운 즉시 재시작
     if (!shotClockInterval && !isGamePaused && !window.isSimulationMode) {
@@ -244,11 +288,14 @@ function resetShotClock() {
     const effectiveLimit = getEffectiveShotClockLimit();
     if (!effectiveLimit || effectiveLimit <= 0) {
         if (badge) badge.style.display = 'none';
+        updateShotClockRing(true);
         return;
     }
 
     if (badge) badge.style.display = 'inline-flex';
     currentShotClock = effectiveLimit;
+    shotClockRingTotal = effectiveLimit;
+    updateShotClockRing(true);
 
     if (display) {
         display.innerText = `${currentShotClock}초`;
@@ -275,6 +322,7 @@ function changeSbTimer(val) {
 
 // 전역 바인딩 (원본 파일 말미에서 이동 — 순서·이름 변경 없음)
 window.getEffectiveShotClockLimit = getEffectiveShotClockLimit;
+window.updateShotClockRing = updateShotClockRing;
 window.updateShotClockExtensionButtonUI = updateShotClockExtensionButtonUI;
 window.extendShotClock = extendShotClock;
 window.stopShotClock = stopShotClock;
