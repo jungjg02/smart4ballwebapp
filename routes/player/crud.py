@@ -115,9 +115,9 @@ def add_player():
     club = (data.get('club') or '소속없음').strip() or '소속없음'
 
     if ctx['role'] == 'club_admin':
-        if club and club != ctx['club_name']:
-            return jsonify({'status': 'error', 'message': f"본인 소속 동호회('{ctx['club_name']}') 회원만 등록할 수 있습니다."}), 403
-        club = ctx['club_name']
+        # 자기 동호회 정회원과 게스트(소속없음) 등록은 허용, 타 동호회 정회원은 차단 (2026-12-21)
+        if club not in (ctx['club_name'], '소속없음'):
+            return jsonify({'status': 'error', 'message': f"본인 소속 동호회('{ctx['club_name']}') 회원 또는 게스트(소속없음)만 등록할 수 있습니다."}), 403
 
     if not name:
         return jsonify({'status': 'error', 'message': '선수 이름을 입력하세요.'}), 400

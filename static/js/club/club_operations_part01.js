@@ -261,6 +261,34 @@ function renderAdminClubContent(clubName) {
                 <div id="adminTableCards_${clubId}" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 16px; margin-bottom: 0;"></div>
             </div>
         </div>
+        <div class="card" style="margin-top:15px;">
+            <h2 style="margin:0 0 10px 0;">👤 회원 추가 [${clubName}]</h2>
+            <div class="form-group" style="flex-wrap: wrap; gap: 8px;">
+                <select id="clubAddClub_${clubId}" style="width: 190px;">
+                    <option value="${clubName}" selected>${clubName} 정회원</option>
+                    <option value="소속없음">게스트 (소속없음)</option>
+                </select>
+                <input type="text" id="clubAddName_${clubId}" placeholder="선수 이름" style="width: 140px;" onkeydown="if(event.key==='Enter') addClubMemberFromTab('${safeClubJs}')">
+                <div style="display: flex; align-items: center; gap: 5px;">
+                    <input type="number" id="clubAddHandicapInput_${clubId}" value="100" min="1" max="10000" style="width: 85px; text-align: center; font-weight: bold; color: var(--accent);" placeholder="수지 직접입력" oninput="document.getElementById('clubAddHandicapSelect_${clubId}').value = this.value;">
+                    <select id="clubAddHandicapSelect_${clubId}" style="font-weight: bold; color: var(--accent);" onchange="document.getElementById('clubAddHandicapInput_${clubId}').value = this.value;">
+                        <option value="30">30</option><option value="50">50</option><option value="80">80</option>
+                        <option value="100" selected>100</option><option value="120">120</option><option value="150">150</option>
+                        <option value="180">180</option><option value="200">200</option><option value="250">250</option>
+                        <option value="300">300</option><option value="400">400</option><option value="500">500</option>
+                        <option value="600">600</option><option value="700">700</option><option value="800">800</option>
+                        <option value="1000">1000</option><option value="1500">1500</option><option value="2000">2000</option>
+                    </select>
+                </div>
+                <div style="display: flex; align-items: center; gap: 4px; background: #222; padding: 4px 8px; border-radius: 6px; border: 1px solid #444;">
+                    <span style="font-size: 0.85em; color: #ffeb3b;">개인회비:</span>
+                    <input type="number" id="clubAddFee_${clubId}" min="0" step="1000" style="width: 95px; text-align: right; font-weight: bold; color: #ffeb3b;" placeholder="동호회 기본">
+                    <span style="font-size: 0.82em; color: #aaa;">원</span>
+                </div>
+                <button onclick="addClubMemberFromTab('${safeClubJs}')">회원 추가</button>
+            </div>
+            <p style="color:#aaa; font-size:0.84em; margin:8px 0 0 0;">정회원은 이 동호회 소속으로, 게스트는 소속없음으로 등록됩니다. 개인회비를 비워 두면 동호회 기본 회비가 적용됩니다.</p>
+        </div>
         <div class="card" style="margin-top:15px; border:1.5px solid #f59e0b; background:#15181e;">
             <div id="rankingSection_${clubId}"></div>
         </div>
@@ -271,6 +299,53 @@ function renderAdminClubContent(clubName) {
             <div id="historyContainer_${clubId}"></div>
         </div>
     `;
+}
+
+// 동호회 탭 회원 추가 (2026-12-21): 설정 탭 선수 등록과 같은 API 재사용.
+// 동호회 탭 자체가 관리자·동호회 운영자만 렌더링되고, 운영자는 서버가 자기 동호회만 허용한다.
+function addClubMemberFromTab(clubName) {
+    const clubId = 'club-' + clubName.replace(/\s/g, '');
+    const clubSelEl = document.getElementById(`clubAddClub_${clubId}`);
+    const targetClub = clubSelEl ? clubSelEl.value : clubName;
+    const nameEl = document.getElementById(`clubAddName_${clubId}`);
+    const handicapEl = document.getElementById(`clubAddHandicapInput_${clubId}`);
+    const feeEl = document.getElementById(`clubAddFee_${clubId}`);
+    const name = nameEl ? nameEl.value.trim() : '';
+    const handicap = handicapEl ? parseInt(handicapEl.value, 10) : NaN;
+    const rawFee = feeEl ? feeEl.value.trim() : '';
+    const defaultFee = rawFee === '' ? null : Math.max(0, parseInt(rawFee, 10) || 0);
+
+    if (!name || isNaN(handicap) || handicap <= 0) return alert('선수 이름과 점수를 올바르게 입력하세요.');
+
+    fetch('/api/players', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ name, handicap, club: targetClub, default_fee: defaultFee })
+    }).then(res => res.json()).then(async data => {
+        if (data.status === 'ok') {
+            if (targetClub !== '소속없음' && defaultFee !== null) {
+                try {
+                    await fetch('/api/clubs/member_fees', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({
+                            club_name: clubName,
+                            player_name: name,
+                            default_fee: defaultFee
+                        })
+                    });
+                } catch (e) {}
+            }
+            alert(targetClub === '소속없음'
+                ? `✅ ${name} 선수가 게스트(소속없음)로 등록되었습니다.`
+                : `✅ ${name} 선수가 ${clubName} 회원으로 등록되었습니다.`);
+            await loadClubsAndPlayers();
+            accessClubTab(clubName);
+            if (typeof loadClubRankings === 'function') loadClubRankings(clubName);
+        } else {
+            alert(data.message || '등록 실패');
+        }
+    }).catch(() => alert('등록 실패: 서버 응답을 확인하세요.'));
 }
 
 // =========================================================================
