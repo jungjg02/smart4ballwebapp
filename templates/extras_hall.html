@@ -2,6 +2,9 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}?v={{ app_version }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='img/favicon.png') }}?v={{ app_version }}">
+
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>명예의 전당 - {{ club_name }}</title>
 <style>

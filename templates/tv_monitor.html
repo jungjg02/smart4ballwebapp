@@ -210,6 +210,15 @@
             grid.className = `grid-container ${layoutClass}`;
 
             countEl.innerText = `진행 중: ${count}대`;
+            const lets2MetaHtml = (t) => {
+                const parts = [t.match_title, t.match_host, t.match_place].filter(Boolean);
+                const mark = t.club_mark || {};
+                const markHtml = mark.mark_image
+                    ? `<img src="${mark.mark_image}" alt="" style="height:1.2em;vertical-align:middle;border-radius:4px;margin-right:6px;">`
+                    : (mark.mark_text ? `<span style="background:#14532d;color:#fff;padding:1px 8px;border-radius:999px;margin-right:6px;">${escapeHtmlText(mark.mark_text)}</span>` : '');
+                return (parts.length || markHtml)
+                    ? `<div style="text-align:center;color:#7dd3fc;font-weight:900;padding:6px;">${markHtml}${escapeHtmlText(parts.join(' · '))}</div>` : '';
+            };
             grid.innerHTML = tables.map(t => {
                 const rule = t.game_rule || '2p_4ball_1cushion';
 
@@ -229,16 +238,16 @@
                                 <div class="table-badge">테이블 #${t.table_no} (2:2 팀전)</div>
                                 <div class="inning-badge">${t.inning} 이닝</div>
                             </div>
-                            <div class="players-container">
+                            ${lets2MetaHtml(t)}<div class="players-container">
                                 <div class="player-box ${aTurn ? 'turn-active' : ''}">
-                                    <div class="player-name" style="color: #ffffff;">⚪ ${escapeHtmlText(t.p1_name)} / ${escapeHtmlText(t.p3_name)}</div>
+                                    <div class="player-name" style="color: #ffffff;">⚪ <img src="${escapeHtmlText(t.p1_flag_url||'https://flagcdn.com/w80/kr.png')}" style="height:.36em;vertical-align:middle;border-radius:2px;"> ${escapeHtmlText(t.p1_name)} / <img src="${escapeHtmlText(t.p3_flag_url||'https://flagcdn.com/w80/kr.png')}" style="height:.36em;vertical-align:middle;border-radius:2px;"> ${escapeHtmlText(t.p3_name)}</div>
                                     <div class="player-target">목표: ${aMeta.targetText}</div>
                                     ${cushionBannerHtml(t, teamAScore, t.p1_finishing || t.p3_finishing, (t.p1_cushions_made || 0) + (t.p3_cushions_made || 0), t.p1_cushion_start_inning || t.p3_cushion_start_inning, true) || `<div class="player-score" style="color: #ffffff;">${teamAScore}</div>`}
                                     <div class="player-stats">남은 점수: ${aMeta.remText}</div>
                                 </div>
                                 <div class="vs-divider">VS</div>
                                 <div class="player-box ${bTurn ? 'turn-active' : ''}">
-                                    <div class="player-name" style="color: #ffeb3b;">🟡 ${escapeHtmlText(t.p2_name)} / ${escapeHtmlText(t.p4_name)}</div>
+                                    <div class="player-name" style="color: #ffeb3b;">🟡 <img src="${escapeHtmlText(t.p2_flag_url||'https://flagcdn.com/w80/kr.png')}" style="height:.36em;vertical-align:middle;border-radius:2px;"> ${escapeHtmlText(t.p2_name)} / <img src="${escapeHtmlText(t.p4_flag_url||'https://flagcdn.com/w80/kr.png')}" style="height:.36em;vertical-align:middle;border-radius:2px;"> ${escapeHtmlText(t.p4_name)}</div>
                                     <div class="player-target">목표: ${bMeta.targetText}</div>
                                     ${cushionBannerHtml(t, teamBScore, t.p2_finishing || t.p4_finishing, (t.p2_cushions_made || 0) + (t.p4_cushions_made || 0), t.p2_cushion_start_inning || t.p4_cushion_start_inning, true) || `<div class="player-score" style="color: #ffeb3b;">${teamBScore}</div>`}
                                     <div class="player-stats">남은 점수: ${bMeta.remText}</div>
@@ -250,12 +259,12 @@
 
                 if (t.p3_name) {
                     const multiPlayers = [
-                        { num: 1, ball: '⚪', color: '#ffffff', name: t.p1_name, target: t.p1_target || 0, score: t.p1_score || 0, avg: t.p1_avg || '0.000', hr: t.p1_hr || 0, finishing: t.p1_finishing, made: t.p1_cushions_made, cStart: t.p1_cushion_start_inning },
-                        { num: 2, ball: '🟡', color: '#ffeb3b', name: t.p2_name, target: t.p2_target || 0, score: t.p2_score || 0, avg: t.p2_avg || '0.000', hr: t.p2_hr || 0, finishing: t.p2_finishing, made: t.p2_cushions_made, cStart: t.p2_cushion_start_inning },
-                        { num: 3, ball: '⚪', color: '#ffffff', name: t.p3_name, target: t.p3_target || 0, score: t.p3_score || 0, avg: t.p3_avg || '0.000', hr: t.p3_hr || 0, finishing: t.p3_finishing, made: t.p3_cushions_made, cStart: t.p3_cushion_start_inning }
+                        { num: 1, ball: '⚪', color: '#ffffff', name: t.p1_name, flag_url: t.p1_flag_url, target: t.p1_target || 0, score: t.p1_score || 0, avg: t.p1_avg || '0.000', hr: t.p1_hr || 0, finishing: t.p1_finishing, made: t.p1_cushions_made, cStart: t.p1_cushion_start_inning },
+                        { num: 2, ball: '🟡', color: '#ffeb3b', name: t.p2_name, flag_url: t.p2_flag_url, target: t.p2_target || 0, score: t.p2_score || 0, avg: t.p2_avg || '0.000', hr: t.p2_hr || 0, finishing: t.p2_finishing, made: t.p2_cushions_made, cStart: t.p2_cushion_start_inning },
+                        { num: 3, ball: '⚪', color: '#ffffff', name: t.p3_name, flag_url: t.p3_flag_url, target: t.p3_target || 0, score: t.p3_score || 0, avg: t.p3_avg || '0.000', hr: t.p3_hr || 0, finishing: t.p3_finishing, made: t.p3_cushions_made, cStart: t.p3_cushion_start_inning }
                     ];
                     if (t.p4_name) {
-                        multiPlayers.push({ num: 4, ball: '🟡', color: '#ffeb3b', name: t.p4_name, target: t.p4_target || 0, score: t.p4_score || 0, avg: t.p4_avg || '0.000', hr: t.p4_hr || 0, finishing: t.p4_finishing, made: t.p4_cushions_made, cStart: t.p4_cushion_start_inning });
+                        multiPlayers.push({ num: 4, ball: '🟡', color: '#ffeb3b', name: t.p4_name, flag_url: t.p4_flag_url, target: t.p4_target || 0, score: t.p4_score || 0, avg: t.p4_avg || '0.000', hr: t.p4_hr || 0, finishing: t.p4_finishing, made: t.p4_cushions_made, cStart: t.p4_cushion_start_inning });
                     }
 
                     const ruleSuffix = resolveMonitorRuleSuffix(rule, ` (${multiPlayers.length}인 개인전)`);
@@ -268,7 +277,7 @@
                             : `목표 ${p.target} (잔여 ${Math.max(0, p.target - p.score)})`;
                         return `
                             <div class="multi-player-box ${isTurn ? 'turn-active' : ''}">
-                                <div class="player-name" style="color: ${p.color};">${p.ball} ${escapeHtmlText(p.name)}</div>
+                                <div class="player-name" style="color: ${p.color};">${p.ball} <img src="${escapeHtmlText(p.flag_url||'https://flagcdn.com/w80/kr.png')}" style="height:.36em;vertical-align:middle;border-radius:2px;"> ${escapeHtmlText(p.name)}</div>
                                 <div class="player-target">${targetSubText}</div>
                                 ${cushionBannerHtml(t, p.score, p.finishing, p.made, p.cStart, false) || `<div class="multi-player-score" style="color: ${p.color};">${p.score}</div>`}
                                 <div class="player-stats">Avg ${p.avg} | HR ${p.hr}</div>
@@ -282,7 +291,7 @@
                                 <div class="table-badge">테이블 #${t.table_no}${ruleSuffix}</div>
                                 <div class="inning-badge">${t.inning} 이닝</div>
                             </div>
-                            <div class="${gridClass}">
+                            ${lets2MetaHtml(t)}<div class="${gridClass}">
                                 ${boxesHtml}
                             </div>
                         </div>
@@ -301,16 +310,16 @@
                             <div class="table-badge">테이블 #${t.table_no}${ruleSuffix2p}</div>
                             <div class="inning-badge">${t.inning} 이닝</div>
                         </div>
-                        <div class="players-container">
+                        ${lets2MetaHtml(t)}<div class="players-container">
                             <div class="player-box ${p1Turn ? 'turn-active' : ''}">
-                                <div class="player-name" style="color: #ffffff;">⚪ ${escapeHtmlText(t.p1_name)}</div>
+                                <div class="player-name" style="color: #ffffff;">⚪ <img src="${escapeHtmlText(t.p1_flag_url||'https://flagcdn.com/w80/kr.png')}" style="height:.36em;vertical-align:middle;border-radius:2px;"> ${t.p1_representative?'⭐':''}${escapeHtmlText(t.p1_name)}</div>
                                 <div class="player-target">목표: ${p1Meta.targetText} (남은: ${p1Meta.remText})</div>
                                 ${cushionBannerHtml(t, t.p1_score, t.p1_finishing, t.p1_cushions_made, t.p1_cushion_start_inning, false) || `<div class="player-score" style="color: #ffffff;">${t.p1_score}</div>`}
                                 <div class="player-stats">Avg: ${t.p1_avg || '0.000'} | HR: ${t.p1_hr || 0}</div>
                             </div>
                             <div class="vs-divider">VS</div>
                             <div class="player-box ${p2Turn ? 'turn-active' : ''}">
-                                <div class="player-name" style="color: #ffeb3b;">🟡 ${escapeHtmlText(t.p2_name)}</div>
+                                <div class="player-name" style="color: #ffeb3b;">🟡 <img src="${escapeHtmlText(t.p2_flag_url||'https://flagcdn.com/w80/kr.png')}" style="height:.36em;vertical-align:middle;border-radius:2px;"> ${t.p2_representative?'⭐':''}${escapeHtmlText(t.p2_name)}</div>
                                 <div class="player-target">목표: ${p2Meta.targetText} (남은: ${p2Meta.remText})</div>
                                 ${cushionBannerHtml(t, t.p2_score, t.p2_finishing, t.p2_cushions_made, t.p2_cushion_start_inning, false) || `<div class="player-score" style="color: #ffeb3b;">${t.p2_score}</div>`}
                                 <div class="player-stats">Avg: ${t.p2_avg || '0.000'} | HR: ${t.p2_hr || 0}</div>

@@ -209,6 +209,34 @@ function speak(text) {
     let processedText = String(text || '').trim();
     if (!processedText) return;
 
+    // Lets 기능: 음성 문구 템플릿 + 턴 알림 이름 읽기 선택 (2026-12-21)
+    try {
+        const turnPlayer = (typeof sbState !== 'undefined' && sbState.players)
+            ? sbState.players[(sbState.turn || 1) - 1] : null;
+        const turnName = turnPlayer ? turnPlayer.name : '';
+        const tplRaw = localStorage.getItem('sb_voice_templates') || '';
+        tplRaw.split('\n').forEach(line => {
+            const idx = line.indexOf('=');
+            if (idx <= 0) return;
+            const from = line.slice(0, idx).trim();
+            const to = line.slice(idx + 1).trim()
+                .replaceAll('{name}', turnName)
+                .replaceAll('{score}', turnPlayer ? String(turnPlayer.score || 0) : '0');
+            if (from && to && processedText.includes(from)) {
+                processedText = processedText.split(from).join(to);
+            }
+        });
+        if (processedText.includes('차례')) {
+            if (localStorage.getItem('sb_turn_name_voice') === '1' && turnName &&
+                !processedText.includes(turnName)) {
+                processedText = turnName + ' 선수 ' + processedText;
+            } else if (localStorage.getItem('sb_turn_name_voice') === '0' && turnName) {
+                processedText = processedText.split(turnName + ' 선수 ').join('')
+                    .split(turnName + ' ').join('');
+            }
+        }
+    } catch (e) { /* 템플릿 오류 시 원문 안내 */ }
+
     // 효과음(비프음)은 음성(TTS) 음소거 여부와 독립적으로 동작
     const inferredSfx = _inferSfxTypeFromText(processedText);
     if (inferredSfx) {

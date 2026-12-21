@@ -82,7 +82,10 @@ def save_club_match():
         'tournament_round': tournament_round,
         'game_rule': req.get('game_rule', ''),
         'participants': req.get('participants', []),
-        'played_at': played_at
+        'played_at': played_at,
+        'match_title': req.get('match_title', ''),
+        'match_host': req.get('match_host', ''),
+        'match_place': req.get('match_place', '')
     })
 
     return jsonify({"status": "ok"})

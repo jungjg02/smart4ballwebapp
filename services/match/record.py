@@ -147,12 +147,21 @@ def save_detailed_match_record(data):
     else:
         first_attacker_id = resolve_player_id(cursor, first_attacker, club_name=club_name, explicit_id=data.get('first_attacker_id'), allow_history_lookup=allow_hist)
 
+    match_title = str(data.get('match_title') or '')[:80]
+    match_host = str(data.get('match_host') or '')[:80]
+    match_place = str(data.get('match_place') or '')[:80]
+    try:
+        from routes.lets2_routes import _ensure as _lets2_ensure
+        _lets2_ensure(conn)
+    except Exception:
+        pass
     cursor.execute('''
         INSERT INTO club_match_history (
             club_name, p1_id, p2_id, winner_id, p1_name, p2_name,
-            score1, score2, innings, winner, match_type, tournament_round, played_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ''', (club_name, p1_id, p2_id, winner_id, p1_name, p2_name, score1, score2, innings, winner, match_type, tournament_round, played_at))
+            score1, score2, innings, winner, match_type, tournament_round, played_at,
+            match_title, match_host, match_place
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ''', (club_name, p1_id, p2_id, winner_id, p1_name, p2_name, score1, score2, innings, winner, match_type, tournament_round, played_at, match_title, match_host, match_place))
     base_match_id = cursor.lastrowid
 
     def _insert_detailed_row(
@@ -168,7 +177,8 @@ def save_detailed_match_record(data):
             score1, score2, innings, winner, first_attacker, duration_seconds,
             p1_innings_json, p2_innings_json, p1_average, p2_average,
             p1_highrun, p2_highrun, p1_blank_rate, p2_blank_rate,
-            p1_cushion_start_inning, p2_cushion_start_inning, match_type, tournament_round, played_at
+            p1_cushion_start_inning, p2_cushion_start_inning, match_type, tournament_round, played_at,
+            match_title, match_host, match_place
         '''
         vals = [
             match_id_val, parent_id_val, club_name, row_p1_id, row_p2_id, winner_id, first_attacker_id,
@@ -176,7 +186,8 @@ def save_detailed_match_record(data):
             row_s1, row_s2, row_inns_cnt, winner, first_attacker, duration_seconds,
             json.dumps(row_p1_inns), json.dumps(row_p2_inns), row_p1_avg, row_p2_avg,
             row_p1_hr, row_p2_hr, row_p1_blank, row_p2_blank,
-            row_p1_cush, row_p2_cush, match_type, tournament_round, played_at
+            row_p1_cush, row_p2_cush, match_type, tournament_round, played_at,
+            match_title, match_host, match_place
         ]
         cursor.execute(
             f"INSERT INTO match_detailed_history ({cols_sql}) VALUES ({','.join(['?'] * len(vals))})",

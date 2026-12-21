@@ -67,6 +67,8 @@ def create_schema(cursor):
         ("default_fee", "INTEGER DEFAULT 10000"),
         ("attendance_enabled", "INTEGER DEFAULT 1"),
         ("fee_enabled", "INTEGER DEFAULT 1"),
+        ("mark_text", "TEXT DEFAULT ''"),
+        ("mark_image", "TEXT DEFAULT ''"),
     ])
 
     # 4. 선수 정보 테이블 (id가 영구 고유 회원번호 역할)
@@ -89,6 +91,11 @@ def create_schema(cursor):
         ("is_playing", "INTEGER DEFAULT 0"),
         ("is_active", "INTEGER DEFAULT 1"),
         ("default_fee", "INTEGER DEFAULT NULL"),
+        ("country", "TEXT DEFAULT 'KR'"),
+        ("flag_emoji", "TEXT DEFAULT ''"),
+        ("nickname", "TEXT DEFAULT ''"),
+        ("is_temporary", "INTEGER DEFAULT 0"),
+        ("is_representative", "INTEGER DEFAULT 0"),
     ])
 
     # 5. 당구대 사용자 ID 테이블
@@ -145,6 +152,9 @@ def create_schema(cursor):
         ("winner_id", "INTEGER DEFAULT NULL"),
         ("match_type", "TEXT DEFAULT 'official'"),
         ("tournament_round", "TEXT DEFAULT ''"),
+        ("match_title", "TEXT DEFAULT ''"),
+        ("match_host", "TEXT DEFAULT ''"),
+        ("match_place", "TEXT DEFAULT ''"),
     ])
 
     # 8. 실시간 모니터링 테이블
@@ -200,6 +210,9 @@ def create_schema(cursor):
         ("p3_cushions_made", "INTEGER DEFAULT 0"), ("p4_cushions_made", "INTEGER DEFAULT 0"),
         ("p1_cushion_start_inning", "INTEGER DEFAULT 0"), ("p2_cushion_start_inning", "INTEGER DEFAULT 0"),
         ("p3_cushion_start_inning", "INTEGER DEFAULT 0"), ("p4_cushion_start_inning", "INTEGER DEFAULT 0"),
+        ("match_title", "TEXT DEFAULT ''"), ("match_host", "TEXT DEFAULT ''"),
+        ("match_place", "TEXT DEFAULT ''"), ("ball_combo", "TEXT DEFAULT ''"),
+        ("cue_ball", "TEXT DEFAULT ''"), ("extra_inning_rule", "INTEGER DEFAULT 0"),
     ])
 
     # 9. 상세 이닝별 타점 및 지표 저장 테이블 (KST 기본시각)
@@ -248,7 +261,33 @@ def create_schema(cursor):
         ("p2_cushion_start_inning", "INTEGER DEFAULT 0"),
         ("match_type", "TEXT DEFAULT 'official'"),
         ("tournament_round", "TEXT DEFAULT ''"),
+        ("match_title", "TEXT DEFAULT ''"),
+        ("match_host", "TEXT DEFAULT ''"),
+        ("match_place", "TEXT DEFAULT ''"),
     ])
+
+    # 9-1. 기록 수신함 / 경기 프리셋 (2026-12-21)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS record_inbox (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            club_name TEXT NOT NULL,
+            payload_json TEXT NOT NULL,
+            status TEXT DEFAULT 'pending',
+            source TEXT DEFAULT '',
+            created_at TIMESTAMP DEFAULT (datetime('now', '+9 hours')),
+            decided_at TEXT DEFAULT ''
+        )
+    """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS match_presets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            club_name TEXT NOT NULL,
+            name TEXT NOT NULL,
+            config_json TEXT NOT NULL DEFAULT '{}',
+            created_at TIMESTAMP DEFAULT (datetime('now', '+9 hours')),
+            UNIQUE(club_name, name)
+        )
+    """)
 
     # 10. 특수목적 사용자 테이블
     cursor.execute('''

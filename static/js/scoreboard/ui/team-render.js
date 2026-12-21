@@ -351,7 +351,8 @@ function updateScoreboardUI(skipServerPush = false) {
                 p1_cushions_made: p1.cushionsMade || 0, p2_cushions_made: p2.cushionsMade || 0,
                 p3_cushions_made: p3.cushionsMade || 0, p4_cushions_made: p4.cushionsMade || 0,
                 p1_cushion_start_inning: p1.cushionStartInning || 0, p2_cushion_start_inning: p2.cushionStartInning || 0,
-                p3_cushion_start_inning: p3.cushionStartInning || 0, p4_cushion_start_inning: p4.cushionStartInning || 0
+                p3_cushion_start_inning: p3.cushionStartInning || 0, p4_cushion_start_inning: p4.cushionStartInning || 0,
+                ...(typeof lets2MetaFields === 'function' ? lets2MetaFields() : {})
             })
         }).catch(() => {});
     }

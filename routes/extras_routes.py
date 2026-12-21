@@ -70,6 +70,13 @@ def _player_rows(conn, club_name, period='all', target=''):
         params.append(f"{target[:4]}%")
     query += " ORDER BY played_at ASC, id ASC"
 
+    # 임시 선수(통계 제외) 이름 집합
+    try:
+        temp_names = {r[0] for r in conn.execute(
+            "SELECT name FROM players WHERE club = ? AND COALESCE(is_temporary,0) = 1",
+            (club_name,)).fetchall()}
+    except Exception:
+        temp_names = set()
     by_player = {}
     for r in conn.execute(query, params).fetchall():
         winner = (r['winner'] or '').strip()
@@ -81,7 +88,7 @@ def _player_rows(conn, club_name, period='all', target=''):
                           r['p2_innings_json'], r['p1_name']))
         for name, score, hr, blank, inns_json, opp in sides:
             nm = (name or '').strip()
-            if not nm:
+            if not nm or nm in temp_names:
                 continue
             inns_arr = _parse_innings(inns_json)
             # 퍼펙트큐: 기록된 이닝이 있고 공타(0점 이닝)가 하나도 없는 경기
@@ -186,36 +193,50 @@ def extras_live(club_name):
         return err
     conn = get_db_connection()
     try:
+        try:
+            from routes.lets2_routes import _ensure, club_mark, live_meta_for, player_profile_map
+            _ensure(conn)
+            conn.commit()
+            profiles = player_profile_map(conn, club_name)
+            mark = club_mark(conn, club_name)
+        except Exception:
+            profiles, mark, live_meta_for = {}, {"mark_text": club_name[:2], "mark_image": ""}, None
         rows = conn.execute(
             "SELECT * FROM club_live_tables WHERE club_name = ? AND status = 'playing' "
             "ORDER BY table_no ASC",
             (club_name,),
         ).fetchall()
+        tables = []
+        for r in rows:
+            players = []
+            for i in range(1, 5):
+                name = (r[f'p{i}_name'] or '').strip()
+                if not name:
+                    continue
+                prof = profiles.get(name, {})
+                players.append({
+                    "name": name,
+                    "flag": prof.get('flag', '🇰🇷'), "flag_url": prof.get('flag_url', 'https://flagcdn.com/w80/kr.png'),
+                    "nickname": prof.get('nickname', ''),
+                    "is_representative": prof.get('is_representative', False),
+                    "score": int(r[f'p{i}_score'] or 0),
+                    "target": int(r[f'p{i}_target'] or 0),
+                    "avg": r[f'p{i}_avg'],
+                    "hr": int(r[f'p{i}_hr'] or 0),
+                    "attacking": int(r['turn'] or 1) == i,
+                })
+            meta = live_meta_for(conn, club_name, r['table_no'], r) if live_meta_for else {}
+            tables.append({
+                "table_no": r['table_no'],
+                "inning": int(r['inning'] or 1),
+                "turn": int(r['turn'] or 1),
+                "game_rule": r['game_rule'] or '',
+                "players": players,
+                "club_mark": mark,
+                **meta,
+            })
     finally:
         conn.close()
-
-    tables = []
-    for r in rows:
-        players = []
-        for i in range(1, 5):
-            name = (r[f'p{i}_name'] or '').strip()
-            if not name:
-                continue
-            players.append({
-                "name": name,
-                "score": int(r[f'p{i}_score'] or 0),
-                "target": int(r[f'p{i}_target'] or 0),
-                "avg": r[f'p{i}_avg'],
-                "hr": int(r[f'p{i}_hr'] or 0),
-                "attacking": int(r['turn'] or 1) == i,
-            })
-        tables.append({
-            "table_no": r['table_no'],
-            "inning": int(r['inning'] or 1),
-            "turn": int(r['turn'] or 1),
-            "game_rule": r['game_rule'] or '',
-            "players": players,
-        })
     return jsonify({"status": "ok", "club_name": club_name, "tables": tables})
 
 
@@ -341,6 +362,12 @@ def extras_record(history_id):
     """경기 기록 열람 (QR 공유 링크 대상)."""
     conn = get_db_connection()
     try:
+        try:
+            from routes.lets2_routes import _ensure
+            _ensure(conn)
+            conn.commit()
+        except Exception:
+            pass
         row = conn.execute(
             """
             SELECT c.id, c.club_name, c.p1_name, c.p2_name, c.score1, c.score2,
@@ -349,7 +376,12 @@ def extras_record(history_id):
                    COALESCE(m.p2_highrun, 0) AS p2_highrun,
                    COALESCE(m.p1_innings_json, '[]') AS p1_innings_json,
                    COALESCE(m.p2_innings_json, '[]') AS p2_innings_json,
-                   COALESCE(m.match_type, c.match_type, 'official') AS match_type
+                   COALESCE(m.match_type, c.match_type, 'official') AS match_type,
+                   COALESCE(c.match_title, '') AS match_title,
+                   COALESCE(c.match_host, '') AS match_host,
+                   COALESCE(c.match_place, '') AS match_place,
+                   COALESCE(m.p1_handicap, 100) AS p1_handicap,
+                   COALESCE(m.p2_handicap, 100) AS p2_handicap
             FROM club_match_history c
             LEFT JOIN match_detailed_history m ON c.id = m.match_id
             WHERE c.id = ?

@@ -167,7 +167,13 @@ function renderScorecardCanvas(data) {
     ctx.fillStyle = '#94a3b8';
     ctx.font = '15px sans-serif';
     const tableStr = data.tableNo ? `${data.tableNo}번 테이블` : '토너먼트 매치';
-    ctx.fillText(`${data.date || ''}  |  ${tableStr}  |  총 ${data.innings || 1}이닝`, W / 2, 122, W - 100);
+    let lets2MetaStr = '';
+    try {
+        const m = JSON.parse(localStorage.getItem('sb_match_meta') || '{}');
+        lets2MetaStr = [m.match_title, m.match_host, m.match_place].filter(Boolean).join(' · ');
+    } catch (e) { /* 문구 없음 */ }
+    ctx.fillText(`${data.date || ''}  |  ${tableStr}  |  총 ${data.innings || 1}이닝` +
+        (lets2MetaStr ? `  |  ${lets2MetaStr}` : ''), W / 2, 122, W - 100);
 
     ctx.strokeStyle = '#2d3748';
     ctx.beginPath();

@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}?v={{ app_version }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='img/favicon.png') }}?v={{ app_version }}">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>선수·경기 설정</title>
+<style>
+  body{background:#0e1319;color:#eee;font-family:'Malgun Gothic',sans-serif;margin:0;padding:20px}
+  h1{color:#00e676;font-size:1.4em}
+  .card{background:#181c20;border:1px solid #333;border-radius:10px;padding:16px;margin:12px 0}
+  select,input[type=text],textarea{padding:8px;background:#111;color:#fff;border:1px solid #444;border-radius:6px}
+  button{background:#00e676;color:#000;font-weight:bold;border:none;padding:8px 14px;border-radius:8px;cursor:pointer;margin:2px}
+  button.sub{background:#334155;color:#fff}
+  button.danger{background:#b91c1c;color:#fff}
+  .note{color:#aaa;font-size:.88em;line-height:1.5}
+  table{border-collapse:collapse;width:100%}
+  td,th{border-bottom:1px solid #2a2f36;padding:6px;text-align:left;font-size:.92em}
+  label.chk{display:inline-block;margin:4px 10px 4px 0}
+  .warn{color:#ffdf33}
+</style>
+</head>
+<body>
+<h1>🎱 선수·경기 설정</h1>
+<div class="card">
+  <label>동호회: <select id="clubSel"></select></label>
+  <span id="verBox" class="note"></span>
+  <button type="button" class="sub" onclick="checkVersion()">업데이트 확인</button>
+  <p class="note" id="recentBox"></p>
+</div>
+
+<div class="card">
+  <h3>동호회 마크</h3>
+  <div id="markPreview" style="font-size:1.6em"></div>
+  <label>마크 글자(이니셜): <input type="text" id="markText" size="8" maxlength="10"></label>
+  <label>마크 이미지: <input type="file" id="markFile" accept="image/*"></label>
+  <button type="button" onclick="saveMark()">마크 저장</button>
+  <p class="note">이미지가 있으면 이미지를, 없으면 이니셜 배지를 점수판·TV·방송 오버레이에 표시합니다.</p>
+</div>
+
+<div class="card">
+  <h3>선수 국기 · 임시/대표 선수</h3>
+  <label>선수 검색(초성 가능): <input type="text" id="playerSearch" placeholder="예: ㄱㄱㅅ"></label>
+  <div id="playerTable"></div>
+  <p class="note">임시 선수는 명예의 전당·상대 전적 통계에서 제외됩니다. 대표 선수는 목록 맨 앞에 표시됩니다.</p>
+</div>
+
+<div class="card">
+  <h3>점수판 표시 · 이름 · 음성 (이 기기)</h3>
+  <div id="toggleBox"></div>
+  <label>이름 표시:
+    <select id="nameMode">
+      <option value="name">이름만</option>
+      <option value="name_handicap">이름+핸디</option>
+      <option value="nickname">닉네임 우선</option>
+      <option value="flag_name">국기+이름</option>
+    </select>
+  </label>
+  <label class="chk"><input type="checkbox" id="turnNameVoice"> 턴 알림 때 선수 이름 읽기</label>
+  <label class="chk"><input type="checkbox" id="portraitMode"> 세로 전용 레이아웃 사용</label>
+  <label class="chk"><input type="checkbox" id="extraInning"> 후구(동점 시 연장 이닝) 사용</label>
+  <div style="margin-top:10px">
+    <label>음성 문구 템플릿 (한 줄에 하나, 예: 차례입니다=공격하세요 / {name}=선수 이름, {score}=점수)<br>
+    <textarea id="voiceTpl" rows="4" cols="60" placeholder="차례입니다={name} 선수 공격하세요"></textarea></label>
+  </div>
+  <button type="button" onclick="saveDeviceSettings()">기기 설정 저장</button>
+  <button type="button" class="sub" onclick="testVoice()">음성 테스트</button>
+</div>
+
+<div class="card">
+  <h3>경기 프리셋 · 빠른 경기</h3>
+  <label>프리셋 이름: <input type="text" id="presetName" placeholder="예: 정모 기본"></label>
+  <label>경기명: <input type="text" id="presetTitle"></label>
+  <label>주관: <input type="text" id="presetHost"></label>
+  <label>장소: <input type="text" id="presetPlace"></label>
+  <label>공 조합:
+    <select id="presetBall"><option value="">기본</option><option>흰·노랑·빨강</option><option>흰·노랑·흰</option><option>노랑·흰·빨강</option></select>
+  </label>
+  <label class="chk"><input type="checkbox" id="presetExtra"> 후구 사용</label>
+  <button type="button" onclick="savePreset()">프리셋 저장</button>
+  <div id="presetList"></div>
+  <p class="note">프리셋을 적용하면 경기명·주관·장소·공 조합·후구 설정이 이 기기에 저장되어 다음 경기 점수판과 방송 오버레이에 표시됩니다.</p>
+</div>
+
+<div class="card">
+  <h3>기록 가져오기 · 수신함</h3>
+  <label>기록 링크: <input type="text" id="importLink" size="40" placeholder="https://.../record/123"></label>
+  <button type="button" onclick="importRecord()">링크 가져오기</button>
+  <div style="margin-top:8px">
+    <label>기록 JSON 파일: <input type="file" id="importFile" accept=".json,application/json"></label>
+    <button type="button" onclick="importFile()">파일 가져오기</button>
+  </div>
+  <p class="note warn" id="importWarn"></p>
+  <div id="inboxList"></div>
+</div>
+
+<script>
+let PLAYERS=[], COUNTRIES=[], MARK={};
+function esc(s){return String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function authHeaders(){
+  const h={'Content-Type':'application/json'};
+  try{
+    const t=sessionStorage.getItem('billiards_admin_token');
+    if(t){h['Authorization']='Bearer '+t;h['X-Admin-Token']=t;}
+    const raw=sessionStorage.getItem('billiards_auth');
+    if(raw){const a=JSON.parse(raw); if(a.session_token){h['Authorization']='Bearer '+a.session_token;h['X-Admin-Token']=a.session_token;}}
+  }catch(e){}
+  return h;
+}
+async function api(url, opt){
+  const r=await fetch(url, Object.assign({cache:'no-store', headers:authHeaders()}, opt||{}));
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.message||('요청 실패 '+r.status));
+  return d;
+}
+function club(){return document.getElementById('clubSel').value;}
+const CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+function chosung(s){let o='';for(const ch of String(s||'')){const c=ch.charCodeAt(0);o+=(c>=0xAC00&&c<=0xD7A3)?CHO[Math.floor((c-0xAC00)/588)]:ch;}return o;}
+function matchSearch(name,q){q=(q||'').trim();if(!q)return true;return name.includes(q)||chosung(name).includes(q.replace(/\s/g,''));}
+window.lets2Chosung=chosung; window.lets2MatchSearch=matchSearch;
+
+async function loadClubs(){
+  const sel=document.getElementById('clubSel');
+  try{const d=await api('/api/clubs');const clubs=Array.isArray(d)?d:(d.clubs||[]);
+    sel.innerHTML=clubs.map(c=>`<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');}catch(e){}
+  const saved=localStorage.getItem('extras_club');
+  if(saved&&[...sel.options].some(o=>o.value===saved))sel.value=saved;
+  sel.addEventListener('change',()=>{localStorage.setItem('extras_club',club());loadAll();});
+  loadAll();
+}
+async function loadAll(){await Promise.allSettled([loadProfiles(),loadPresets(),loadInbox(),loadRecent()]);}
+async function loadRecent(){
+  try{const d=await api('/api/lets2/recent/'+encodeURIComponent(club()));
+    const r=d.recent;
+    document.getElementById('recentBox').innerHTML=r?
+      `최근 경기: ${esc(r.p1_name)} vs ${esc(r.p2_name)} (${r.score1}:${r.score2}) · <a href="/record/${r.id}" style="color:#00e676">기록 보기</a> · 점수판에서 같은 선수로 바로 시작할 수 있습니다.`:'최근 경기가 없습니다.';
+  }catch(e){}
+}
+async function loadProfiles(){
+  const d=await api('/api/lets2/profiles/'+encodeURIComponent(club()));
+  PLAYERS=d.players;COUNTRIES=d.countries;MARK=d.club_mark||{};
+  document.getElementById('markText').value=MARK.mark_text||'';
+  renderMark();renderPlayers();
+}
+function renderMark(){
+  document.getElementById('markPreview').innerHTML=MARK.mark_image?
+    `<img src="${MARK.mark_image}" alt="마크" style="height:48px;border-radius:8px">`:
+    `<span style="background:#14532d;color:#fff;padding:6px 14px;border-radius:999px;font-weight:900">${esc(MARK.mark_text||club().slice(0,2))}</span>`;
+}
+function renderPlayers(){
+  const q=document.getElementById('playerSearch').value;
+  const rows=PLAYERS.filter(p=>matchSearch(p.name,q)).map(p=>`<tr>
+    <td>${p.is_representative?'⭐ ':''}<img src="${esc(p.flag_url||'')}" alt="" style="height:1em;vertical-align:middle;border-radius:2px;"> ${esc(p.name)} (${p.handicap})</td>
+    <td><select id="ct_${p.id}">${COUNTRIES.map(c=>`<option value="${c.code}" ${c.code===p.country?'selected':''}>${c.flag} ${c.code}</option>`).join('')}</select></td>
+    <td><input type="text" id="nick_${p.id}" value="${esc(p.nickname)}" size="10" placeholder="닉네임"></td>
+    <td><label class="chk"><input type="checkbox" id="temp_${p.id}" ${p.is_temporary?'checked':''}> 임시</label>
+        <label class="chk"><input type="checkbox" id="rep_${p.id}" ${p.is_representative?'checked':''}> 대표</label></td>
+    <td><button type="button" onclick="savePlayer(${p.id})">저장</button></td></tr>`).join('');
+  document.getElementById('playerTable').innerHTML=
+    `<table><tr><th>선수</th><th>국가</th><th>닉네임</th><th>구분</th><th></th></tr>${rows||'<tr><td colspan="5">선수 없음</td></tr>'}</table>`;
+}
+async function savePlayer(id){
+  try{await api('/api/lets2/player-profile',{method:'POST',body:JSON.stringify({
+    club_name:club(),player_id:id,country:document.getElementById('ct_'+id).value,
+    nickname:document.getElementById('nick_'+id).value,
+    is_temporary:document.getElementById('temp_'+id).checked,
+    is_representative:document.getElementById('rep_'+id).checked})});
+    alert('저장했습니다.');loadProfiles();
+  }catch(e){alert(e.message);}
+}
+async function saveMark(){
+  const file=document.getElementById('markFile').files[0];
+  let image=MARK.mark_image||'';
+  if(file){
+    if(file.size>300000){alert('이미지는 300KB 이하로 올려주세요.');return;}
+    image=await new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.readAsDataURL(file);});
+  }
+  try{await api('/api/lets2/club-mark',{method:'POST',body:JSON.stringify({
+    club_name:club(),mark_text:document.getElementById('markText').value,mark_image:image})});
+    alert('마크를 저장했습니다.');loadProfiles();
+  }catch(e){alert(e.message);}
+}
+const TOGGLES=[['avg','에버'],['hr','하이런'],['target','목표/핸디'],['inning','이닝'],['rate','득점율'],['remaining','잔여점수'],['shotclock','샷클락']];
+function loadDeviceSettings(){
+  let t={};try{t=JSON.parse(localStorage.getItem('sb_display_toggles')||'{}');}catch(e){}
+  document.getElementById('toggleBox').innerHTML=TOGGLES.map(([k,label])=>
+    `<label class="chk"><input type="checkbox" id="tg_${k}" ${t[k]===false?'':'checked'}> ${label} 표시</label>`).join('');
+  document.getElementById('nameMode').value=localStorage.getItem('sb_name_mode')||'name';
+  document.getElementById('turnNameVoice').checked=localStorage.getItem('sb_turn_name_voice')==='1';
+  document.getElementById('portraitMode').checked=localStorage.getItem('sb_portrait_mode')==='1';
+  document.getElementById('extraInning').checked=localStorage.getItem('sb_extra_inning')==='1';
+  document.getElementById('voiceTpl').value=localStorage.getItem('sb_voice_templates')||'';
+}
+function saveDeviceSettings(){
+  const t={};TOGGLES.forEach(([k])=>t[k]=document.getElementById('tg_'+k).checked);
+  localStorage.setItem('sb_display_toggles',JSON.stringify(t));
+  localStorage.setItem('sb_name_mode',document.getElementById('nameMode').value);
+  localStorage.setItem('sb_turn_name_voice',document.getElementById('turnNameVoice').checked?'1':'0');
+  localStorage.setItem('sb_portrait_mode',document.getElementById('portraitMode').checked?'1':'0');
+  localStorage.setItem('sb_extra_inning',document.getElementById('extraInning').checked?'1':'0');
+  localStorage.setItem('sb_voice_templates',document.getElementById('voiceTpl').value);
+  alert('기기 설정을 저장했습니다. 점수판을 열면 반영됩니다.');
+}
+function testVoice(){
+  saveDeviceSettingsSilent();
+  const tpl=(localStorage.getItem('sb_voice_templates')||'').split('\n')[0]||'';
+  let text='홍길동 선수 차례입니다';
+  const m=tpl.split('=');if(m.length>1)text=m.slice(1).join('=').replaceAll('{name}','홍길동').replaceAll('{score}','10');
+  try{const u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';speechSynthesis.speak(u);}catch(e){alert(text);}
+}
+function saveDeviceSettingsSilent(){
+  localStorage.setItem('sb_voice_templates',document.getElementById('voiceTpl').value);
+}
+async function savePreset(){
+  const config={match_title:document.getElementById('presetTitle').value,
+    match_host:document.getElementById('presetHost').value,
+    match_place:document.getElementById('presetPlace').value,
+    ball_combo:document.getElementById('presetBall').value,
+    extra_inning_rule:document.getElementById('presetExtra').checked};
+  try{await api('/api/lets2/presets/'+encodeURIComponent(club()),{method:'POST',
+    body:JSON.stringify({name:document.getElementById('presetName').value,config})});
+    alert('프리셋을 저장했습니다.');loadPresets();
+  }catch(e){alert(e.message);}
+}
+async function loadPresets(){
+  try{const d=await api('/api/lets2/presets/'+encodeURIComponent(club()));
+    window._presets=d.presets;
+    document.getElementById('presetList').innerHTML=d.presets.map((p,i)=>
+      `<div>${esc(p.name)} <span class="note">${esc(p.config.match_title||'')} ${esc(p.config.match_place||'')}</span>
+       <button type="button" class="sub" onclick="applyPreset(${i})">적용</button>
+       <button type="button" class="danger" onclick="deletePreset(${p.id})">삭제</button></div>`).join('')||'<p class="note">프리셋 없음</p>';
+  }catch(e){}
+}
+function applyPreset(i){
+  const c=(window._presets[i]||{}).config||{};
+  localStorage.setItem('sb_match_meta',JSON.stringify(c));
+  localStorage.setItem('sb_extra_inning',c.extra_inning_rule?'1':'0');
+  alert('프리셋을 적용했습니다. 점수판을 열면 경기 문구가 표시됩니다.');
+}
+async function deletePreset(id){
+  try{await api('/api/lets2/presets/'+encodeURIComponent(club()),{method:'DELETE',body:JSON.stringify({id})});loadPresets();}
+  catch(e){alert(e.message);}
+}
+async function importRecord(){
+  try{const d=await api('/api/lets2/inbox',{method:'POST',body:JSON.stringify({
+    club_name:club(),link:document.getElementById('importLink').value})});
+    document.getElementById('importWarn').textContent=(d.warnings||[]).join(' / ');
+    alert('수신함에 넣었습니다.');loadInbox();
+  }catch(e){alert(e.message);}
+}
+async function importFile(){
+  const f=document.getElementById('importFile').files[0];
+  if(!f){alert('파일을 고르세요.');return;}
+  const text=await f.text();
+  try{const d=await api('/api/lets2/inbox',{method:'POST',body:JSON.stringify({
+    club_name:club(),payload:text})});
+    document.getElementById('importWarn').textContent=(d.warnings||[]).join(' / ');
+    alert('수신함에 넣었습니다.');loadInbox();
+  }catch(e){alert(e.message);}
+}
+async function loadInbox(){
+  try{const d=await api('/api/lets2/inbox?club_name='+encodeURIComponent(club()));
+    document.getElementById('inboxList').innerHTML=d.items.map(it=>{
+      const r=it.record||{};
+      const opts=PLAYERS.map(p=>`<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('');
+      const actions=it.status==='pending'?
+        `<select id="map1_${it.id}"><option value="">${esc(r.p1_name)}(그대로/신규)</option>${opts}</select>
+         <select id="map2_${it.id}"><option value="">${esc(r.p2_name)}(그대로/신규)</option>${opts}</select>
+         <button type="button" onclick="decide(${it.id},'accept')">수락·기록 반영</button>
+         <button type="button" class="danger" onclick="decide(${it.id},'reject')">거절</button>`:'';
+      return `<div class="card" style="margin:8px 0">#${it.id} [${esc(it.status)}] ${esc(r.p1_name)} vs ${esc(r.p2_name)}
+        ${r.score1}:${r.score2} · ${r.innings}이닝 · ${esc(r.played_at||'')} <span class="note">${esc(it.source||'')}</span><br>${actions}</div>`;
+    }).join('')||'<p class="note">수신함 비어 있음</p>';
+  }catch(e){}
+}
+async function decide(id,action){
+  const mapping=action==='accept'?{p1:document.getElementById('map1_'+id).value,
+    p2:document.getElementById('map2_'+id).value}:{};
+  try{await api('/api/lets2/inbox/'+id+'/decide',{method:'POST',
+    body:JSON.stringify({action,mapping})});loadInbox();loadRecent();}
+  catch(e){alert(e.message);}
+}
+async function checkVersion(){
+  try{const d=await api('/api/lets2/version');
+    document.getElementById('verBox').textContent=
+      `현재 ${d.current_version} · 최신 ${d.latest_version} · ${d.message} (${d.checked_at} 확인)`;
+  }catch(e){alert(e.message);}
+}
+document.getElementById('playerSearch').addEventListener('input',renderPlayers);
+loadDeviceSettings();loadClubs();checkVersion();
+</script>
+</body>
+</html>

@@ -136,6 +136,21 @@ def update_live_table():
         int(req.get('p1_cushion_start_inning', 0) or 0), int(req.get('p2_cushion_start_inning', 0) or 0),
         int(req.get('p3_cushion_start_inning', 0) or 0), int(req.get('p4_cushion_start_inning', 0) or 0)
     ))
+    # 경기명·주관·장소·공 조합·수구·후구 메타 (있을 때만 갱신, 기존 값 보존)
+    try:
+        from routes.lets2_routes import _ensure
+        _ensure(conn)
+        meta_keys = ('match_title', 'match_host', 'match_place', 'ball_combo', 'cue_ball')
+        if any(k in req for k in meta_keys) or 'extra_inning_rule' in req:
+            conn.execute(
+                "UPDATE club_live_tables SET match_title=?, match_host=?, match_place=?, "
+                "ball_combo=?, cue_ball=?, extra_inning_rule=? WHERE club_name=? AND table_no=?",
+                (str(req.get('match_title') or '')[:80], str(req.get('match_host') or '')[:80],
+                 str(req.get('match_place') or '')[:80], str(req.get('ball_combo') or '')[:40],
+                 str(req.get('cue_ball') or '')[:40], 1 if req.get('extra_inning_rule') else 0,
+                 club_name, table_no))
+    except Exception:
+        pass
     conn.commit()
     conn.close()
 
@@ -221,18 +236,34 @@ def get_live_tables(club_name):
         return jsonify({"status": "error", "message": "타 동호회의 실시간 테이블을 조회할 수 없습니다."}), 403
 
     conn = get_db_connection()
+    try:
+        from routes.lets2_routes import _ensure, club_mark, live_meta_for, player_profile_map
+        _ensure(conn)
+        conn.commit()
+        profiles = player_profile_map(conn, clean_club)
+        mark = club_mark(conn, clean_club)
+    except Exception:
+        profiles, mark, live_meta_for = {}, {}, None
     tables = conn.execute('''
         SELECT * FROM club_live_tables
         WHERE TRIM(club_name) = ? AND status = 'playing'
         ORDER BY table_no ASC
     ''', (clean_club,)).fetchall()
-    conn.close()
 
     result = []
     for t in tables:
         d = dict(t)
         d['game_rule'] = d.get('game_rule') or '2p_4ball_1cushion'
+        d['club_mark'] = mark
+        for i in (1, 2, 3, 4):
+            prof = profiles.get((d.get(f'p{i}_name') or '').strip(), {})
+            d[f'p{i}_flag'] = prof.get('flag', '🇰🇷')
+            d[f'p{i}_flag_url'] = prof.get('flag_url', 'https://flagcdn.com/w80/kr.png')
+            d[f'p{i}_representative'] = prof.get('is_representative', False)
+        if live_meta_for:
+            d.update(live_meta_for(conn, clean_club, d.get('table_no'), t))
         result.append(d)
+    conn.close()
 
     return jsonify(result)
 

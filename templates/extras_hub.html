@@ -2,6 +2,9 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}?v={{ app_version }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='img/favicon.png') }}?v={{ app_version }}">
+
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>부가기능</title>
 <style>
@@ -28,6 +31,7 @@
     <a class="btn" id="lnkVersus" href="#">⚔️ 상대 전적</a>
     <a class="btn" id="lnkOverlay" href="#">📺 방송 오버레이</a>
     <a class="btn" href="/practice">🎯 연습 카운터</a>
+    <a class="btn" href="/lets2">🎱 선수·경기 설정</a>
   </div>
   <p class="note">방송 오버레이는 OBS 브라우저 소스에 위 주소를 넣으면 투명 배경 한 줄 점수판으로 표시됩니다.
   특정 당구대만 보이려면 주소 뒤에 <b>?table=1</b> 처럼 붙이세요. 2초마다 자동 갱신됩니다.</p>

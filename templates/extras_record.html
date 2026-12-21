@@ -2,6 +2,9 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}?v={{ app_version }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='img/favicon.png') }}?v={{ app_version }}">
+
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>경기 기록 #{{ history_id }}</title>
 <style>
@@ -19,6 +22,10 @@
 <body>
 <h1>🏆 경기 기록</h1>
 <div class="card" id="box">불러오는 중…</div>
+<div class="card" id="trend"><h3 style="color:#00e676;margin-top:0">📈 누적 점수 · 목표 달성율 추이</h3>
+<div id="trendBox">불러오는 중…</div>
+<p class="note"><a id="exportLink" href="#" style="color:#00e676">기록 JSON 내보내기</a>
+· 다른 동호회에서는 선수·경기 설정(/lets2) 수신함에서 이 링크나 JSON으로 가져올 수 있습니다.</p></div>
 <div class="card">
   <img class="qr" id="qrImg" width="180" height="180" alt="QR 코드">
   <p class="note">이 QR을 스캔하면 이 기록 페이지를 볼 수 있습니다.<br><span id="pageUrl"></span></p>
@@ -48,7 +55,9 @@ async function load(){
     if (d.status!=='ok'){ box.textContent=d.message||'기록을 찾을 수 없습니다.'; return; }
     const m=d.record;
     const inn=Math.max(1,m.innings||1);
-    let html=`<p class="note">${esc(m.club_name)} · ${esc(String(m.played_at||'').slice(0,16))} · ${inn}이닝</p>
+    const metaParts=[m.match_title,m.match_host,m.match_place].filter(Boolean);
+    let html=(metaParts.length?`<p style="color:#7dd3fc;font-weight:900">${esc(metaParts.join(' · '))}</p>`:'')+
+      `<p class="note">${esc(m.club_name)} · ${esc(String(m.played_at||'').slice(0,16))} · ${inn}이닝</p>
       <div class="names">${esc(m.p1_name)} vs ${esc(m.p2_name)}</div>
       <div class="score">${m.score1} : ${m.score2}</div>
       <p>승자 <b style="color:#ffdf33">${esc(m.winner||'무승부')}</b> ·
@@ -63,6 +72,34 @@ async function load(){
   }catch(e){ box.textContent='기록을 불러오지 못했습니다.'; }
 }
 load();
+document.getElementById('exportLink').href='/api/lets2/record-export/'+ID;
+async function loadTrend(){
+  const box=document.getElementById('trendBox');
+  try{
+    const r=await fetch('/api/lets2/trend/'+ID+'?t='+Date.now(),{cache:'no-store'});
+    const d=await r.json();
+    if(d.status!=='ok'){box.textContent='추이 데이터가 없습니다.';return;}
+    const a=d.p1_series||[],b=d.p2_series||[];
+    const n=Math.max(a.length,b.length);
+    if(!n){box.textContent='이닝별 기록이 없어 추이를 그릴 수 없습니다.';return;}
+    const W=560,H=220,P=34;
+    const maxPct=Math.max(100,...a.map(x=>x.pct),...b.map(x=>x.pct));
+    const X=i=>P+(W-2*P)*(n===1?0.5:i/(n-1));
+    const Y=p=>H-P-(H-2*P)*Math.min(p,maxPct)/maxPct;
+    const line=(s,color)=>`<polyline fill="none" stroke="${color}" stroke-width="3" points="${
+      s.map((x,i)=>X(i)+','+Y(x.pct)).join(' ')}"/>`+
+      s.map((x,i)=>`<circle cx="${X(i)}" cy="${Y(x.pct)}" r="4" fill="${color}"><title>${x.inning}이닝 누적 ${x.cumulative}점 (${x.pct}%)</title></circle>`).join('');
+    box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:560px;background:#111;border-radius:8px">
+      <line x1="${P}" y1="${Y(100)}" x2="${W-P}" y2="${Y(100)}" stroke="#555" stroke-dasharray="5 5"/>
+      <text x="${P}" y="${Y(100)-6}" fill="#aaa" font-size="12">목표 100%</text>
+      ${line(a,'#00e676')}${line(b,'#38bdf8')}</svg>
+      <p class="note"><span style="color:#00e676">● ${esc(d.record.p1_name)}</span>
+      누적 ${a.length?a[a.length-1].cumulative:0}점 (${a.length?a[a.length-1].pct:0}%) ·
+      <span style="color:#38bdf8">● ${esc(d.record.p2_name)}</span>
+      누적 ${b.length?b[b.length-1].cumulative:0}점 (${b.length?b[b.length-1].pct:0}%)</p>`;
+  }catch(e){box.textContent='추이를 불러오지 못했습니다.';}
+}
+loadTrend();
 </script>
 </body>
 </html>

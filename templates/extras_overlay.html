@@ -2,6 +2,9 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}?v={{ app_version }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='img/favicon.png') }}?v={{ app_version }}">
+
 <title>방송 오버레이 - {{ club_name }}</title>
 <style>
   html, body { margin:0; padding:0; background:transparent; overflow:hidden;
@@ -26,6 +29,9 @@
 </style>
 </head>
 <body>
+<div id="meta" style="position:fixed;left:50%;bottom:150px;transform:translateX(-50%);color:#7dd3fc;
+  background:rgba(10,14,20,.82);padding:6px 16px;border-radius:999px;font-size:20px;font-weight:900;
+  white-space:nowrap;display:none"></div>
 <div id="bar" style="display:none"></div>
 <div id="empty">진행 중인 경기가 없습니다</div>
 <script>
@@ -45,11 +51,21 @@ async function refresh(){
     const t = tables[0];
     const half = Math.ceil(t.players.length/2);
     const left = t.players.slice(0,half), right = t.players.slice(half);
-    const plHtml = p => `<div class="pl${p.attacking?' atk':''}"><div class="nm">${esc(p.name)}</div>` +
+    const mark = t.club_mark || {};
+    const markFlagHtml = p => mark.mark_image
+      ? `<span style="position:relative;display:inline-block;vertical-align:middle;margin-right:6px;line-height:0;"><img src="${mark.mark_image}" alt="" style="height:30px;border-radius:4px;"><img src="${esc(p.flag_url||'https://flagcdn.com/w80/kr.png')}" alt="" style="position:absolute;right:17%;top:46%;height:9%;border-radius:1px;box-shadow:0 0 2px rgba(0,0,0,.6);"></span>`
+      : (mark.mark_text ? `<span style="font-size:13px;background:#14532d;padding:1px 7px;border-radius:999px;margin-right:5px;">${esc(mark.mark_text)}</span>` : '');
+    const plHtml = p => `<div class="pl${p.attacking?' atk':''}"><div class="nm">${markFlagHtml(p)}${p.is_representative?'⭐':''}${esc(p.name)}</div>` +
       `<div class="sc">${p.score}</div><div class="tg">목표 ${p.target||'-'} · HR ${p.hr}</div></div>`;
     bar.innerHTML = left.map(plHtml).join('') +
       `<div class="mid"><div class="inn">${t.inning}</div><div class="lbl">이닝 · ${esc(t.table_no)}번대</div></div>` +
       right.map(plHtml).join('');
+    const metaParts = [t.match_title, t.match_host, t.match_place].filter(Boolean);
+    const metaEl = document.getElementById('meta');
+    if (metaParts.length) {
+      metaEl.textContent = metaParts.join(' · ') + (t.ball_combo ? ' · 공 ' + t.ball_combo : '');
+      metaEl.style.display = 'block';
+    } else metaEl.style.display = 'none';
     bar.style.display='flex'; empty.style.display='none';
   }catch(e){ /* 다음 주기에 재시도 */ }
 }

@@ -132,7 +132,8 @@ async function saveAndFinish(autoLogoutImmediately = false, isInningLimitReached
                     tournament_round: effectiveRoundLabel,
                     game_rule: result.gameRule,
                     participants: result.participants,
-                    first_attacker: result.firstAttacker
+                    first_attacker: result.firstAttacker,
+                    ...(typeof lets2MetaFields === 'function' ? lets2MetaFields() : {})
                 })
             })
         ];
@@ -236,7 +237,8 @@ async function saveAndFinish(autoLogoutImmediately = false, isInningLimitReached
                     tournament_round: bracketRoundLabel,
                     game_rule: result.gameRule,
                     participants: result.participants,
-                    first_attacker: result.firstAttacker
+                    first_attacker: result.firstAttacker,
+                    ...(typeof lets2MetaFields === 'function' ? lets2MetaFields() : {})
                 })
             })
         ]).then(() => {
