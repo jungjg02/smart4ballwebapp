@@ -275,9 +275,9 @@ function renderClubSelectOptions(clubs) {
             opts = '<option value="ALL">전체 동호회 보기</option>';
         }
         opts += (clubs || []).map(c => `<option value="${c.name}">${c.name}</option>`).join('');
-        if (isBracketClub) {
+        if (isBracketClub || isFilter) {
             opts += '<option value="소속없음">소속없음</option>';
-        } else if (!isFilter && (sel.id === 'newPlayerClub' || sel.id === 'editClub')) {
+        } else if (sel.id === 'newPlayerClub' || sel.id === 'editClub') {
             opts += '<option value="소속없음">소속없음</option>';
         }
 

@@ -477,3 +477,116 @@ window.applyServerSettingsCardOrder = applyServerSettingsCardOrder;
 window.applyStoredSettingsCardOrder = applyStoredSettingsCardOrder;
 window.saveSettingsCardOrder = saveSettingsCardOrder;
 window.collectSettingsCardOrder = collectSettingsCardOrder;
+
+// =========================================================================
+// 설정 항목 바로가기 바 (2026-12-21)
+// - 설정 탭 상단(#settingsShortcutBar)에 카드별 바로가기 버튼을 만든다.
+// - 클릭하면 해당 카드로 스크롤 이동하고, 접혀 있으면 펼친다.
+// - 정렬: 최근 클릭한 항목이 앞으로 오며, 순서를 localStorage에 저장해
+//   다음 접속에도 유지한다. 처음에는 현재 카드 순서대로.
+// - 카드 연결은 data-settings-card 식별자 기준이라 드래그 재정렬에도 깨지지 않는다.
+// =========================================================================
+
+const SETTINGS_SHORTCUT_RECENT_KEY = 'billiards_settings_shortcut_recent_v1';
+
+function getSettingsShortcutRecent() {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(SETTINGS_SHORTCUT_RECENT_KEY) || '[]');
+        return Array.isArray(parsed) ? parsed.filter(k => typeof k === 'string' && k) : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function settingsShortcutLabel(cardEl) {
+    const h2 = cardEl.querySelector(':scope > .settings-card-header h2');
+    let label = h2 ? h2.textContent.trim() : (cardEl.getAttribute('data-settings-card') || '');
+    label = label.replace(/^[^0-9A-Za-z가-힣]+/, '').split('(')[0].trim();
+    return label || cardEl.getAttribute('data-settings-card') || '';
+}
+
+function renderSettingsShortcutBar() {
+    const wrap = document.getElementById('settingsShortcutButtons');
+    if (!wrap) return;
+    const cards = getSettingsCards().filter(cardEl => {
+        return window.getComputedStyle(cardEl).display !== 'none';
+    });
+    const recent = getSettingsShortcutRecent();
+    const recentRank = new Map(recent.map((key, idx) => [key, idx]));
+    const ordered = cards.slice().sort((a, b) => {
+        const ra = recentRank.has(a.getAttribute('data-settings-card'))
+            ? recentRank.get(a.getAttribute('data-settings-card')) : Number.MAX_SAFE_INTEGER;
+        const rb = recentRank.has(b.getAttribute('data-settings-card'))
+            ? recentRank.get(b.getAttribute('data-settings-card')) : Number.MAX_SAFE_INTEGER;
+        if (ra !== rb) return ra - rb;
+        return cards.indexOf(a) - cards.indexOf(b);
+    });
+
+    wrap.innerHTML = '';
+    ordered.forEach(cardEl => {
+        const cardKey = cardEl.getAttribute('data-settings-card');
+        if (!cardKey) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'settings-shortcut-btn' + (recentRank.has(cardKey) ? ' is-recent' : '');
+        btn.textContent = settingsShortcutLabel(cardEl);
+        btn.title = settingsShortcutLabel(cardEl);
+        btn.setAttribute('data-shortcut-card', cardKey);
+        btn.addEventListener('click', () => goToSettingsCard(cardKey));
+        wrap.appendChild(btn);
+    });
+}
+
+function goToSettingsCard(cardKey) {
+    const cardEl = document.querySelector(`#tab-settings .card[data-settings-card="${cardKey}"]`);
+    if (!cardEl) return;
+
+    // 최근 클릭 순서를 앞으로 당겨 저장하고 바를 다시 정렬한다.
+    const recent = getSettingsShortcutRecent().filter(k => k !== cardKey);
+    recent.unshift(cardKey);
+    try {
+        localStorage.setItem(SETTINGS_SHORTCUT_RECENT_KEY, JSON.stringify(recent));
+    } catch (e) {}
+    renderSettingsShortcutBar();
+
+    // 접혀 있으면 펼친다.
+    if (cardEl.classList.contains('is-collapsed')) {
+        if (typeof applySettingsCardState === 'function') {
+            applySettingsCardState(cardEl, true, true);
+        } else if (typeof toggleSettingsCard === 'function') {
+            toggleSettingsCard(cardKey);
+        }
+        if (cardKey === 'gemini_vision_receipt'
+            && typeof currentUserRole !== 'undefined' && currentUserRole === 'admin'
+            && typeof loadGeminiVisionConfig === 'function') {
+            loadGeminiVisionConfig();
+        }
+    }
+
+    // 고정 바로가기 바 높이를 빼고 카드 제목이 보이게 이동한다.
+    const bar = document.getElementById('settingsShortcutBar');
+    const offset = (bar ? bar.offsetHeight : 0) + 10;
+    const top = cardEl.getBoundingClientRect().top + window.scrollY - offset;
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+
+    // 도착한 카드를 잠깐 강조한다.
+    const prevOutline = cardEl.style.outline;
+    cardEl.style.outline = '2px solid var(--accent)';
+    setTimeout(() => { cardEl.style.outline = prevOutline; }, 1200);
+}
+
+// 카드 순서 복원·역할별 카드 제거 뒤에도 바가 최신 상태가 되게 init에 연결한다.
+const _initSettingsCardDragOriginal = initSettingsCardDrag;
+initSettingsCardDrag = function () {
+    _initSettingsCardDragOriginal();
+    renderSettingsShortcutBar();
+};
+window.initSettingsCardDrag = initSettingsCardDrag;
+window.renderSettingsShortcutBar = renderSettingsShortcutBar;
+window.goToSettingsCard = goToSettingsCard;
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', renderSettingsShortcutBar);
+} else {
+    renderSettingsShortcutBar();
+}
