@@ -45,8 +45,8 @@
     }
     function markHtml(flagUrl) {
         if (clubMark.mark_image) {
-            const flag = flagUrl ? `<img src="${flagUrl}" alt="" style="position:absolute;right:17%;top:46%;height:9%;border-radius:1px;box-shadow:0 0 2px rgba(0,0,0,.6);">` : '';
-            return `<span class="lets2-markwrap" style="position:relative;display:inline-block;vertical-align:middle;margin-right:6px;line-height:0;"><img src="${clubMark.mark_image}" alt="" style="height:1.5em;border-radius:4px;">${flag}</span>`;
+            const flag = flagUrl ? `<img src="${flagUrl}" alt="" style="position:absolute;left:-40%;top:38%;height:24%;border-radius:1px;box-shadow:0 0 2px rgba(0,0,0,.6);">` : '';
+            return `<span class="lets2-markwrap" style="position:relative;display:inline-block;vertical-align:middle;margin-left:.62em;margin-right:6px;line-height:0;"><img src="${clubMark.mark_image}" alt="" style="height:1.5em;border-radius:4px;">${flag}</span>`;
         }
         if (clubMark.mark_text) {
             return `<span style="font-size:.55em;background:#14532d;color:#fff;padding:1px 6px;border-radius:999px;vertical-align:middle;margin-right:4px;">${esc(clubMark.mark_text)}</span>`;
@@ -125,6 +125,13 @@
 
         // 세로 전용 레이아웃
         modal.classList.toggle('lets2-portrait', localStorage.getItem('sb_portrait_mode') === '1');
+        // 4인 28:9 초광폭 배치 (2026-12-21)
+        modal.classList.toggle('lets2-289', localStorage.getItem('sb_ultrawide_289') === '1');
+        // 득점 표시 방식: 단계별(3C·BS 단계만) / 전체(개수까지) (2026-12-21)
+        const scoreMode = localStorage.getItem('sb_score_display_mode') || 'full';
+        modal.querySelectorAll('.pro-cushion-text').forEach(el => {
+            el.style.display = scoreMode === 'stage' ? 'none' : '';
+        });
         ensurePanelButton(modal);
     }
 
@@ -139,6 +146,50 @@
         btn.onclick = openPanel;
         document.body.appendChild(btn);
     }
+
+
+    // 상단 문구 (부가기능 허브와 같은 localStorage 공유, 2026-12-21)
+    function bannerList(){
+        try{ const a=JSON.parse(localStorage.getItem('sb_banner_list')||'[]');
+             return Array.isArray(a)?a.filter(x=>typeof x==='string'&&x.trim()):[]; }catch(e){ return []; }
+    }
+    function applyBannerNow(){
+        if (typeof applyScoreboardCustomStyle==='function') applyScoreboardCustomStyle();
+    }
+    function renderBannerSection(){
+        const el=document.getElementById('l2_banner_list'); if(!el) return;
+        const list=bannerList(); const cur=localStorage.getItem('sb_banner_text')||'';
+        el.innerHTML=list.length?list.map((v,i)=>
+          `<span style="display:inline-flex;align-items:center;gap:6px;margin:4px 6px 4px 0;padding:7px 11px;border-radius:999px;cursor:pointer;border:2px solid ${v===cur?'#00e676':'#444'};background:${v===cur?'#06351f':'#111'};color:#fff" onclick="lets2SelectBanner(${i})">${v===cur?'✓ ':''}${esc(v)}<button type="button" title="삭제" style="background:#b91c1c;color:#fff;border:none;padding:2px 8px;border-radius:999px;font-size:.85em;cursor:pointer" onclick="event.stopPropagation();lets2DeleteBanner(${i})">삭제</button></span>`).join('')
+          :'<span style="color:#999;">저장된 문구가 없습니다.</span>';
+        const input=document.getElementById('l2_banner_text');
+        if(input) input.value=cur;
+    }
+    window.lets2SelectBanner=function(i){
+        const v=bannerList()[i]; if(v==null) return;
+        localStorage.setItem('sb_banner_text',v);
+        applyBannerNow(); renderBannerSection();
+    };
+    window.lets2DeleteBanner=function(i){
+        const list=bannerList(); const removed=list.splice(i,1)[0];
+        localStorage.setItem('sb_banner_list',JSON.stringify(list));
+        if(removed&&removed===(localStorage.getItem('sb_banner_text')||''))
+            localStorage.removeItem('sb_banner_text');
+        applyBannerNow(); renderBannerSection();
+    };
+    window.lets2SaveBanner=function(){
+        const input=document.getElementById('l2_banner_text');
+        const v=input?input.value.trim():'';
+        if(!v){ localStorage.removeItem('sb_banner_text'); applyBannerNow(); renderBannerSection(); return; }
+        const list=bannerList();
+        if(!list.includes(v)){ list.push(v); localStorage.setItem('sb_banner_list',JSON.stringify(list)); }
+        localStorage.setItem('sb_banner_text',v);
+        applyBannerNow(); renderBannerSection();
+    };
+    window.lets2BannerOff=function(){
+        localStorage.removeItem('sb_banner_text');
+        applyBannerNow(); renderBannerSection();
+    };
 
     function openPanel() {
         closePanel();
@@ -172,6 +223,25 @@
           <label style="display:block;margin:10px 0;">
             <input id="l2_portrait" type="checkbox" ${localStorage.getItem('sb_portrait_mode') === '1' ? 'checked' : ''}>
             세로 전용 레이아웃</label>
+          <label style="display:block;margin:10px 0;">
+            <input id="l2_ultrawide" type="checkbox" ${localStorage.getItem('sb_ultrawide_289') === '1' ? 'checked' : ''}>
+            4인 28:9 초광폭 배치</label>
+          <label style="display:block;margin:10px 0;">득점 표시 방식
+            <select id="l2_score_mode" style="width:100%;padding:9px;background:#111;color:#fff;border:1px solid #444;border-radius:6px;">
+              <option value="full" ${(localStorage.getItem('sb_score_display_mode') || 'full') === 'full' ? 'selected' : ''}>전체 표시 (3C·뱅크샷 개수까지)</option>
+              <option value="stage" ${localStorage.getItem('sb_score_display_mode') === 'stage' ? 'selected' : ''}>단계별 표시 (현재 단계만)</option>
+            </select></label>
+
+          <div style="margin:14px 0;padding-top:12px;border-top:1px solid #333;">
+            <div style="font-weight:bold;margin-bottom:6px;">상단 문구</div>
+            <div id="l2_banner_list"></div>
+            <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+              <input id="l2_banner_text" type="text" placeholder="새 문구 입력"
+                style="flex:1;min-width:180px;padding:9px;background:#111;color:#fff;border:1px solid #444;border-radius:6px;">
+              <button type="button" onclick="lets2SaveBanner()" style="background:#00e676;color:#000;font-weight:900;border:none;padding:9px 14px;border-radius:8px;cursor:pointer;">문구 저장</button>
+              <button type="button" onclick="lets2BannerOff()" style="background:#334155;color:#fff;font-weight:bold;border:none;padding:9px 14px;border-radius:8px;cursor:pointer;">끄기</button>
+            </div>
+          </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
             <button type="button" onclick="lets2SaveMeta()" style="background:#00e676;color:#000;font-weight:900;border:none;padding:10px 16px;border-radius:8px;cursor:pointer;">저장</button>
             <button type="button" onclick="lets2SwapSeatsInGame()" style="background:#334155;color:#fff;font-weight:bold;border:none;padding:10px 14px;border-radius:8px;cursor:pointer;">⇄ 자리 바꾸기(경기 중)</button>
@@ -182,6 +252,7 @@
           </div>
         </div>`;
         document.body.appendChild(panel);
+        renderBannerSection();
     }
     function closePanel() {
         const p = document.getElementById('lets2Panel');
@@ -200,6 +271,8 @@
         localStorage.setItem('sb_match_meta', JSON.stringify(m));
         localStorage.setItem('sb_extra_inning', document.getElementById('l2_extra').checked ? '1' : '0');
         localStorage.setItem('sb_portrait_mode', document.getElementById('l2_portrait').checked ? '1' : '0');
+        localStorage.setItem('sb_ultrawide_289', document.getElementById('l2_ultrawide').checked ? '1' : '0');
+        localStorage.setItem('sb_score_display_mode', document.getElementById('l2_score_mode').value);
         const club = (typeof activeClubContext !== 'undefined' && activeClubContext) || '';
         const table = (typeof activeTableNoContext !== 'undefined' && activeTableNoContext) || null;
         if (club && table) {
@@ -346,6 +419,15 @@
       }
       @media (orientation: portrait) {
         #scoreModal.lets2-portrait .pro-sb-shell { position: fixed !important; }
+      }
+      #scoreModal.lets2-289 .pro-sb-shell {
+        width: min(100vw, calc(100dvh * 28 / 9)) !important;
+        height: min(100dvh, calc(100vw * 9 / 28)) !important;
+        max-width: 100vw !important; max-height: 100dvh !important;
+        margin: auto !important;
+      }
+      #scoreModal.lets2-289 .pro-sb-board {
+        grid-template-columns: repeat(4, 1fr) !important;
       }`;
     document.head.appendChild(style);
 

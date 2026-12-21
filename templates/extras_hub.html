@@ -21,17 +21,17 @@
 </style>
 </head>
 <body>
-<h1>✨ 부가기능</h1>
+<h1>✨ <span data-i18n="extras">부가기능</span></h1>
 <div class="card">
   <label>동호회 선택:
     <select id="clubSel"></select>
   </label>
   <div style="margin-top:12px">
-    <a class="btn" id="lnkHall" href="#">🏆 명예의 전당</a>
-    <a class="btn" id="lnkVersus" href="#">⚔️ 상대 전적</a>
-    <a class="btn" id="lnkOverlay" href="#">📺 방송 오버레이</a>
-    <a class="btn" href="/practice">🎯 연습 카운터</a>
-    <a class="btn" href="/lets2">🎱 선수·경기 설정</a>
+    <a class="btn" id="lnkHall" href="#">🏆 <span data-i18n="hall">명예의 전당</span></a>
+    <a class="btn" id="lnkVersus" href="#">⚔️ <span data-i18n="versus">상대 전적</span></a>
+    <a class="btn" id="lnkOverlay" href="#">📺 <span data-i18n="overlay">방송 오버레이</span></a>
+    <a class="btn" href="/practice">🎯 <span data-i18n="practice">연습 카운터</span></a>
+    <a class="btn" href="/lets2">🎱 <span data-i18n="settings">선수·경기 설정</span></a>
   </div>
   <p class="note">방송 오버레이는 OBS 브라우저 소스에 위 주소를 넣으면 투명 배경 한 줄 점수판으로 표시됩니다.
   특정 당구대만 보이려면 주소 뒤에 <b>?table=1</b> 처럼 붙이세요. 2초마다 자동 갱신됩니다.</p>
@@ -42,13 +42,85 @@
   <p class="note">배경색은 이 기기의 점수판 화면에만 적용됩니다. 기본값으로 되돌리려면 첫 번째(기본)를 고르세요.</p>
   <label>상단 문구: <input type="text" id="bannerText" size="32" placeholder="예: 광주당구모임 정기모임"></label>
   <button type="button" onclick="saveBanner()">문구 저장</button>
-  <p class="note">저장한 문구는 점수판 화면 맨 위에 표시됩니다. 비워서 저장하면 사라집니다.</p>
+  <div id="bannerList" style="margin-top:10px"></div>
+  <p class="note">저장한 문구는 점수판 화면 맨 위에 표시됩니다. 목록에서 문구를 누르면 그 문구가 선택·적용됩니다. 비워서 저장하면 표시가 사라집니다.</p>
 </div>
 <div class="card">
   <h3 style="margin-top:0">경기 기록 QR 공유</h3>
   <p class="note">경기 기록 열람 주소는 <b>/record/기록번호</b> 입니다. 그 페이지를 열면 QR 코드가 함께 표시되어
   다른 사람이 폰으로 스캔해 기록을 볼 수 있습니다.</p>
 </div>
+
+<div class="card">
+  <h3 style="margin-top:0">📥 <span data-i18n="export">엑셀 저장</span></h3>
+  <p class="note">선택한 동호회의 경기 기록·선수 통계·회비 장부·출석을 엑셀(xlsx) 또는 CSV로 내려받습니다. 관리자/동호회 운영자 로그인이 필요합니다.</p>
+  <div id="exportBtns"></div>
+</div>
+<div class="card">
+  <h3 style="margin-top:0">🔊 <span data-i18n="voice">음성 설정</span> · <span data-i18n="language">언어</span> (이 기기)</h3>
+  <label><span data-i18n="ui_language">화면 언어</span>: <select id="uiLang"></select></label>
+  <label><span data-i18n="voice_language">음성 언어</span>: <select id="voiceLang"></select></label>
+  <div style="margin-top:10px">
+    <label><span data-i18n="voice_rate">속도</span> <input type="range" id="vRate" min="0.5" max="2" step="0.05"> <span id="vRateVal"></span></label><br>
+    <label><span data-i18n="voice_pitch">톤</span> <input type="range" id="vPitch" min="0.5" max="2" step="0.05"> <span id="vPitchVal"></span></label><br>
+    <label><span data-i18n="voice_volume">음량</span> <input type="range" id="vVol" min="0" max="1" step="0.05"> <span id="vVolVal"></span></label>
+  </div>
+  <div style="margin-top:10px">
+    <label><span data-i18n="remain_phrase">남은 점수 문구</span>:
+      <select id="remainPhrase">
+        <option value="default">기본 (N점 남았습니다)</option>
+        <option value="points_left">N점 남았습니다</option>
+        <option value="to_go">목표까지 N점</option>
+        <option value="hurry">N점만 더 치면 됩니다</option>
+      </select></label>
+    <label><span data-i18n="term18">18점 대체 용어</span>:
+      <input type="text" id="term18" size="10" placeholder="예: 열여덟"></label>
+  </div>
+  <div style="margin-top:10px">
+    <label><span data-i18n="score_display">득점 표시 방식</span>:
+      <select id="scoreMode">
+        <option value="full">전체 표시 (3C·뱅크샷 개수까지)</option>
+        <option value="stage">단계별 표시 (현재 단계만)</option>
+      </select></label>
+    <label><input type="checkbox" id="ultrawide"> <span data-i18n="ultrawide">4인 28:9 초광폭 배치</span></label>
+  </div>
+  <div style="margin-top:10px">
+    <button type="button" onclick="saveLets3Device()"><span data-i18n="save">저장</span></button>
+    <button type="button" onclick="testLets3Voice()"><span data-i18n="test_voice">음성 테스트</span></button>
+  </div>
+  <p class="note">화면 언어와 음성 언어는 따로 정할 수 있습니다. 음성 문구 템플릿은 선수·경기 설정 화면에서 정합니다.</p>
+</div>
+<div class="card">
+  <h3 style="margin-top:0">🔥 <span data-i18n="cheer">응원 문구</span></h3>
+  <label><input type="checkbox" id="cheerEnabled"> 홈 화면에 응원 문구 표시</label>
+  <label>선수 지정(비우면 기세 좋은 선수): <input type="text" id="cheerPlayer" size="12"></label>
+  <button type="button" onclick="saveCheer()">저장·미리보기</button>
+  <p class="note" id="cheerPreview"></p>
+</div>
+<div class="card">
+  <h3 style="margin-top:0">📺 <span data-i18n="crop">방송 화면 자르기</span> (px)</h3>
+  <p class="note">오버레이 주소 뒤에 자르기 값을 붙이면 그만큼 잘려 표시됩니다. 순서는 상,우,하,좌입니다.<br>
+  예: <b id="cropExample">/overlay/동호회?table=1&amp;crop=0,40,20,40</b><br>
+  따로 지정: <b>?cropTop=0&amp;cropRight=40&amp;cropBottom=20&amp;cropLeft=40</b></p>
+  <label>상 <input type="text" id="cropTop" size="4" value="0"></label>
+  <label>우 <input type="text" id="cropRight" size="4" value="40"></label>
+  <label>하 <input type="text" id="cropBottom" size="4" value="20"></label>
+  <label>좌 <input type="text" id="cropLeft" size="4" value="40"></label>
+  <button type="button" onclick="buildCropUrl()">주소 만들기</button>
+  <p class="note" id="cropUrl"></p>
+</div>
+<div class="card">
+  <h3 style="margin-top:0">🛠 <span data-i18n="cleanup">데이터 정리</span> (<span data-i18n="admin_only">관리자 전용</span>)</h3>
+  <p class="note">삭제·재계산 전에 DB 백업본을 자동으로 먼저 만듭니다.</p>
+  <button type="button" onclick="recalcStats()"><span data-i18n="recalc">통계 재계산</span></button>
+  <div style="margin-top:10px">
+    <label><span data-i18n="before_date">기준일 이전 기록 삭제</span>:
+      <input type="date" id="cleanupBefore"></label>
+    <button type="button" style="background:#b91c1c;color:#fff" onclick="cleanupOld()">과거 기록 삭제</button>
+  </div>
+  <p class="note" id="adminResult"></p>
+</div>
+<script src="{{ url_for('static', filename='js/i18n.js') }}?v={{ app_version }}"></script>
 <script>
 const COLORS = [
   {name:'기본', value:''},
@@ -69,11 +141,57 @@ function setBg(v){
   if (v) localStorage.setItem('sb_bg_color', v); else localStorage.removeItem('sb_bg_color');
   renderSwatches();
 }
+function bannerList(){
+  try{ const a = JSON.parse(localStorage.getItem('sb_banner_list') || '[]'); return Array.isArray(a) ? a.filter(x=>typeof x==='string' && x.trim()) : []; }catch(e){ return []; }
+}
+function setBannerList(a){ localStorage.setItem('sb_banner_list', JSON.stringify(a)); }
+function renderBannerList(){
+  const list = bannerList();
+  const cur = localStorage.getItem('sb_banner_text') || '';
+  const el = document.getElementById('bannerList');
+  if (!list.length){ el.innerHTML = '<span class="note">저장된 문구가 없습니다.</span>'; return; }
+  el.innerHTML = list.map((v,i) =>
+    `<span style="display:inline-flex;align-items:center;gap:6px;margin:4px 6px 4px 0;padding:8px 12px;border-radius:999px;cursor:pointer;border:2px solid ${v===cur?'#00e676':'#444'};background:${v===cur?'#06351f':'#111'};color:#fff" onclick="selectBanner(${i})">${v===cur?'✓ ':''}${esc(v)}<button type="button" title="삭제" style="background:#b91c1c;color:#fff;padding:2px 8px;border-radius:999px;font-size:.85em" onclick="event.stopPropagation();deleteBanner(${i})">삭제</button></span>`
+  ).join('');
+}
+function selectBanner(i){
+  const v = bannerList()[i];
+  if (v == null) return;
+  localStorage.setItem('sb_banner_text', v);
+  document.getElementById('bannerText').value = v;
+  renderBannerList();
+}
+function deleteBanner(i){
+  const list = bannerList();
+  const removed = list.splice(i,1)[0];
+  setBannerList(list);
+  if (removed && removed === (localStorage.getItem('sb_banner_text') || '')){
+    localStorage.removeItem('sb_banner_text');
+    document.getElementById('bannerText').value = '';
+  }
+  renderBannerList();
+}
 function saveBanner(){
   const v = document.getElementById('bannerText').value.trim();
-  if (v) localStorage.setItem('sb_banner_text', v); else localStorage.removeItem('sb_banner_text');
+  if (!v){
+    localStorage.removeItem('sb_banner_text');
+    renderBannerList();
+    alert('상단 문구 표시를 껐습니다. 저장된 목록은 그대로 있습니다.');
+    return;
+  }
+  const list = bannerList();
+  if (!list.includes(v)){ list.push(v); setBannerList(list); }
+  localStorage.setItem('sb_banner_text', v);
+  renderBannerList();
   alert('저장했습니다. 점수판을 열면 반영됩니다.');
 }
+(function initBanner(){
+  const cur = (localStorage.getItem('sb_banner_text') || '').trim();
+  if (cur){
+    const list = bannerList();
+    if (!list.includes(cur)){ list.unshift(cur); setBannerList(list); }
+  }
+})();
 function syncLinks(){
   const club = document.getElementById('clubSel').value;
   const enc = encodeURIComponent(club);
@@ -96,8 +214,114 @@ async function loadClubs(){
 }
 document.getElementById('clubSel').addEventListener('change', syncLinks);
 document.getElementById('bannerText').value = localStorage.getItem('sb_banner_text') || '';
+renderBannerList();
 renderSwatches();
 loadClubs();
+
+// ---- Lets 잔여 기능 (2026-12-21) ----
+function renderExportBtns(){
+  const club = document.getElementById('clubSel').value;
+  const enc = encodeURIComponent(club);
+  const kinds = [['all','전체'],['matches','경기 기록'],['stats','선수 통계'],['ledger','회비 장부'],['attendance','출석']];
+  document.getElementById('exportBtns').innerHTML = kinds.map(([k,label]) =>
+    `<a class="btn" href="/api/lets3/export/${enc}?kind=${k}&format=xlsx">⬇ ${label} xlsx</a>` +
+    `<a class="btn" style="background:#334155" href="/api/lets3/export/${enc}?kind=${k}&format=csv">${label} CSV</a>`
+  ).join('');
+  document.getElementById('cropExample').textContent = '/overlay/' + club + '?table=1&crop=0,40,20,40';
+}
+const _syncLinksOrig = syncLinks;
+syncLinks = function(){ _syncLinksOrig(); renderExportBtns(); };
+function numVal(id){ return document.getElementById(id).value; }
+function bindRange(id, valId, key, def){
+  const el = document.getElementById(id);
+  el.value = localStorage.getItem(key) || def;
+  const show = () => document.getElementById(valId).textContent = Number(el.value).toFixed(2);
+  el.addEventListener('input', show); show();
+}
+function loadLets3Device(){
+  document.getElementById('uiLang').innerHTML = I18N.langOptions(I18N.uiLang());
+  document.getElementById('voiceLang').innerHTML = I18N.langOptions(I18N.voiceLang());
+  bindRange('vRate','vRateVal','sb_voice_rate','1.1');
+  bindRange('vPitch','vPitchVal','sb_voice_pitch','1.0');
+  bindRange('vVol','vVolVal','sb_voice_volume','1.0');
+  document.getElementById('remainPhrase').value = localStorage.getItem('sb_remain_phrase') || 'default';
+  document.getElementById('term18').value = localStorage.getItem('sb_term18') || '';
+  document.getElementById('scoreMode').value = localStorage.getItem('sb_score_display_mode') || 'full';
+  document.getElementById('ultrawide').checked = localStorage.getItem('sb_ultrawide_289') === '1';
+  document.getElementById('cheerEnabled').checked = localStorage.getItem('sb_cheer_enabled') !== '0';
+  document.getElementById('cheerPlayer').value = localStorage.getItem('sb_cheer_player') || '';
+}
+function saveLets3Device(){
+  localStorage.setItem('sb_ui_lang', document.getElementById('uiLang').value);
+  localStorage.setItem('sb_voice_lang', document.getElementById('voiceLang').value);
+  localStorage.setItem('sb_voice_rate', numVal('vRate'));
+  localStorage.setItem('sb_voice_pitch', numVal('vPitch'));
+  localStorage.setItem('sb_voice_volume', numVal('vVol'));
+  localStorage.setItem('sb_remain_phrase', document.getElementById('remainPhrase').value);
+  const term = document.getElementById('term18').value.trim();
+  if (term) localStorage.setItem('sb_term18', term); else localStorage.removeItem('sb_term18');
+  localStorage.setItem('sb_score_display_mode', document.getElementById('scoreMode').value);
+  localStorage.setItem('sb_ultrawide_289', document.getElementById('ultrawide').checked ? '1' : '0');
+  I18N.apply();
+  alert('저장했습니다.');
+}
+function testLets3Voice(){
+  saveLets3Device();
+  const u = new SpeechSynthesisUtterance('홍길동 선수 차례입니다. 3점 남았습니다.');
+  u.lang = I18N.ttsLang();
+  u.rate = parseFloat(numVal('vRate')); u.pitch = parseFloat(numVal('vPitch'));
+  u.volume = parseFloat(numVal('vVol'));
+  speechSynthesis.speak(u);
+}
+async function saveCheer(){
+  localStorage.setItem('sb_cheer_enabled', document.getElementById('cheerEnabled').checked ? '1' : '0');
+  localStorage.setItem('sb_cheer_player', document.getElementById('cheerPlayer').value.trim());
+  const club = document.getElementById('clubSel').value;
+  const player = document.getElementById('cheerPlayer').value.trim();
+  try{
+    const r = await fetch('/api/lets3/cheer/' + encodeURIComponent(club) +
+      (player ? '?player=' + encodeURIComponent(player) : ''), {cache:'no-store'});
+    const d = await r.json();
+    document.getElementById('cheerPreview').textContent = d.sentence || '표시할 응원 문구가 없습니다.';
+  }catch(e){ document.getElementById('cheerPreview').textContent = '불러오지 못했습니다.'; }
+}
+function buildCropUrl(){
+  const club = document.getElementById('clubSel').value;
+  const v = id => Math.max(0, parseInt(document.getElementById(id).value, 10) || 0);
+  const url = location.origin + '/overlay/' + encodeURIComponent(club) +
+    '?table=1&crop=' + [v('cropTop'),v('cropRight'),v('cropBottom'),v('cropLeft')].join(',');
+  document.getElementById('cropUrl').innerHTML = '<b>' + esc(url) + '</b>';
+}
+async function adminPost(path, body){
+  const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(body || {})});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.message || ('오류 ' + r.status));
+  return d;
+}
+async function recalcStats(){
+  const club = document.getElementById('clubSel').value;
+  if (!confirm(club + ' 통계를 재계산하시겠습니까? 백업본을 먼저 만듭니다.')) return;
+  try{
+    const d = await adminPost('/api/lets3/admin/recalc', {club_name: club});
+    document.getElementById('adminResult').textContent =
+      '재계산 완료: ' + d.updated + '건, 백업 ' + d.backup;
+  }catch(e){ document.getElementById('adminResult').textContent = e.message; }
+}
+async function cleanupOld(){
+  const club = document.getElementById('clubSel').value;
+  const before = document.getElementById('cleanupBefore').value;
+  if (!before) { alert('기준일을 고르세요.'); return; }
+  if (!confirm(club + '의 ' + before + ' 이전 경기 기록을 삭제하시겠습니까?\n백업본을 먼저 만들지만 삭제는 되돌리기 어렵습니다.')) return;
+  try{
+    const d = await adminPost('/api/lets3/admin/cleanup',
+      {club_name: club, before: before, confirm: true});
+    document.getElementById('adminResult').textContent =
+      '삭제 완료: 경기 ' + d.deleted + '건, 상세 ' + d.deleted_detail +
+      '건, 고아 ' + d.orphans + '건, 백업 ' + d.backup;
+  }catch(e){ document.getElementById('adminResult').textContent = e.message; }
+}
+loadLets3Device();
 </script>
 </body>
 </html>

@@ -237,6 +237,26 @@ function speak(text) {
         }
     } catch (e) { /* 템플릿 오류 시 원문 안내 */ }
 
+    // Lets 기능: 남은 점수 문구 선택 + 18점 대체 용어 (2026-12-21)
+    try {
+        const remainMode = localStorage.getItem('sb_remain_phrase') || 'default';
+        if (remainMode !== 'default') {
+            const remainTpl = {
+                points_left: '{n}점 남았습니다',
+                to_go: '목표까지 {n}점',
+                hurry: '{n}점만 더 치면 됩니다'
+            }[remainMode] || remainMode;
+            processedText = processedText.replace(/(\d+)\s*점\s*남았습니다/g,
+                (m, n) => remainTpl.replaceAll('{n}', n));
+        }
+        const term18 = localStorage.getItem('sb_term18');
+        if (term18) {
+            processedText = processedText
+                .replace(/18\s*점/g, term18 + ' 점')
+                .replace(/(^|[^0-9])18([^0-9]|$)/g, '$1' + term18 + '$2');
+        }
+    } catch (e) { /* 설정 오류 시 원문 안내 */ }
+
     // 효과음(비프음)은 음성(TTS) 음소거 여부와 독립적으로 동작
     const inferredSfx = _inferSfxTypeFromText(processedText);
     if (inferredSfx) {
@@ -279,8 +299,15 @@ function speak(text) {
         __voiceSpeakTimer = null;
         try {
             const utterance = new SpeechSynthesisUtterance(dialectText);
-            utterance.lang = 'ko-KR';
-            utterance.rate = 1.1;
+            // Lets 기능: 음성 언어 분리 + 속도·톤·음량 (2026-12-21)
+            utterance.lang = (window.I18N && I18N.ttsLang()) || 'ko-KR';
+            const num = (key, def, min, max) => {
+                const v = parseFloat(localStorage.getItem(key));
+                return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def;
+            };
+            utterance.rate = num('sb_voice_rate', 1.1, 0.5, 2.0);
+            utterance.pitch = num('sb_voice_pitch', 1.0, 0.5, 2.0);
+            utterance.volume = num('sb_voice_volume', 1.0, 0.0, 1.0);
             utterance.onend = () => {
                 if (__activeUtterance === utterance) {
                     __activeUtterance = null;

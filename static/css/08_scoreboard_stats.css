@@ -21,7 +21,7 @@
 }
 
 .pro-card-footer.has-rate-col {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 0.8fr) minmax(0, 1.3fr) minmax(0, 1.15fr);
 }
 
 .pro-player-card.is-multi-col .pro-card-footer {
@@ -85,7 +85,8 @@
 }
 
 .pro-card-footer.has-rate-col .pro-stat-value {
-    font-size: clamp(1.05rem, min(5.6vh, 3.1vw), 4.5rem);
+    font-size: clamp(0.95rem, min(5.2vh, 2.4vw), 4.2rem);
+    letter-spacing: -0.03em;
 }
 
 .pro-sb-board-3p .pro-stat-label,
@@ -95,7 +96,7 @@
 
 .pro-sb-board-3p .pro-stat-value,
 .pro-sb-board-3p .pro-card-footer.has-rate-col .pro-stat-value {
-    font-size: clamp(0.95rem, min(4.6vh, 2.3vw), 3.6rem);
+    font-size: clamp(0.85rem, min(4.2vh, 1.85vw), 3.4rem);
 }
 
 .pro-sb-board-4p .pro-stat-label,
@@ -105,7 +106,7 @@
 
 .pro-sb-board-4p .pro-stat-value,
 .pro-sb-board-4p .pro-card-footer.has-rate-col .pro-stat-value {
-    font-size: clamp(0.84rem, min(3.8vh, 1.8vw), 3rem);
+    font-size: clamp(0.75rem, min(3.4vh, 1.45vw), 2.8rem);
 }
 
 /* 현이닝 텍스트 대신 표시되는 초대형(2배 확대) 빨간색 사각형 숫자 박스 */
@@ -146,3 +147,18 @@
     border-radius: 9px;
 }
 
+
+/* 득점율 최고 구분 (2026-12-21): 시간제한 종료 시 승자 확인용 초록색 */
+.pro-stat-col.is-rate-leader {
+    background: #00a651;
+    height: 86%;
+    align-self: center;
+    border-radius: 18px;
+    padding: 2px 4px;
+    box-sizing: border-box;
+    box-shadow: 0 2px 8px rgba(0, 166, 81, 0.45);
+}
+.pro-stat-col.is-rate-leader .pro-stat-label,
+.pro-stat-col.is-rate-leader .pro-stat-value {
+    color: #ffffff;
+}

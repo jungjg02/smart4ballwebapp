@@ -193,6 +193,15 @@ function buildCenterControlPanelHtml(dockPos = 'center') {
     `;
 }
 
+// 득점율 최고 구분 (2026-12-21): 시간제한 종료 시 득점율 높은 쪽이 승리라 초록색으로 구분. 동률 둘 다, 전원 0%면 구분 없음
+function isRateLeader(ratePct, allRates) {
+    const valid = (allRates || []).filter(v => v !== null && v !== undefined && !isNaN(v));
+    if (!valid.length) return false;
+    const maxRate = Math.max.apply(null, valid);
+    return maxRate > 0 && Math.abs(ratePct - maxRate) < 0.0001;
+}
+window.isRateLeader = isRateLeader;
+
 function buildProSingleCardHtml(p, pNum, isTurn, totalCushions, isMultiCol = false) {
     const customCfg = (typeof resolveLatestCustomRuleForUI === 'function') ? resolveLatestCustomRuleForUI() : null;
 
@@ -316,12 +325,18 @@ function buildProSingleCardHtml(p, pNum, isTurn, totalCushions, isMultiCol = fal
     let rateColHtml = '';
     if (showScoringRate) {
         const ratePct = isUnlimited
-            ? Math.min(100, Math.round((Math.max(0, p.score) / Math.max(1, p.inningsCount)) * 100))
-            : Math.max(0, Math.round((p.score / Math.max(1, targetVal)) * 100));
+            ? Math.min(100, (Math.max(0, p.score) / Math.max(1, p.inningsCount)) * 100)
+            : Math.max(0, (p.score / Math.max(1, targetVal)) * 100);
+        const allRates = (sbState && Array.isArray(sbState.players))
+            ? sbState.players.map(pl => isUnlimited
+                ? Math.min(100, (Math.max(0, pl.score) / Math.max(1, pl.inningsCount)) * 100)
+                : Math.max(0, (pl.score / Math.max(1, pl.target || Math.max(1, Math.floor(((pl.handicap && pl.handicap > 0) ? pl.handicap : ((pl.target || 10) * 10)) / 10)))) * 100))
+            : [ratePct];
+        const rateLeader = isRateLeader(ratePct, allRates);
         rateColHtml = `
-            <div class="pro-stat-col">
+            <div class="pro-stat-col ${rateLeader ? 'is-rate-leader' : ''}" title="득점율${rateLeader ? ' · 현재 최고 득점율' : ''}">
                 <span class="pro-stat-label">득점율</span>
-                <span class="pro-stat-value">${ratePct}%</span>
+                <span class="pro-stat-value">${ratePct.toFixed(1)}%</span>
             </div>
         `;
     }

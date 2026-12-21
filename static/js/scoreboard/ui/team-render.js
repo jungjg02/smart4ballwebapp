@@ -85,12 +85,23 @@ function buildProTeamCardHtml(teamArr, teamLabel, isTeamTurn, activePlayerNum, t
     let rateColHtml = '';
     if (showScoringRate) {
         const ratePct = isUnlimited
-            ? Math.min(100, Math.round((Math.max(0, teamScore) / teamInnings) * 100))
-            : Math.max(0, Math.round((teamScore / Math.max(1, targetVal)) * 100));
+            ? Math.min(100, (Math.max(0, teamScore) / teamInnings) * 100)
+            : Math.max(0, (teamScore / Math.max(1, targetVal)) * 100);
+        const pls = (sbState && Array.isArray(sbState.players)) ? sbState.players : [];
+        const teamRate = idxs => {
+            const s = idxs.reduce((a, i) => a + ((pls[i] && pls[i].score) || 0), 0);
+            if (isUnlimited) {
+                const inn = Math.max(1, idxs.reduce((a, i) => a + ((pls[i] && pls[i].inningsCount) || 0), 0));
+                return Math.min(100, (Math.max(0, s) / inn) * 100);
+            }
+            const tg = idxs.reduce((a, i) => a + ((pls[i] && pls[i].target) || 0), 0);
+            return Math.max(0, (s / Math.max(1, tg)) * 100);
+        };
+        const rateLeader = (typeof isRateLeader === 'function') && isRateLeader(ratePct, [teamRate([0, 2]), teamRate([1, 3])]);
         rateColHtml = `
-            <div class="pro-stat-col">
+            <div class="pro-stat-col ${rateLeader ? 'is-rate-leader' : ''}" title="득점율${rateLeader ? ' · 현재 최고 득점율' : ''}">
                 <span class="pro-stat-label">득점율</span>
-                <span class="pro-stat-value">${ratePct}%</span>
+                <span class="pro-stat-value">${ratePct.toFixed(1)}%</span>
             </div>
         `;
     }

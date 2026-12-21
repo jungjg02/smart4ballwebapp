@@ -23,7 +23,7 @@
 </style>
 </head>
 <body>
-<h1>🎱 선수·경기 설정</h1>
+<h1>🎱 <span data-i18n="settings">선수·경기 설정</span></h1>
 <div class="card">
   <label>동호회: <select id="clubSel"></select></label>
   <span id="verBox" class="note"></span>
@@ -291,5 +291,6 @@ async function checkVersion(){
 document.getElementById('playerSearch').addEventListener('input',renderPlayers);
 loadDeviceSettings();loadClubs();checkVersion();
 </script>
+<script src="{{ url_for('static', filename='js/i18n.js') }}?v={{ app_version }}"></script>
 </body>
 </html>

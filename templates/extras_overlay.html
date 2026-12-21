@@ -33,11 +33,29 @@
   background:rgba(10,14,20,.82);padding:6px 16px;border-radius:999px;font-size:20px;font-weight:900;
   white-space:nowrap;display:none"></div>
 <div id="bar" style="display:none"></div>
-<div id="empty">진행 중인 경기가 없습니다</div>
+<div id="empty" data-i18n="no_match">진행 중인 경기가 없습니다</div>
+<script src="{{ url_for('static', filename='js/i18n.js') }}?v={{ app_version }}"></script>
 <script>
 const CLUB = {{ club_name|tojson }};
 const params = new URLSearchParams(location.search);
 const tableNo = params.get('table');
+// 방송 화면 자르기(px): ?crop=상,우,하,좌 또는 ?cropTop=&cropRight=&cropBottom=&cropLeft=
+// 예) ?table=1&crop=0,40,20,40  (2026-12-21)
+(function applyCrop(){
+  const num = v => Math.max(0, parseInt(v, 10) || 0);
+  let top=0, right=0, bottom=0, left=0;
+  const crop = params.get('crop');
+  if (crop) { const a = crop.split(',').map(num); [top,right,bottom,left] = [a[0]||0,a[1]||0,a[2]||0,a[3]||0]; }
+  top = num(params.get('cropTop')) || top;
+  right = num(params.get('cropRight')) || right;
+  bottom = num(params.get('cropBottom')) || bottom;
+  left = num(params.get('cropLeft')) || left;
+  if (top || right || bottom || left) {
+    document.body.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px)`;
+    document.body.style.transform = `translate(${left-right}px, ${top-bottom}px)`;
+  }
+  window.__overlayCrop = {top, right, bottom, left};
+})();
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function refresh(){
   try{
@@ -53,10 +71,10 @@ async function refresh(){
     const left = t.players.slice(0,half), right = t.players.slice(half);
     const mark = t.club_mark || {};
     const markFlagHtml = p => mark.mark_image
-      ? `<span style="position:relative;display:inline-block;vertical-align:middle;margin-right:6px;line-height:0;"><img src="${mark.mark_image}" alt="" style="height:30px;border-radius:4px;"><img src="${esc(p.flag_url||'https://flagcdn.com/w80/kr.png')}" alt="" style="position:absolute;right:17%;top:46%;height:9%;border-radius:1px;box-shadow:0 0 2px rgba(0,0,0,.6);"></span>`
+      ? `<span style="position:relative;display:inline-block;vertical-align:middle;margin-left:.62em;margin-right:6px;line-height:0;"><img src="${mark.mark_image}" alt="" style="height:30px;border-radius:4px;"><img src="${esc(p.flag_url||'https://flagcdn.com/w80/kr.png')}" alt="" style="position:absolute;left:-40%;top:38%;height:24%;border-radius:1px;box-shadow:0 0 2px rgba(0,0,0,.6);"></span>`
       : (mark.mark_text ? `<span style="font-size:13px;background:#14532d;padding:1px 7px;border-radius:999px;margin-right:5px;">${esc(mark.mark_text)}</span>` : '');
     const plHtml = p => `<div class="pl${p.attacking?' atk':''}"><div class="nm">${markFlagHtml(p)}${p.is_representative?'⭐':''}${esc(p.name)}</div>` +
-      `<div class="sc">${p.score}</div><div class="tg">목표 ${p.target||'-'} · HR ${p.hr}</div></div>`;
+      `<div class="sc">${p.score}</div><div class="tg">${window.I18N?I18N.t('target'):'목표'} ${p.target||'-'} · HR ${p.hr}</div></div>`;
     bar.innerHTML = left.map(plHtml).join('') +
       `<div class="mid"><div class="inn">${t.inning}</div><div class="lbl">이닝 · ${esc(t.table_no)}번대</div></div>` +
       right.map(plHtml).join('');
