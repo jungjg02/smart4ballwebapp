@@ -22,6 +22,9 @@
 <body>
 <h1>🏆 경기 기록</h1>
 <div class="card" id="box">불러오는 중…</div>
+<div class="card" id="scorecardCard" style="display:none"><h3 style="color:#00e676;margin-top:0">🖼️ 스코어카드 이미지</h3>
+<img id="scorecardImg" alt="스코어카드" style="max-width:100%;border-radius:8px">
+<p class="note"><a id="scorecardDownload" href="#" style="color:#00e676">이미지 다운로드</a></p></div>
 <div class="card" id="trend"><h3 style="color:#00e676;margin-top:0">📈 누적 점수 · 목표 달성율 추이</h3>
 <div id="trendBox">불러오는 중…</div>
 <p class="note"><a id="exportLink" href="#" style="color:#00e676">기록 JSON 내보내기</a>
@@ -69,6 +72,11 @@ async function load(){
         m.extra_players.map(p=>`${esc(p.name)} ${p.score}점`).join(' · ') + '</p>';
     }
     box.innerHTML=html;
+    if (m.scorecard_image_url){
+      document.getElementById('scorecardImg').src=m.scorecard_image_url;
+      document.getElementById('scorecardDownload').href=m.scorecard_image_url+'?download=1';
+      document.getElementById('scorecardCard').style.display='block';
+    }
   }catch(e){ box.textContent='기록을 불러오지 못했습니다.'; }
 }
 load();

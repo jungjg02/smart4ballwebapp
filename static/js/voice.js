@@ -203,14 +203,105 @@ function applyDialect(text, dialect) {
     return t;
 }
 
+
+// 음성 문구 틀 번역 (2026-12-21): 한국어 발화 문장을 종류별 틀로 바꿔 음성 언어로 읽는다.
+// 직접 쓴 한국어 문장(커스텀 템플릿·18점 대체 용어)은 한국어 전용이라 다른 언어에서는 틀 문장으로 읽는다.
+function _voiceLangCode() {
+    return (window.I18N && I18N.voiceLang()) || 'ko';
+}
+function translateVoiceText(text, lang) {
+    if (!window.I18N || !lang || lang === 'ko') return text;
+    const V = (key, params) => I18N.voiceText(key, params, lang);
+    const cushion = label => V(label === '쓰리쿠션' ? 'cushion3' : label === '빈쿠션' ? 'cushion_free' : 'cushion_final');
+    const remainMode = localStorage.getItem('sb_remain_phrase') || 'default';
+    const remainKey = { points_left: 'remain_points_left', to_go: 'remain_to_go', hurry: 'remain_hurry' }[remainMode] || 'remain_default';
+    let t = String(text || '').trim();
+    const rules = [
+        [/^(\d+)점 득점하셨습니다\. 남은 점수 (\d+)점!$/, m => V('scored_remain', { n: m[1], m: m[2] })],
+        [/^(\d+)점 득점하셨습니다\. 마지막 10점 남았습니다!$/, m => V('scored_last10', { n: m[1] })],
+        [/^(\d+)점 득점하셨습니다\. (\d+) ?점,? 남았습니다$/, m => V('scored_remain_custom', { n: m[1], m: m[2] })],
+        [/^(\d+)점 득점하셨습니다\. 목표 점수 달성! 마무리 (.+?) 차례입니다\.$/, m => V('scored_target_cushion', { n: m[1], label: cushion(m[2].replace(/ \d+회$/, '')) })],
+        [/^(\d+)점 득점하셨습니다\. (?:축하합니다! )?(.+?) 선수가 승리하였습니다!$/, m => V('scored_win_player', { n: m[1], name: m[2] })],
+        [/^(\d+)점 득점하셨습니다\. (?:축하합니다! )?(.+?)이 승리하였습니다!$/, m => V('scored_win_team', { n: m[1], name: m[2] })],
+        [/^(\d+)점 득점하셨습니다\.?$/, m => V('scored', { n: m[1] })],
+        [/^(?:축하합니다! )?(.+?) 선수 (\d+)등 확정! 모든 순위가 결정되어 경기를 종료합니다\.$/, m => V('rank_end', { name: m[1], n: m[2] })],
+        [/^(.+?) 선수 (\d+)등 확정! 제한 이닝 도달로 나머지 순위를 백분율로 판정합니다\.$/, m => V('rank_percent', { name: m[1], n: m[2] })],
+        [/^(?:축하합니다! )?(.+?) 선수 (\d+)등 확정! 다음 순위 결정을 계속합니다\. (.+?) 선수 차례입니다\.$/, m => V('rank_continue', { name: m[1], n: m[2], m: m[3] })],
+        [/^(?:축하합니다! )?(.+?) 선수가 승리하였습니다!$/, m => V('win_player', { name: m[1] })],
+        [/^(?:축하합니다! )?(.+?)이 승리하였습니다!$/, m => V('win_team', { name: m[1] })],
+        [/^(.+?) 선수는 이미 (\d+)등으로 경기를 마쳤습니다\.$/, m => V('already_done', { name: m[1], n: m[2] })],
+        [/^(.+?) 선수는 이미 (\d+)등 확정된 선수입니다\.$/, m => V('already_confirmed', { name: m[1], n: m[2] })],
+        [/^마지막 (\d+)이닝 시작\. (.+?) 선수 순서\.$/, m => V('last_inning_start', { n: m[1], name: m[2] })],
+        [/^(\d+)이닝 시작\. (.+?) 선수 순서\.$/, m => V('inning_start', { n: m[1], name: m[2] })],
+        [/^지정된 순서가 아닙니다\. (.+?) 선수 차례입니다\.$/, m => V('wrong_order', { name: m[1] })],
+        [/^(.+?) 선수 시간 연장\. (\d+)초 추가되었습니다\.$/, m => V('extension', { name: m[1], n: m[2] })],
+        [/^(.+?) 성공! 남은 .+? (\d+)회!$/, m => V('cushion_success_remain', { label: cushion(m[1]), n: m[2] })],
+        [/^파울! 남은 (.+?) (\d+)회$/, m => V('foul_remain', { label: cushion(m[1]), n: m[2] })],
+        [/^파울! 남은 점수 (\d+)점$/, m => V('foul') + '! ' + V('remain_score', { n: m[1] })],
+        [/^경기 시작은 (흰색|노란색) ?(.*?)부터 터치해야 합니다\.$/, m => V('start_touch', { label: V(m[1] === '흰색' ? 'ball_white' : 'ball_yellow'), name: m[2] ? ' ' + m[2] : '', next: m[2] ? '、' + m[2] : '' })],
+        [/^(.+?) 선수 초구 흰공 지정$/, m => V('first_white', { name: m[1] })],
+        [/^(.+?) 선수 선공 지정$/, m => V('break_designated', { name: m[1] })],
+        [/^(.+?) 선수 흰공 선공$/, m => V('white_break', { name: m[1] })],
+        [/^(.+?) 선수 차례입니다\.?$/, m => V('turn', { name: m[1] })],
+        [/^(.+?) 선수 순서\.?$/, m => V('turn_order', { name: m[1] })],
+        [/^(.+?) 선수 턴$/, m => V('player_turn', { name: m[1] })],
+        [/^(.+?), (.+?) 자리 교대$/, m => V('seat_swap_names', { name: m[1], m: m[2] })],
+        [/^(.+?) 선수 선택$/, m => V('player_selected', { name: m[1] })],
+        [/^이닝 제한이 (.+?)으로 변경되었습니다\.$/, m => V('inning_limit_changed', { name: m[1] })],
+        [/^테이블 (\d+)번 점수판이 준비되었습니다\. 시작 버튼을 눌러 경기를 시작하세요\.$/, m => V('table_ready', { n: m[1] })],
+        [/^(\d+)분 제한 경기를 시작합니다\.$/, m => V('game_start_limit', { n: m[1] })],
+        [/^(\d+)분 경기 시간이 모두 종료되었습니다\. 점수로 승자를 판정합니다\.$/, m => V('time_end_judge', { n: m[1] })],
+        [/^제한 이닝 (\d+)이닝이 모두 종료되었습니다\. 백분율로 승자를 판정합니다\.$/, m => V('limit_inning_end', { n: m[1] })],
+        [/^휴식 시간이 (\d+)분으로 설정되었습니다\.$/, m => V('break_set', { n: m[1] })],
+        [/^(.+?) 설정을 초기화했습니다\.$/, m => V('settings_reset', { name: m[1] })],
+        [/^(\d+)\s*점\s*남았습니다\.?$/, m => V(remainKey, { n: m[1] })],
+        [/^남은 점수 (\d+)점$/, m => V('remain_score', { n: m[1] })]
+    ];
+    for (const [re, fn] of rules) {
+        const m = t.match(re);
+        if (m) return fn(m);
+    }
+    const exact = {
+        '10초 남았습니다.': 'warn10', '5초 남았습니다.': 'warn5',
+        '제한 시간이 초과되었습니다.': 'time_expired',
+        '남은 시간 연장 횟수가 없습니다.': 'no_extension',
+        '파울': 'foul', '축하합니다!': 'congrats',
+        '경기를 시작합니다.': 'game_start', '경기를 재개합니다.': 'game_resume',
+        '경기 시간을 일시 정지했습니다.': 'game_pause_time',
+        '경기 시간을 재개합니다.': 'game_resume_time',
+        '경기를 정지하고 시작 제어판으로 돌아갑니다.': 'game_stop_return',
+        '먼저 시작 버튼을 눌러 경기를 시작하세요.': 'press_start',
+        '점수판이 준비되었습니다. 시작 버튼을 눌러 경기를 시작하세요.': 'board_ready',
+        '관리자 원격 보정으로 점수와 이닝이 동기화되었습니다.': 'remote_sync',
+        '장시간 조작이 감지되지 않아 잠시 후 경기를 종료하고 자동 로그아웃합니다.': 'inactivity_logout',
+        '경기가 일시 정지되었습니다.': 'game_paused',
+        '설정된 휴식 가능 시간이 초과되어 경기를 자동으로 저장하고 로그아웃합니다.': 'break_exceeded',
+        '취소할 이전 턴 기록이 없습니다.': 'no_prev_turn', '턴 취소': 'turn_cancel',
+        '현재 턴에서 취소할 득점 기록이 없습니다. 턴 취소 버튼을 이용하세요.': 'no_score_cancel',
+        '점수 취소': 'score_cancel', '설정이 변경되었습니다.': 'settings_changed',
+        '음성 안내가 켜졌습니다.': 'voice_on',
+        '경기 시작 후에는 자리를 변경할 수 없습니다.': 'seat_change_no',
+        '선수 자리를 교대했습니다.': 'seat_swapped',
+        '경기 시작 후에는 공 색상을 변경할 수 없습니다.': 'ball_color_no',
+        '홀수 인원 경기는 매 이닝마다 본인 공 색상이 흰공과 노란공으로 교대됩니다.': 'odd_ball_rotate',
+        '4인 경기는 초구 흰공, 다음 노랑 순서가 고정되어 있습니다.': 'four_ball_fixed',
+        '후구 연장 이닝을 시작합니다.': 'extra_inning_start'
+    };
+    if (exact[t]) return V(exact[t]);
+    // 틀에 없는 직접 쓴 문장은 그대로 읽는다(한국어 전용 안내 참고)
+    return t;
+}
+
 function speak(text) {
     if (window.isSimulationMode) return;
 
     let processedText = String(text || '').trim();
     if (!processedText) return;
 
+    const voiceLang = _voiceLangCode();
     // Lets 기능: 음성 문구 템플릿 + 턴 알림 이름 읽기 선택 (2026-12-21)
-    try {
+    // 직접 쓴 한국어 문구는 한국어 전용이라 다른 언어에서는 틀 문장으로 읽는다.
+    if (voiceLang === 'ko') try {
         const turnPlayer = (typeof sbState !== 'undefined' && sbState.players)
             ? sbState.players[(sbState.turn || 1) - 1] : null;
         const turnName = turnPlayer ? turnPlayer.name : '';
@@ -238,7 +329,7 @@ function speak(text) {
     } catch (e) { /* 템플릿 오류 시 원문 안내 */ }
 
     // Lets 기능: 남은 점수 문구 선택 + 18점 대체 용어 (2026-12-21)
-    try {
+    if (voiceLang === 'ko') try {
         const remainMode = localStorage.getItem('sb_remain_phrase') || 'default';
         if (remainMode !== 'default') {
             const remainTpl = {
@@ -267,7 +358,7 @@ function speak(text) {
     if (!isEnabled || !('speechSynthesis' in window)) return;
 
     const activeCustomCfg = (typeof sbState !== 'undefined' && sbState) ? sbState.customRuleConfig : null;
-    if (activeCustomCfg && activeCustomCfg.replace_18_term) {
+    if (voiceLang === 'ko' && activeCustomCfg && activeCustomCfg.replace_18_term) {
         processedText = processedText
             .replace(/18\s*점/g, '열여덟 점')
             .replace(/(^|[^0-9])18([^0-9]|$)/g, '$1열여덟$2');
@@ -276,7 +367,9 @@ function speak(text) {
     const dialect = (typeof currentVoiceDialect !== 'undefined' && currentVoiceDialect)
         ? currentVoiceDialect
         : 'standard';
-    const dialectText = applyDialect(processedText, dialect);
+    const dialectText = voiceLang === 'ko'
+        ? applyDialect(processedText, dialect)
+        : translateVoiceText(processedText, voiceLang);
 
     if (__voiceSpeakTimer) {
         clearTimeout(__voiceSpeakTimer);
@@ -335,3 +428,4 @@ window.isSfxEnabled = isSfxEnabled;
 window.playSfx = playSfx;
 window.applyDialect = applyDialect;
 window.speak = speak;
+window.translateVoiceText = translateVoiceText;

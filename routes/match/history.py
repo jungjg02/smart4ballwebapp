@@ -56,7 +56,7 @@ def save_club_match():
     if scope_err:
         return scope_err
 
-    save_detailed_match_record({
+    match_id = save_detailed_match_record({
         'club_name': club_name,
         'p1_id': req.get('p1_id'),
         'p2_id': req.get('p2_id'),
@@ -88,7 +88,7 @@ def save_club_match():
         'match_place': req.get('match_place', '')
     })
 
-    return jsonify({"status": "ok"})
+    return jsonify({"status": "ok", "match_id": match_id})
 
 
 @match_bp.route('/api/clubs/history/<club_name>', methods=['GET'])

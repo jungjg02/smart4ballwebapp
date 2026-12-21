@@ -208,7 +208,9 @@ function testVoice(){
   const tpl=(localStorage.getItem('sb_voice_templates')||'').split('\n')[0]||'';
   let text='홍길동 선수 차례입니다';
   const m=tpl.split('=');if(m.length>1)text=m.slice(1).join('=').replaceAll('{name}','홍길동').replaceAll('{score}','10');
-  try{const u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';speechSynthesis.speak(u);}catch(e){alert(text);}
+  const vlang=(window.I18N&&I18N.voiceLang())||'ko';
+  if(vlang!=='ko')text=I18N.voiceText('turn',{name:'홍길동'})+' '+I18N.voiceText('remain_default',{n:3});
+  try{const u=new SpeechSynthesisUtterance(text);u.lang=(window.I18N&&I18N.ttsLang())||'ko-KR';speechSynthesis.speak(u);}catch(e){alert(text);}
 }
 function saveDeviceSettingsSilent(){
   localStorage.setItem('sb_voice_templates',document.getElementById('voiceTpl').value);

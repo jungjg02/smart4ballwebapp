@@ -39,6 +39,23 @@ function fitScorecardCanvasToViewport() {
     canvas.style.maxHeight = 'none';
 }
 
+
+let scorecardUploadDoneFor = null;
+function autoUploadScorecardImage(data) {
+    const historyId = data && (data.historyId || data.history_id);
+    if (!historyId || data.isHistoryView) return;
+    if (scorecardUploadDoneFor === historyId) return;
+    const canvas = document.getElementById('scorecardCanvas');
+    if (!canvas) return;
+    scorecardUploadDoneFor = historyId;
+    try {
+        fetch('/api/extras/record/' + historyId + '/scorecard-image', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({image: canvas.toDataURL('image/png')})
+        }).catch(() => { scorecardUploadDoneFor = null; });
+    } catch (e) { scorecardUploadDoneFor = null; }
+}
+
 function openScorecardModal(data, options = {}) {
     currentScorecardData = data;
     pendingAutoLogoutAfterScorecard = Boolean(
@@ -46,6 +63,7 @@ function openScorecardModal(data, options = {}) {
     );
 
     renderScorecardCanvas(data);
+    autoUploadScorecardImage(data);
     const overlay = document.getElementById('scorecardModalOverlay');
     if (overlay) {
         overlay.style.zIndex = '4700';
@@ -399,6 +417,8 @@ async function copyScorecardImage() {
 
 window.fitScorecardCanvasToViewport = fitScorecardCanvasToViewport;
 window.openScorecardModal = openScorecardModal;
+window.autoUploadScorecardImage = autoUploadScorecardImage;
+window.renderScorecardCanvas = renderScorecardCanvas;
 window.closeScorecardModal = closeScorecardModal;
 window.downloadScorecardImage = downloadScorecardImage;
 window.copyScorecardImage = copyScorecardImage;

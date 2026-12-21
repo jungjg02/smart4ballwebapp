@@ -16,6 +16,7 @@ import re
 import sqlite3
 import zipfile
 from datetime import datetime
+from urllib.parse import quote as url_quote
 from xml.sax.saxutils import escape as xml_escape
 
 from flask import Blueprint, Response, jsonify, request
@@ -31,6 +32,12 @@ except ImportError:  # pragma: no cover
     from extras_routes import _player_rows, _recent_form, _summarize
 
 lets3_bp = Blueprint('lets3_bp', __name__)
+
+
+def _attachment_headers(filename):
+    # 한글 파일명은 RFC 5987(filename*=UTF-8'')로 인코딩해야 헤더가 깨지지 않는다
+    return {'Content-Disposition':
+            "attachment; filename*=UTF-8''" + url_quote(filename)}
 
 
 # =========================================================================
@@ -203,19 +210,19 @@ def lets3_export(club_name):
         filename = f'{safe_club}_{kind}_{stamp}.xlsx'
         return Response(data, mimetype=(
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
-            headers={'Content-Disposition': f'attachment; filename="{filename}"'})
+            headers=_attachment_headers(filename))
     if len(keys) == 1:
         data = _csv_bytes(sheets[keys[0]][1])
         filename = f'{safe_club}_{kind}_{stamp}.csv'
         return Response(data, mimetype='text/csv; charset=utf-8',
-                        headers={'Content-Disposition': f'attachment; filename="{filename}"'})
+                        headers=_attachment_headers(filename))
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
         for k in keys:
             z.writestr(f'{sheets[k][0]}.csv', _csv_bytes(sheets[k][1]))
     filename = f'{safe_club}_all_{stamp}.zip'
     return Response(buf.getvalue(), mimetype='application/zip',
-                    headers={'Content-Disposition': f'attachment; filename="{filename}"'})
+                    headers=_attachment_headers(filename))
 
 
 # =========================================================================

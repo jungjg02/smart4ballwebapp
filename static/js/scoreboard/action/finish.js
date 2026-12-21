@@ -4,13 +4,24 @@
 
 function _presentPostMatchModals(autoLogoutImmediately, shouldShowScorecard, scorecardData) {
     if (autoLogoutImmediately) {
+        if (scorecardData && typeof renderScorecardCanvas === 'function' && typeof autoUploadScorecardImage === 'function') {
+            renderScorecardCanvas(scorecardData);
+            autoUploadScorecardImage(scorecardData);
+        }
         if (typeof executeAutoLogout === 'function') executeAutoLogout();
         return;
     }
     if (shouldShowScorecard && typeof openScorecardModal === 'function' && scorecardData) {
         openScorecardModal(scorecardData, { triggerAutoLogoutOnClose: true });
-    } else if (typeof startAutoLogoutCountdown === 'function') {
-        startAutoLogoutCountdown(30);
+    } else {
+        // 모달을 안 띄워도 스코어카드 이미지는 서버에 자동 저장한다
+        if (scorecardData && typeof renderScorecardCanvas === 'function' && typeof autoUploadScorecardImage === 'function') {
+            renderScorecardCanvas(scorecardData);
+            autoUploadScorecardImage(scorecardData);
+        }
+        if (typeof startAutoLogoutCountdown === 'function') {
+            startAutoLogoutCountdown(30);
+        }
     }
 }
 
@@ -135,7 +146,7 @@ async function saveAndFinish(autoLogoutImmediately = false, isInningLimitReached
                     first_attacker: result.firstAttacker,
                     ...(typeof lets2MetaFields === 'function' ? lets2MetaFields() : {})
                 })
-            })
+            }).then(r => r.json()).then(d => { if (d && d.match_id) scorecardData.historyId = d.match_id; }).catch(() => {})
         ];
 
         // 당구대 태블릿에서 배정된 대회 매치로 시작한 경우 토너먼트 대진표 결과도 원래 대진 슬롯 기준 점수로 동시 갱신
@@ -240,7 +251,7 @@ async function saveAndFinish(autoLogoutImmediately = false, isInningLimitReached
                     first_attacker: result.firstAttacker,
                     ...(typeof lets2MetaFields === 'function' ? lets2MetaFields() : {})
                 })
-            })
+            }).then(r => r.json()).then(d => { if (d && d.match_id) scorecardData.historyId = d.match_id; }).catch(() => {})
         ]).then(() => {
             localStorage.removeItem('active_match_session');
 

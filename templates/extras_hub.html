@@ -55,6 +55,7 @@
   <h3 style="margin-top:0">📥 <span data-i18n="export">엑셀 저장</span></h3>
   <p class="note">선택한 동호회의 경기 기록·선수 통계·회비 장부·출석을 엑셀(xlsx) 또는 CSV로 내려받습니다. 관리자/동호회 운영자 로그인이 필요합니다.</p>
   <div id="exportBtns"></div>
+  <p class="note" id="exportMsg" style="display:none;color:#f87171"></p>
 </div>
 <div class="card">
   <h3 style="margin-top:0">🔊 <span data-i18n="voice">음성 설정</span> · <span data-i18n="language">언어</span> (이 기기)</h3>
@@ -88,7 +89,7 @@
     <button type="button" onclick="saveLets3Device()"><span data-i18n="save">저장</span></button>
     <button type="button" onclick="testLets3Voice()"><span data-i18n="test_voice">음성 테스트</span></button>
   </div>
-  <p class="note">화면 언어와 음성 언어는 따로 정할 수 있습니다. 음성 문구 템플릿은 선수·경기 설정 화면에서 정합니다.</p>
+  <p class="note">화면 언어와 음성 언어는 따로 정할 수 있습니다. 음성 문구는 종류별 틀로 6개 언어가 준비돼 있어 음성 언어를 바꾸면 그 나라 말로 읽습니다. 직접 쓴 한국어 문구(음성 문구 템플릿·18점 대체 용어)는 한국어에서만 적용됩니다.</p>
 </div>
 <div class="card">
   <h3 style="margin-top:0">🔥 <span data-i18n="cheer">응원 문구</span></h3>
@@ -259,13 +260,46 @@ renderSwatches();
 loadClubs();
 
 // ---- Lets 잔여 기능 (2026-12-21) ----
+async function downloadExport(kind, format, label){
+  const club = document.getElementById('clubSel').value;
+  const msg = document.getElementById('exportMsg');
+  msg.style.display = 'none';
+  try{
+    const r = await fetch('/api/lets3/export/' + encodeURIComponent(club) +
+      '?kind=' + kind + '&format=' + format, {cache:'no-store', headers: authHeaders()});
+    if (r.status === 401 || r.status === 403){
+      msg.textContent = '관리자/운영자 로그인 후 이용해 주세요.';
+      msg.style.display = 'block';
+      return;
+    }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    let name = '';
+    const cd = r.headers.get('Content-Disposition') || '';
+    const m = cd.match(/filename\*=UTF-8''([^;]+)/i) || cd.match(/filename="?([^";]+)"?/i);
+    if (m){ try{ name = decodeURIComponent(m[1]); }catch(e){ name = m[1]; } }
+    if (!name){
+      const d = new Date();
+      const ymd = d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0');
+      const ext = (kind === 'all' && format === 'csv') ? 'zip' : format;
+      name = club + '_' + label.replace(/\s/g,'') + '_' + ymd + '.' + ext;
+    }
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }catch(e){
+    msg.textContent = '다운로드에 실패했습니다. 잠시 후 다시 시도해 주세요.';
+    msg.style.display = 'block';
+  }
+}
 function renderExportBtns(){
   const club = document.getElementById('clubSel').value;
-  const enc = encodeURIComponent(club);
   const kinds = [['all','전체'],['matches','경기 기록'],['stats','선수 통계'],['ledger','회비 장부'],['attendance','출석']];
   document.getElementById('exportBtns').innerHTML = kinds.map(([k,label]) =>
-    `<a class="btn" href="/api/lets3/export/${enc}?kind=${k}&format=xlsx">⬇ ${label} xlsx</a>` +
-    `<a class="btn" style="background:#334155" href="/api/lets3/export/${enc}?kind=${k}&format=csv">${label} CSV</a>`
+    `<button class="btn" onclick="downloadExport('${k}','xlsx','${label}')">⬇ ${label} xlsx</button>` +
+    `<button class="btn" style="background:#334155" onclick="downloadExport('${k}','csv','${label}')">${label} CSV</button>`
   ).join('');
   document.getElementById('cropExample').textContent = '/overlay/' + club + '?table=1&crop=0,40,20,40';
 }
@@ -307,7 +341,9 @@ function saveLets3Device(){
 }
 function testLets3Voice(){
   saveLets3Device();
-  const u = new SpeechSynthesisUtterance('홍길동 선수 차례입니다. 3점 남았습니다.');
+  const remainMode = document.getElementById('remainPhrase').value;
+  const remainKey = {points_left:'remain_points_left', to_go:'remain_to_go', hurry:'remain_hurry'}[remainMode] || 'remain_default';
+  const u = new SpeechSynthesisUtterance(I18N.voiceText('turn', {name:'홍길동'}) + ' ' + I18N.voiceText(remainKey, {n:3}));
   u.lang = I18N.ttsLang();
   u.rate = parseFloat(numVal('vRate')); u.pitch = parseFloat(numVal('vPitch'));
   u.volume = parseFloat(numVal('vVol'));

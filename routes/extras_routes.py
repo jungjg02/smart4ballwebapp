@@ -12,17 +12,22 @@
 기존 테이블만 읽는다. 경기 데이터는 변경하지 않는다.
 """
 
+import base64
+import binascii
+import glob
 import json
+import os
+import re
 from datetime import datetime
 
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, jsonify, render_template, request, send_file
 
 from database import get_db_connection
 
 try:
-    from routes.auth_routes import get_request_auth_context, is_authorized_for_club
+    from routes.auth_routes import get_request_auth_context, is_authorized_for_club, table_or_club_or_admin_required
 except ImportError:  # pragma: no cover
-    from auth_routes import get_request_auth_context, is_authorized_for_club
+    from auth_routes import get_request_auth_context, is_authorized_for_club, table_or_club_or_admin_required
 
 extras_bp = Blueprint('extras_bp', __name__)
 
@@ -357,6 +362,104 @@ def extras_versus(club_name):
     })
 
 
+# =========================================================================
+# 스코어카드 이미지 서버 자동저장 (2026-12-21)
+# 저장 위치: uploads/scorecards/<동호회>/<YYYY>/<MM>/<YYYYMMDD_HHMMSS>_<경기번호>.png
+# 같은 경기번호 파일이 이미 있으면 덮어쓰지 않고 그대로 둔다(중복 방지).
+# =========================================================================
+
+_APP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _scorecard_dir(club_name):
+    safe = re.sub(r'[\\/:*?"<>|]', '_', str(club_name or '').strip()) or 'unknown'
+    return os.path.join(_APP_ROOT, 'uploads', 'scorecards', safe)
+
+
+def _find_scorecard_image(club_name, history_id):
+    base = _scorecard_dir(club_name)
+    hits = sorted(glob.glob(os.path.join(base, '*', '*', '*_%d.png' % int(history_id))))
+    return hits[0] if hits else None
+
+
+def _scorecard_image_url(club_name, history_id):
+    if _find_scorecard_image(club_name, history_id):
+        return '/api/extras/record/%d/scorecard-image' % int(history_id)
+    return ''
+
+
+@extras_bp.route('/api/extras/record/<int:history_id>/scorecard-image', methods=['POST'])
+@table_or_club_or_admin_required
+def upload_scorecard_image(history_id):
+    """경기 종료 시 스코어카드 캔버스 PNG를 서버에 자동 저장한다."""
+    conn = get_db_connection()
+    try:
+        row = conn.execute(
+            "SELECT club_name, played_at FROM club_match_history WHERE id = ?",
+            (history_id,),
+        ).fetchone()
+    finally:
+        conn.close()
+    if not row:
+        return jsonify({"status": "error", "message": "경기 기록을 찾을 수 없습니다."}), 404
+    club_name = row['club_name']
+    err = _club_scope_error(club_name)
+    if err:
+        return err
+    req = request.get_json(silent=True) or {}
+    raw = str(req.get('image') or '')
+    if raw.startswith('data:image/png;base64,'):
+        raw = raw[len('data:image/png;base64,'):]
+    if not raw or len(raw) > 8 * 1024 * 1024:
+        return jsonify({"status": "error", "message": "이미지 데이터가 올바르지 않습니다."}), 400
+    try:
+        data = base64.b64decode(raw, validate=True)
+    except (binascii.Error, ValueError):
+        return jsonify({"status": "error", "message": "이미지 데이터가 올바르지 않습니다."}), 400
+    if len(data) < 1024 or len(data) > 5 * 1024 * 1024 or not data.startswith(b'\x89PNG\r\n\x1a\n'):
+        return jsonify({"status": "error", "message": "PNG 이미지만 저장할 수 있습니다."}), 400
+    existing = _find_scorecard_image(club_name, history_id)
+    if existing:
+        return jsonify({"status": "ok", "saved": False, "exists": True,
+                        "image_url": _scorecard_image_url(club_name, history_id)})
+    played = str(row['played_at'] or '')
+    m = re.match(r'(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})', played)
+    if m:
+        yyyy, mm, stamp = m.group(1), m.group(2), ''.join(m.groups()[:3]) + '_' + ''.join(m.groups()[3:])
+    else:
+        now = datetime.now()
+        yyyy, mm, stamp = now.strftime('%Y'), now.strftime('%m'), now.strftime('%Y%m%d_%H%M%S')
+    folder = os.path.join(_scorecard_dir(club_name), yyyy, mm)
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, '%s_%d.png' % (stamp, history_id))
+    tmp = path + '.tmp'
+    with open(tmp, 'wb') as f:
+        f.write(data)
+    os.replace(tmp, path)
+    return jsonify({"status": "ok", "saved": True, "exists": False,
+                    "image_url": _scorecard_image_url(club_name, history_id)})
+
+
+@extras_bp.route('/api/extras/record/<int:history_id>/scorecard-image', methods=['GET'])
+def get_scorecard_image(history_id):
+    """저장된 스코어카드 이미지를 보여주거나(?download=1) 내려받게 한다."""
+    conn = get_db_connection()
+    try:
+        row = conn.execute(
+            "SELECT club_name FROM club_match_history WHERE id = ?", (history_id,)
+        ).fetchone()
+    finally:
+        conn.close()
+    if not row:
+        return jsonify({"status": "error", "message": "경기 기록을 찾을 수 없습니다."}), 404
+    path = _find_scorecard_image(row['club_name'], history_id)
+    if not path or not os.path.isfile(path):
+        return jsonify({"status": "error", "message": "저장된 스코어카드 이미지가 없습니다."}), 404
+    download = str(request.args.get('download') or '') in ('1', 'true')
+    return send_file(path, mimetype='image/png', as_attachment=download,
+                     download_name=os.path.basename(path))
+
+
 @extras_bp.route('/api/extras/record/<int:history_id>', methods=['GET'])
 def extras_record(history_id):
     """경기 기록 열람 (QR 공유 링크 대상)."""
@@ -400,6 +503,7 @@ def extras_record(history_id):
         conn.close()
 
     d = dict(row)
+    d['scorecard_image_url'] = _scorecard_image_url(d.get('club_name'), history_id)
     d['p1_innings'] = _parse_innings(d.pop('p1_innings_json'))
     d['p2_innings'] = _parse_innings(d.pop('p2_innings_json'))
     d['extra_players'] = [
