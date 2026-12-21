@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>스마트4구 서버 점수판</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:#0b3d2e;color:#fff;font-family:sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(0,0,0,.35);flex-wrap:wrap}
+header h1{font-size:18px}
+#addr{flex:1;font-size:15px;font-weight:700;color:#ffeb3b;min-width:160px}
+button{border:0;border-radius:8px;padding:10px 14px;font-size:15px;font-weight:700;cursor:pointer;background:#1f2937;color:#fff}
+button:active{filter:brightness(1.4)}
+.green{background:#00c853;color:#000}.red{background:#c62828}.blue{background:#1565c0}.gray{background:#374151}
+#board{flex:1;display:grid;gap:8px;padding:8px;min-height:0}
+.card{background:rgba(0,0,0,.45);border:3px solid transparent;border-radius:14px;padding:10px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;min-height:0}
+.card.turn{border-color:#ffeb3b;background:rgba(0,0,0,.65)}
+.name{font-size:clamp(18px,3.5vw,30px);font-weight:800;text-align:center}
+.ball{width:22px;height:22px;border-radius:50%;display:inline-block;vertical-align:middle;margin-right:6px;border:2px solid rgba(255,255,255,.6)}
+.score{font-size:clamp(56px,14vw,150px);font-weight:900;line-height:1}
+.meta{font-size:clamp(13px,2vw,19px);color:#c8e6c9;text-align:center;line-height:1.5}
+.btns{display:flex;gap:8px;width:100%}
+.btns button{flex:1;font-size:clamp(18px,3vw,28px);padding:14px 0}
+footer{display:flex;gap:8px;padding:8px 12px;background:rgba(0,0,0,.35);align-items:center;flex-wrap:wrap}
+footer .info{flex:1;font-size:16px;font-weight:700}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;z-index:10}
+.modal.open{display:flex}
+.panel{background:#111827;border-radius:16px;padding:20px;width:min(680px,94vw);max-height:92vh;overflow:auto}
+.panel h2{margin-bottom:14px}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.row label{width:86px;font-size:15px}
+input,select{flex:1;padding:11px;border-radius:8px;border:1px solid #4b5563;background:#1f2937;color:#fff;font-size:16px;min-width:0}
+.hist{font-size:14px;line-height:1.7;color:#d1d5db}
+#clock{font-size:22px;font-weight:900;color:#ffeb3b;min-width:64px;text-align:center}
+.bigaddr{font-size:clamp(20px,5vw,34px);font-weight:900;color:#ffeb3b;text-align:center;line-height:1.6;word-break:break-all}
+</style></head><body>
+<header><h1>🎱 스마트4구</h1><span id="addr">접속 주소 확인 중…</span><span id="clock"></span>
+<button class="gray" onclick="openAddr()">접속 주소</button>
+<button class="gray" id="changeBtn" style="display:none" onclick="changeServer()">서버 바꾸기</button>
+<button class="gray" onclick="openSetup()">경기 설정</button>
+<button class="gray" onclick="openHist()">기록</button></header>
+<div id="board"></div>
+<footer>
+<div class="info" id="info"></div>
+<button class="blue" onclick="nextTurn()">턴 넘기기 ▶</button>
+<button class="gray" onclick="undo()">↩ 되돌리기</button>
+<button class="gray" onclick="toggleClock()" id="clockBtn">샷클락 25초</button>
+<button class="red" onclick="finish()">경기 종료</button>
+</footer>
+
+<div class="modal" id="addrModal"><div class="panel"><h2>클라이언트 접속 주소</h2>
+<div class="bigaddr" id="addrBig"></div>
+<p style="color:#9ca3af;font-size:14px;line-height:1.7;margin-top:12px">
+같은 와이파이(또는 서버 폰 핫스팟)에 연결한 뒤, 클라이언트 앱에 위 주소를 입력하세요.
+브라우저 주소창에 그대로 입력해도 됩니다.<br>
+모바일 네트워크처럼 서로 다른 장소에서는 이 주소로 바로 접속할 수 없습니다.
+그때는 Tailscale 같은 VPN으로 같은 네트워크로 묶거나, 기존 70번 서버를 사용하세요.</p>
+<div class="row" style="margin-top:14px"><button class="gray" style="flex:1" onclick="closeModal('addrModal')">닫기</button></div>
+</div></div>
+
+<div class="modal" id="setup"><div class="panel"><h2>경기 설정</h2>
+<div class="row"><label>인원</label><select id="pCount" onchange="renderSetup()">
+<option value="2">2인</option><option value="3">3인</option><option value="4">4인</option></select></div>
+<div id="pRows"></div>
+<div class="row"><label>이닝 제한</label><input id="innLimit" type="number" value="0" min="0"><span>0=무제한</span></div>
+<div class="row"><label>음성 안내</label><select id="voiceOn"><option value="1">켜기</option><option value="0">끄기</option></select></div>
+<div class="row"><button class="green" style="flex:1" onclick="startGame()">새 경기 시작</button>
+<button class="gray" onclick="closeModal('setup')">닫기</button></div>
+<p style="color:#9ca3af;font-size:13px">목표 점수는 수지÷10 입니다. 예: 500점 → 50점. 경기 데이터는 서버 폰에 저장되고 접속한 모든 기기에 같은 화면이 보입니다.</p>
+</div></div>
+
+<div class="modal" id="hist"><div class="panel"><h2>경기 기록 (서버 폰)</h2>
+<div class="hist" id="histList"></div>
+<div class="row" style="margin-top:14px"><button class="gray" style="flex:1" onclick="closeModal('hist')">닫기</button>
+<button class="red" onclick="clearHist()">기록 지우기</button></div></div></div>
+
+<script>
+const BALLS=['#ffffff','#ffeb3b','#e53935','#e53935'];
+let S=null, rev=-1, posting=false, dirty=false;
+let clockTimer=null,clockLeft=0;
+function defaultState(){return {players:[{name:'선수1',handi:500,score:0,hr:0,run:0,inn:0},{name:'선수2',handi:500,score:0,hr:0,run:0,inn:0}],turn:0,inning:1,innLimit:0,voice:1,log:[],hist:[]}}
+function target(p){return Math.max(1,Math.round(p.handi/10))}
+function speak(t){if(!S||!S.voice)return;try{AndroidBridge.speak(t)}catch(e){try{let u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';speechSynthesis.speak(u)}catch(_){}}}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+/* 서버 동기화: 변경 시 POST, 1초마다 GET 해서 다른 기기 변경 반영 */
+async function pushState(){
+ if(posting){dirty=true;return}
+ posting=true;
+ try{
+  const r=await fetch('/api/state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(S)});
+  const j=await r.json(); if(typeof j.rev==='number')rev=j.rev;
+ }catch(e){}
+ posting=false;
+ if(dirty){dirty=false;pushState()}
+}
+async function pullState(first){
+ try{
+  const r=await fetch('/api/state');const j=await r.json();
+  if(j.state && j.rev!==rev){
+   if(document.querySelector('.modal.open') && !first) return; /* 설정 중 덮어쓰기 방지 */
+   S=j.state;rev=j.rev;render(false);
+  } else if(!j.state && first){S=defaultState();render(true)}
+ }catch(e){ if(first&&!S){S=defaultState();render(false)} }
+}
+async function loadInfo(){
+ try{
+  const r=await fetch('/api/info');const j=await r.json();
+  const list=(j.addresses||[]).map(a=>'http://'+a+':'+j.port);
+  document.getElementById('addr').textContent=list.length?('접속: '+list[0]):'네트워크 주소 없음 (와이파이/핫스팟 확인)';
+  document.getElementById('addrBig').innerHTML=list.length?list.map(esc).join('<br>'):'주소 없음<br>와이파이 또는 핫스팟을 켜 주세요';
+ }catch(e){document.getElementById('addr').textContent='서버 정보 확인 실패'}
+}
+function render(push){
+ if(!S)return;
+ const b=document.getElementById('board');
+ b.style.gridTemplateColumns='repeat('+S.players.length+',1fr)';
+ b.innerHTML=S.players.map((p,i)=>{
+  const t=target(p),avg=p.inn>0?(p.score/p.inn).toFixed(3):'0.000';
+  const pct=Math.min(100,Math.round(p.score/t*1000)/10);
+  return `<div class="card ${i===S.turn?'turn':''}">
+   <div class="name"><span class="ball" style="background:${BALLS[i]}"></span>${esc(p.name)}</div>
+   <div class="score">${p.score}</div>
+   <div class="meta">목표 ${t} · 남은 ${Math.max(0,t-p.score)} · 달성률 ${pct}%<br>하이런 ${p.hr} · 에버 ${avg} · 이닝 ${p.inn}</div>
+   <div class="btns"><button class="red" onclick="add(${i},-1)">−1</button>
+   <button class="green" onclick="add(${i},1)">+1</button></div></div>`}).join('');
+ document.getElementById('info').textContent=S.inning+'이닝 · '+S.players[S.turn].name+' 차례'+(S.innLimit?' · 제한 '+S.innLimit+'이닝':'');
+ if(push!==false)pushState();
+}
+function pushLog(){S.log.push(JSON.stringify({players:S.players,turn:S.turn,inning:S.inning}));if(S.log.length>200)S.log.shift()}
+function add(i,d){
+ if(i!==S.turn && d>0){S.turn=i}
+ pushLog();const p=S.players[i];
+ p.score=Math.max(0,p.score+d);
+ if(d>0){p.run+=d;p.hr=Math.max(p.hr,p.run);const r=target(p)-p.score;
+   if(r<=0){render();finish();return}
+   if(r<=5)speak(p.name+' 선수, '+r+'점 남았습니다');
+ } else p.run=Math.max(0,p.run+d);
+ render();
+}
+function nextTurn(){
+ pushLog();const p=S.players[S.turn];p.run=0;p.inn++;
+ S.turn=(S.turn+1)%S.players.length;
+ if(S.turn===0){S.inning++;
+   if(S.innLimit&&S.inning>S.innLimit){render();finish();return}}
+ speak(S.players[S.turn].name+' 선수 차례입니다');
+ render();resetClock();
+}
+function undo(){const last=S.log.pop();if(!last)return;const o=JSON.parse(last);
+ S.players=o.players;S.turn=o.turn;S.inning=o.inning;render()}
+function finish(){
+ const sorted=[...S.players].sort((a,b)=>(b.score/target(b))-(a.score/target(a))||b.score-a.score);
+ const w=sorted[0];
+ const rec={date:new Date().toLocaleString('ko-KR'),inning:S.inning,
+   players:S.players.map(p=>({name:p.name,handi:p.handi,score:p.score,hr:p.hr,inn:p.inn})),winner:w.name};
+ if(!S.hist)S.hist=[];
+ S.hist.unshift(rec);S.hist=S.hist.slice(0,200);
+ render();
+ speak(w.name+' 선수 승리입니다');
+ alert('🏆 '+w.name+' 승리!\n'+S.players.map(p=>p.name+' '+p.score+'/'+target(p)+' (하이런 '+p.hr+')').join('\n'));
+}
+function toggleClock(){
+ if(clockTimer){stopClock();document.getElementById('clockBtn').textContent='샷클락 25초';return}
+ document.getElementById('clockBtn').textContent='샷클락 끄기';resetClock();
+ clockTimer=setInterval(()=>{clockLeft--;showClock();
+   if(clockLeft===10)speak('10초 남았습니다');
+   if(clockLeft===5)speak('5초 남았습니다');
+   if(clockLeft<=0){speak('시간 초과입니다');resetClock()}},1000);
+}
+function resetClock(){clockLeft=25;showClock()}
+function stopClock(){clearInterval(clockTimer);clockTimer=null;document.getElementById('clock').textContent=''}
+function showClock(){if(clockTimer)document.getElementById('clock').textContent='⏱ '+clockLeft}
+function openAddr(){loadInfo();document.getElementById('addrModal').classList.add('open')}
+function changeServer(){try{AndroidBridge.changeServer()}catch(e){}}
+function openSetup(){document.getElementById('pCount').value=S.players.length;
+ document.getElementById('innLimit').value=S.innLimit;
+ document.getElementById('voiceOn').value=S.voice;renderSetup();
+ document.getElementById('setup').classList.add('open')}
+function renderSetup(){const n=+document.getElementById('pCount').value;
+ document.getElementById('pRows').innerHTML=Array.from({length:n},(_,i)=>{
+  const p=S.players[i]||{name:'선수'+(i+1),handi:500};
+  return `<div class="row"><label>${i+1}번 선수</label>
+  <input id="pn${i}" value="${esc(p.name)}"><input id="ph${i}" type="number" value="${p.handi}" style="flex:0 0 110px"><span>점</span></div>`}).join('')}
+function startGame(){const n=+document.getElementById('pCount').value;
+ const hist=S.hist||[];
+ S.players=Array.from({length:n},(_,i)=>({name:document.getElementById('pn'+i).value.trim()||('선수'+(i+1)),
+  handi:+document.getElementById('ph'+i).value||500,score:0,hr:0,run:0,inn:0}));
+ S.turn=0;S.inning=1;S.log=[];S.hist=hist;S.innLimit=+document.getElementById('innLimit').value||0;
+ S.voice=+document.getElementById('voiceOn').value;
+ closeModal('setup');render();speak('경기를 시작합니다. '+S.players[0].name+' 선수 차례입니다')}
+function openHist(){const h=S.hist||[];
+ document.getElementById('histList').innerHTML=h.length?h.map(r=>
+  `<div>📅 ${esc(r.date)} · ${r.inning}이닝 · 🏆 ${esc(r.winner)}<br>`+
+  r.players.map(p=>esc(p.name)+' '+p.score+'점(하이런 '+p.hr+')').join(' · ')+'</div><hr style="border-color:#374151;margin:8px 0">').join('')
+  :'기록이 없습니다.';
+ document.getElementById('hist').classList.add('open')}
+function clearHist(){if(confirm('기록을 모두 지울까요?')){S.hist=[];render();openHist()}}
+function closeModal(id){document.getElementById(id).classList.remove('open')}
+try{if(typeof AndroidBridge!=='undefined'&&typeof AndroidBridge.changeServer==='function')
+ document.getElementById('changeBtn').style.display=''}catch(e){}
+loadInfo();setInterval(loadInfo,10000);
+pullState(true);setInterval(()=>pullState(false),1000);
+</script></body></html>
