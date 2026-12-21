@@ -41,9 +41,9 @@
   <div id="swatches"></div>
   <p class="note">배경색은 이 기기의 점수판 화면에만 적용됩니다. 기본값으로 되돌리려면 첫 번째(기본)를 고르세요.</p>
   <label>상단 문구: <input type="text" id="bannerText" size="32" placeholder="예: 광주당구모임 정기모임"></label>
-  <button type="button" onclick="saveBanner()">문구 저장</button>
+  <button type="button" id="bannerSaveBtn" onclick="saveBanner()">문구 저장</button>
   <div id="bannerList" style="margin-top:10px"></div>
-  <p class="note">저장한 문구는 점수판 화면 맨 위에 표시됩니다. 목록에서 문구를 누르면 그 문구가 선택·적용됩니다. 비워서 저장하면 표시가 사라집니다.</p>
+  <p class="note">상단 문구는 서버에 저장되어 어느 기기에서든 점수판 맨 위에 표시됩니다. 목록에서 문구를 누르면 그 문구가 선택·적용됩니다. 비워서 저장하면 표시가 사라집니다. 수정은 관리자·사용자 로그인 시 가능합니다.</p>
 </div>
 <div class="card">
   <h3 style="margin-top:0">경기 기록 QR 공유</h3>
@@ -141,57 +141,97 @@ function setBg(v){
   if (v) localStorage.setItem('sb_bg_color', v); else localStorage.removeItem('sb_bg_color');
   renderSwatches();
 }
-function bannerList(){
-  try{ const a = JSON.parse(localStorage.getItem('sb_banner_list') || '[]'); return Array.isArray(a) ? a.filter(x=>typeof x==='string' && x.trim()) : []; }catch(e){ return []; }
+// 상단 문구: 서버 저장 (관리자 기본, 사용자 테이블 로그인도 수정 가능, 게스트 조회만)
+let bannerState = {list:[], current:'', can_edit:false, role:''};
+function authHeaders(){
+  const h = {'Content-Type':'application/json'};
+  try{
+    const a = JSON.parse(sessionStorage.getItem('billiards_auth') || 'null');
+    if (a && a.session_token){
+      if (a.role === 'admin' || a.role === 'club_admin'){
+        h['Authorization'] = 'Bearer ' + a.session_token;
+        h['X-Admin-Token'] = a.session_token;
+      } else if (a.role === 'user'){
+        h['X-Table-User'] = encodeURIComponent(a.user_id || '');
+        h['X-Table-Token'] = a.session_token;
+      }
+    }
+  }catch(e){}
+  return h;
 }
-function setBannerList(a){ localStorage.setItem('sb_banner_list', JSON.stringify(a)); }
-function renderBannerList(){
-  const list = bannerList();
-  const cur = localStorage.getItem('sb_banner_text') || '';
-  const el = document.getElementById('bannerList');
-  if (!list.length){ el.innerHTML = '<span class="note">저장된 문구가 없습니다.</span>'; return; }
-  el.innerHTML = list.map((v,i) =>
-    `<span style="display:inline-flex;align-items:center;gap:6px;margin:4px 6px 4px 0;padding:8px 12px;border-radius:999px;cursor:pointer;border:2px solid ${v===cur?'#00e676':'#444'};background:${v===cur?'#06351f':'#111'};color:#fff" onclick="selectBanner(${i})">${v===cur?'✓ ':''}${esc(v)}<button type="button" title="삭제" style="background:#b91c1c;color:#fff;padding:2px 8px;border-radius:999px;font-size:.85em" onclick="event.stopPropagation();deleteBanner(${i})">삭제</button></span>`
-  ).join('');
+function bannerClub(){ return document.getElementById('clubSel').value || ''; }
+function localBannerItems(){
+  try{ const a = JSON.parse(localStorage.getItem('sb_banner_list') || '[]');
+       return Array.isArray(a) ? a.filter(x=>typeof x==='string' && x.trim()) : []; }catch(e){ return []; }
 }
-function selectBanner(i){
-  const v = bannerList()[i];
-  if (v == null) return;
-  localStorage.setItem('sb_banner_text', v);
-  document.getElementById('bannerText').value = v;
-  renderBannerList();
-}
-function deleteBanner(i){
-  const list = bannerList();
-  const removed = list.splice(i,1)[0];
-  setBannerList(list);
-  if (removed && removed === (localStorage.getItem('sb_banner_text') || '')){
-    localStorage.removeItem('sb_banner_text');
-    document.getElementById('bannerText').value = '';
+async function bannerApi(action, extra){
+  const club = bannerClub(); if (!club) return null;
+  const opts = {cache:'no-store', headers: authHeaders()};
+  if (action){ opts.method = 'POST'; opts.body = JSON.stringify(Object.assign({action:action}, extra||{})); }
+  const r = await fetch('/api/extras/banner/' + encodeURIComponent(club) + '?t=' + Date.now(), opts);
+  const d = await r.json().catch(()=>null);
+  if (!r.ok || !d || d.status !== 'ok'){
+    alert((d && d.message) || '문구 처리에 실패했습니다.');
+    return null;
   }
+  bannerState = d;
+  renderBannerList();
+  return d;
+}
+async function loadBanner(){
+  const d = await bannerApi(null);
+  if (!d) return;
+  // 이 기기 localStorage 문구를 처음 한 번 서버 목록에 합치기
+  if (d.can_edit && !localStorage.getItem('sb_banner_migrated')){
+    const items = localBannerItems();
+    const cur = (localStorage.getItem('sb_banner_text') || '').trim();
+    if (cur && !items.includes(cur)) items.unshift(cur);
+    const missing = items.filter(v => !d.list.includes(v));
+    if (missing.length || (!d.current && cur)){
+      await bannerApi('merge', {items: items, current: cur});
+    }
+    localStorage.setItem('sb_banner_migrated', '1');
+  }
+  document.getElementById('bannerText').value = bannerState.current || '';
   renderBannerList();
 }
-function saveBanner(){
+function renderBannerList(){
+  const list = bannerState.list || [];
+  const cur = bannerState.current || '';
+  const can = !!bannerState.can_edit;
+  const el = document.getElementById('bannerList');
+  const input = document.getElementById('bannerText');
+  const saveBtn = document.getElementById('bannerSaveBtn');
+  if (input) input.disabled = !can;
+  if (saveBtn) saveBtn.disabled = !can;
+  let html = '';
+  if (!can) html += '<p class="note">문구 수정은 관리자 또는 사용자 로그인 후 가능합니다. 지금은 조회만 됩니다.</p>';
+  if (!list.length){ html += '<span class="note">저장된 문구가 없습니다.</span>'; }
+  else html += list.map((v,i) =>
+    `<span style="display:inline-flex;align-items:center;gap:6px;margin:4px 6px 4px 0;padding:8px 12px;border-radius:999px;${can?'cursor:pointer;':''}border:2px solid ${v===cur?'#00e676':'#444'};background:${v===cur?'#06351f':'#111'};color:#fff"${can?` onclick="selectBanner(${i})"`:''}>${v===cur?'✓ ':''}${esc(v)}${can?`<button type="button" title="삭제" style="background:#b91c1c;color:#fff;padding:2px 8px;border-radius:999px;font-size:.85em" onclick="event.stopPropagation();deleteBanner(${i})">삭제</button>`:''}</span>`
+  ).join('');
+  el.innerHTML = html;
+}
+async function selectBanner(i){
+  const v = (bannerState.list || [])[i]; if (v == null) return;
+  const d = await bannerApi('select', {text: v});
+  if (d) document.getElementById('bannerText').value = v;
+}
+async function deleteBanner(i){
+  const v = (bannerState.list || [])[i]; if (v == null) return;
+  const d = await bannerApi('delete', {text: v});
+  if (d && !d.current) document.getElementById('bannerText').value = '';
+}
+async function saveBanner(){
   const v = document.getElementById('bannerText').value.trim();
   if (!v){
-    localStorage.removeItem('sb_banner_text');
-    renderBannerList();
-    alert('상단 문구 표시를 껐습니다. 저장된 목록은 그대로 있습니다.');
+    const d = await bannerApi('off');
+    if (d) alert('상단 문구 표시를 껐습니다. 저장된 목록은 그대로 있습니다.');
     return;
   }
-  const list = bannerList();
-  if (!list.includes(v)){ list.push(v); setBannerList(list); }
-  localStorage.setItem('sb_banner_text', v);
-  renderBannerList();
-  alert('저장했습니다. 점수판을 열면 반영됩니다.');
+  const d = await bannerApi('add', {text: v});
+  if (d) alert('저장했습니다. 어느 기기에서든 점수판에 반영됩니다.');
 }
-(function initBanner(){
-  const cur = (localStorage.getItem('sb_banner_text') || '').trim();
-  if (cur){
-    const list = bannerList();
-    if (!list.includes(cur)){ list.unshift(cur); setBannerList(list); }
-  }
-})();
 function syncLinks(){
   const club = document.getElementById('clubSel').value;
   const enc = encodeURIComponent(club);
@@ -211,9 +251,9 @@ async function loadClubs(){
   const saved = localStorage.getItem('extras_club');
   if (saved && [...sel.options].some(o => o.value === saved)) sel.value = saved;
   syncLinks();
+  loadBanner();
 }
-document.getElementById('clubSel').addEventListener('change', syncLinks);
-document.getElementById('bannerText').value = localStorage.getItem('sb_banner_text') || '';
+document.getElementById('clubSel').addEventListener('change', function(){ syncLinks(); loadBanner(); });
 renderBannerList();
 renderSwatches();
 loadClubs();

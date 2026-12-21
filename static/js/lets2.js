@@ -148,47 +148,74 @@
     }
 
 
-    // 상단 문구 (부가기능 허브와 같은 localStorage 공유, 2026-12-21)
-    function bannerList(){
-        try{ const a=JSON.parse(localStorage.getItem('sb_banner_list')||'[]');
-             return Array.isArray(a)?a.filter(x=>typeof x==='string'&&x.trim()):[]; }catch(e){ return []; }
+    // 상단 문구: 서버 저장 (관리자 기본, 사용자 테이블 로그인도 수정 가능, 게스트 조회만)
+    let bannerState={list:[],current:'',can_edit:false,role:''};
+    function bannerClub(){
+        return (typeof activeClubContext!=='undefined'&&activeClubContext)||
+               (typeof assignedClubName!=='undefined'&&assignedClubName)||
+               localStorage.getItem('extras_club')||'';
     }
     function applyBannerNow(){
+        if (typeof refreshServerBanner==='function'){ window.sbBannerForce=true; refreshServerBanner(); }
         if (typeof applyScoreboardCustomStyle==='function') applyScoreboardCustomStyle();
+    }
+    async function bannerApi(action,extra){
+        const club=bannerClub(); if(!club) return null;
+        const opts={cache:'no-store',headers:{'Content-Type':'application/json'}};
+        if(action){ opts.method='POST'; opts.body=JSON.stringify(Object.assign({action:action},extra||{})); }
+        try{
+            const r=await fetch('/api/extras/banner/'+encodeURIComponent(club)+'?t='+Date.now(),opts);
+            const d=await r.json().catch(()=>null);
+            if(!r.ok||!d||d.status!=='ok'){ alert((d&&d.message)||'문구 처리에 실패했습니다.'); return null; }
+            bannerState=d; renderBannerSection(); return d;
+        }catch(e){ alert('문구 서버 연결에 실패했습니다.'); return null; }
+    }
+    async function loadBanner(){
+        const d=await bannerApi(null); if(!d) return;
+        if(d.can_edit&&!localStorage.getItem('sb_banner_migrated')){
+            let items=[]; try{ items=JSON.parse(localStorage.getItem('sb_banner_list')||'[]'); }catch(e){}
+            items=Array.isArray(items)?items.filter(x=>typeof x==='string'&&x.trim()):[];
+            const cur=(localStorage.getItem('sb_banner_text')||'').trim();
+            if(cur&&!items.includes(cur)) items.unshift(cur);
+            if(items.some(v=>!d.list.includes(v))||(!d.current&&cur))
+                await bannerApi('merge',{items:items,current:cur});
+            localStorage.setItem('sb_banner_migrated','1');
+        }
+        renderBannerSection();
     }
     function renderBannerSection(){
         const el=document.getElementById('l2_banner_list'); if(!el) return;
-        const list=bannerList(); const cur=localStorage.getItem('sb_banner_text')||'';
-        el.innerHTML=list.length?list.map((v,i)=>
-          `<span style="display:inline-flex;align-items:center;gap:6px;margin:4px 6px 4px 0;padding:7px 11px;border-radius:999px;cursor:pointer;border:2px solid ${v===cur?'#00e676':'#444'};background:${v===cur?'#06351f':'#111'};color:#fff" onclick="lets2SelectBanner(${i})">${v===cur?'✓ ':''}${esc(v)}<button type="button" title="삭제" style="background:#b91c1c;color:#fff;border:none;padding:2px 8px;border-radius:999px;font-size:.85em;cursor:pointer" onclick="event.stopPropagation();lets2DeleteBanner(${i})">삭제</button></span>`).join('')
+        const list=bannerState.list||[]; const cur=bannerState.current||'';
+        const can=!!bannerState.can_edit;
+        let html='';
+        if(!can) html+='<div style="color:#999;font-size:.9em;margin-bottom:6px;">문구 수정은 관리자 또는 사용자 로그인 후 가능합니다.</div>';
+        html+=list.length?list.map((v,i)=>
+          `<span style="display:inline-flex;align-items:center;gap:6px;margin:4px 6px 4px 0;padding:7px 11px;border-radius:999px;${can?'cursor:pointer;':''}border:2px solid ${v===cur?'#00e676':'#444'};background:${v===cur?'#06351f':'#111'};color:#fff"${can?` onclick="lets2SelectBanner(${i})"`:''}>${v===cur?'✓ ':''}${esc(v)}${can?`<button type="button" title="삭제" style="background:#b91c1c;color:#fff;border:none;padding:2px 8px;border-radius:999px;font-size:.85em;cursor:pointer" onclick="event.stopPropagation();lets2DeleteBanner(${i})">삭제</button>`:''}</span>`).join('')
           :'<span style="color:#999;">저장된 문구가 없습니다.</span>';
+        el.innerHTML=html;
         const input=document.getElementById('l2_banner_text');
-        if(input) input.value=cur;
+        if(input){ input.value=cur; input.disabled=!can; }
+        const saveBtn=document.getElementById('l2_banner_save');
+        if(saveBtn) saveBtn.disabled=!can;
+        const offBtn=document.getElementById('l2_banner_off');
+        if(offBtn) offBtn.disabled=!can;
     }
-    window.lets2SelectBanner=function(i){
-        const v=bannerList()[i]; if(v==null) return;
-        localStorage.setItem('sb_banner_text',v);
-        applyBannerNow(); renderBannerSection();
+    window.lets2SelectBanner=async function(i){
+        const v=(bannerState.list||[])[i]; if(v==null) return;
+        if(await bannerApi('select',{text:v})) applyBannerNow();
     };
-    window.lets2DeleteBanner=function(i){
-        const list=bannerList(); const removed=list.splice(i,1)[0];
-        localStorage.setItem('sb_banner_list',JSON.stringify(list));
-        if(removed&&removed===(localStorage.getItem('sb_banner_text')||''))
-            localStorage.removeItem('sb_banner_text');
-        applyBannerNow(); renderBannerSection();
+    window.lets2DeleteBanner=async function(i){
+        const v=(bannerState.list||[])[i]; if(v==null) return;
+        if(await bannerApi('delete',{text:v})) applyBannerNow();
     };
-    window.lets2SaveBanner=function(){
+    window.lets2SaveBanner=async function(){
         const input=document.getElementById('l2_banner_text');
         const v=input?input.value.trim():'';
-        if(!v){ localStorage.removeItem('sb_banner_text'); applyBannerNow(); renderBannerSection(); return; }
-        const list=bannerList();
-        if(!list.includes(v)){ list.push(v); localStorage.setItem('sb_banner_list',JSON.stringify(list)); }
-        localStorage.setItem('sb_banner_text',v);
-        applyBannerNow(); renderBannerSection();
+        if(!v){ if(await bannerApi('off')) applyBannerNow(); return; }
+        if(await bannerApi('add',{text:v})) applyBannerNow();
     };
-    window.lets2BannerOff=function(){
-        localStorage.removeItem('sb_banner_text');
-        applyBannerNow(); renderBannerSection();
+    window.lets2BannerOff=async function(){
+        if(await bannerApi('off')) applyBannerNow();
     };
 
     function openPanel() {
@@ -238,8 +265,8 @@
             <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
               <input id="l2_banner_text" type="text" placeholder="새 문구 입력"
                 style="flex:1;min-width:180px;padding:9px;background:#111;color:#fff;border:1px solid #444;border-radius:6px;">
-              <button type="button" onclick="lets2SaveBanner()" style="background:#00e676;color:#000;font-weight:900;border:none;padding:9px 14px;border-radius:8px;cursor:pointer;">문구 저장</button>
-              <button type="button" onclick="lets2BannerOff()" style="background:#334155;color:#fff;font-weight:bold;border:none;padding:9px 14px;border-radius:8px;cursor:pointer;">끄기</button>
+              <button type="button" id="l2_banner_save" onclick="lets2SaveBanner()" style="background:#00e676;color:#000;font-weight:900;border:none;padding:9px 14px;border-radius:8px;cursor:pointer;">문구 저장</button>
+              <button type="button" id="l2_banner_off" onclick="lets2BannerOff()" style="background:#334155;color:#fff;font-weight:bold;border:none;padding:9px 14px;border-radius:8px;cursor:pointer;">끄기</button>
             </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
@@ -253,6 +280,7 @@
         </div>`;
         document.body.appendChild(panel);
         renderBannerSection();
+        loadBanner();
     }
     function closePanel() {
         const p = document.getElementById('lets2Panel');

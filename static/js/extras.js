@@ -38,6 +38,32 @@ async function openRecordQrPage() {
     }
 }
 
+let sbServerBanner = null;  // 서버 선택 문구 (null=미조회, ''=꺼짐)
+let sbBannerFetchAt = 0;
+function sbBannerClub() {
+    return (typeof activeClubContext !== 'undefined' && activeClubContext) ||
+           (typeof assignedClubName !== 'undefined' && assignedClubName) ||
+           localStorage.getItem('extras_club') || '';
+}
+function refreshServerBanner() {
+    const club = sbBannerClub();
+    if (!club) return;
+    if (window.sbBannerForce) { window.sbBannerForce = false; sbBannerFetchAt = 0; }
+    if (Date.now() - sbBannerFetchAt < 5000) return;
+    sbBannerFetchAt = Date.now();
+    fetch('/api/extras/banner/' + encodeURIComponent(club) + '?t=' + Date.now(),
+          { cache: 'no-store' })
+        .then(r => r.json())
+        .then(d => {
+            if (d && d.status === 'ok') {
+                sbServerBanner = (d.current || '').trim();
+                applyScoreboardCustomStyle();
+            }
+        })
+        .catch(() => { /* 조회 실패 시 localStorage 폴백 유지 */ });
+}
+window.refreshServerBanner = refreshServerBanner;
+
 function applyScoreboardCustomStyle() {
     const modal = document.getElementById('scoreModal');
     if (!modal) return;
@@ -46,7 +72,10 @@ function applyScoreboardCustomStyle() {
     container.style.background = bg || '';
     modal.style.background = bg || '';
 
-    const bannerText = (localStorage.getItem('sb_banner_text') || '').trim();
+    refreshServerBanner();
+    const bannerText = (sbServerBanner !== null)
+        ? sbServerBanner
+        : (localStorage.getItem('sb_banner_text') || '').trim();
     let banner = document.getElementById('sbCustomBanner');
     if (bannerText) {
         if (!banner) {

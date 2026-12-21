@@ -409,3 +409,121 @@ def extras_record(history_id):
         for c in children
     ]
     return jsonify({"status": "ok", "record": d})
+
+
+# =========================================================================
+# 상단 문구 서버 저장 (2026-12-21)
+# 관리자 설정으로 동호회별 문구 목록·선택 문구를 DB에 저장한다.
+# 수정 권한: 시스템 관리자, 해당 동호회 운영자, 사용자 테이블(table_users)
+# 로그인 사용자(소속 동호회). 비로그인/게스트는 조회만 가능하다.
+# =========================================================================
+
+def _banner_ensure(conn):
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(clubs)").fetchall()}
+    if 'banner_list' not in cols:
+        conn.execute("ALTER TABLE clubs ADD COLUMN banner_list TEXT DEFAULT '[]'")
+    if 'banner_text' not in cols:
+        conn.execute("ALTER TABLE clubs ADD COLUMN banner_text TEXT DEFAULT ''")
+
+
+def _banner_state(conn, club_name):
+    _banner_ensure(conn)
+    row = conn.execute(
+        "SELECT banner_list, banner_text FROM clubs WHERE name = ?", (club_name,)
+    ).fetchone()
+    if not row:
+        return None
+    try:
+        items = json.loads(row['banner_list'] or '[]')
+    except (ValueError, TypeError):
+        items = []
+    items = [str(x).strip() for x in items if isinstance(x, str) and str(x).strip()]
+    return {"list": items, "current": (row['banner_text'] or '').strip()}
+
+
+def _banner_can_edit(club_name, payload=None):
+    """(가능여부, 역할) 반환. 관리자 기본, 사용자 테이블도 수정 가능."""
+    ctx = get_request_auth_context()
+    if ctx.get('valid'):
+        role = ctx.get('role') or ''
+        if role == 'admin':
+            return True, 'admin'
+        if role == 'club_admin' and is_authorized_for_club(club_name):
+            return True, 'club_admin'
+    try:
+        from routes.auth_routes import get_table_user_auth_context
+    except ImportError:  # pragma: no cover
+        from auth_routes import get_table_user_auth_context  # type: ignore
+    tctx = get_table_user_auth_context(payload or {})
+    if tctx.get('valid'):
+        tclub = (tctx.get('club_name') or '').strip()
+        if not tclub or tclub == club_name:
+            return True, 'user'
+    return False, ''
+
+
+@extras_bp.route('/api/extras/banner/<club_name>', methods=['GET'])
+def extras_banner_get(club_name):
+    conn = get_db_connection()
+    try:
+        state = _banner_state(conn, club_name)
+        conn.commit()
+    finally:
+        conn.close()
+    if state is None:
+        return jsonify({"status": "error", "message": "동호회를 찾을 수 없습니다."}), 404
+    can_edit, role = _banner_can_edit(club_name)
+    return jsonify({"status": "ok", "club": club_name, "list": state['list'],
+                    "current": state['current'], "can_edit": can_edit, "role": role})
+
+
+@extras_bp.route('/api/extras/banner/<club_name>', methods=['POST'])
+def extras_banner_post(club_name):
+    payload = request.get_json(silent=True) or {}
+    can_edit, role = _banner_can_edit(club_name, payload)
+    if not can_edit:
+        return jsonify({"status": "error",
+                        "message": "문구 수정 권한이 없습니다. 관리자 또는 사용자 로그인 후 이용하세요."}), 403
+    action = str(payload.get('action') or '').strip()
+    text = str(payload.get('text') or '').strip()[:100]
+    conn = get_db_connection()
+    try:
+        state = _banner_state(conn, club_name)
+        if state is None:
+            return jsonify({"status": "error", "message": "동호회를 찾을 수 없습니다."}), 404
+        items, current = state['list'], state['current']
+        if action == 'add':  # 추가 + 선택
+            if not text:
+                return jsonify({"status": "error", "message": "문구를 입력하세요."}), 400
+            if text not in items:
+                items.append(text)
+            current = text
+        elif action == 'select':
+            if text not in items:
+                return jsonify({"status": "error", "message": "목록에 없는 문구입니다."}), 400
+            current = text
+        elif action == 'delete':
+            items = [x for x in items if x != text]
+            if current == text:
+                current = ''
+        elif action == 'off':
+            current = ''
+        elif action == 'merge':  # 기기 localStorage 문구를 서버 목록에 합치기
+            raw = payload.get('items') or []
+            for x in raw:
+                v = str(x or '').strip()[:100]
+                if v and v not in items:
+                    items.append(v)
+            if not current:
+                cur = str(payload.get('current') or '').strip()[:100]
+                if cur and cur in items:
+                    current = cur
+        else:
+            return jsonify({"status": "error", "message": "알 수 없는 동작입니다."}), 400
+        conn.execute("UPDATE clubs SET banner_list = ?, banner_text = ? WHERE name = ?",
+                     (json.dumps(items, ensure_ascii=False), current, club_name))
+        conn.commit()
+    finally:
+        conn.close()
+    return jsonify({"status": "ok", "club": club_name, "list": items,
+                    "current": current, "can_edit": True, "role": role})
