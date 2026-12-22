@@ -29,6 +29,7 @@
             flex-shrink: 0;
         }
         .header-title {
+            font-size: 1.1rem;
             font-size: clamp(1.1rem, 1.8vw, 1.6rem);
             font-weight: 800;
             color: #ff9800;
@@ -40,6 +41,7 @@
             text-overflow: ellipsis;
         }
         .header-status {
+            font-size: 0.9rem;
             font-size: clamp(0.9rem, 1.2vw, 1.1rem);
             color: #8b949e;
             display: flex;
@@ -54,6 +56,7 @@
             padding: 2px 8px;
             border-radius: 14px;
             font-weight: bold;
+            font-size: 0.8rem;
             font-size: clamp(0.8rem, 1vw, 0.9rem);
             animation: pulse 1.8s infinite;
         }
@@ -68,6 +71,7 @@
             border: 1.5px solid #da3633;
             padding: 5px 12px;
             border-radius: 8px;
+            font-size: 0.85rem;
             font-size: clamp(0.85rem, 1vw, 0.95rem);
             font-weight: bold;
             cursor: pointer;
@@ -90,6 +94,7 @@
             border: 1.5px solid #484f58;
             padding: 5px 12px;
             border-radius: 8px;
+            font-size: 0.85rem;
             font-size: clamp(0.85rem, 1vw, 0.95rem);
             font-weight: bold;
             cursor: pointer;
@@ -151,6 +156,7 @@
             flex-shrink: 0;
         }
         .table-badge {
+            font-size: 1.1rem;
             font-size: clamp(1.1rem, 2vh, 1.35rem);
             font-weight: 800;
             color: #58a6ff;
@@ -163,6 +169,7 @@
             color: #f0f6fc;
             padding: 3px 8px;
             border-radius: 6px;
+            font-size: 0.85rem;
             font-size: clamp(0.85rem, 1.5vh, 1rem);
             font-weight: bold;
             white-space: nowrap;
@@ -196,6 +203,11 @@
             background: #2d2417;
         }
         .player-name {
+            display: block;
+            flex: 0 0 auto;
+            min-height: 1.25em;
+            visibility: visible;
+            font-size: 0.95rem;
             font-size: clamp(0.95rem, 2vh, 1.25rem);
             font-weight: bold;
             color: #adbac7;
@@ -205,6 +217,11 @@
             line-height: 1.2;
         }
         .player-target {
+            display: block;
+            flex: 0 0 auto;
+            min-height: 1.25em;
+            visibility: visible;
+            font-size: 0.75rem;
             font-size: clamp(0.75rem, 1.4vh, 0.9rem);
             color: #768390;
             margin: 2px 0;
@@ -213,6 +230,7 @@
             text-overflow: ellipsis;
         }
         .player-score {
+            font-size: 2.4rem;
             font-size: clamp(2.4rem, 5.5vh, 4rem);
             font-weight: 900;
             color: #ffffff;
@@ -221,6 +239,11 @@
             font-variant-numeric: tabular-nums;
         }
         .player-stats {
+            display: block;
+            flex: 0 0 auto;
+            min-height: 1.25em;
+            visibility: visible;
+            font-size: 0.72rem;
             font-size: clamp(0.72rem, 1.3vh, 0.85rem);
             color: #768390;
             margin-top: 4px;
@@ -228,7 +251,15 @@
             overflow: hidden;
             text-overflow: ellipsis;
         }
+        .player-name img {
+            width: 1.25em;
+            height: 0.85em;
+            object-fit: cover;
+            vertical-align: middle;
+            border-radius: 2px;
+        }
         .vs-divider {
+            font-size: 1.1rem;
             font-size: clamp(1.1rem, 2.2vh, 1.4rem);
             font-weight: 900;
             color: #e53935;
@@ -267,6 +298,7 @@
             background: #2d2417;
         }
         .multi-player-score {
+            font-size: 1.5rem;
             font-size: clamp(1.5rem, 3.5vh, 2.4rem);
             font-weight: 900;
             color: #ffffff;
@@ -277,16 +309,18 @@
 
         /* 1대 단독 진행 시 전체화면(100%) 확장 스케일링 */
         .grid-container.tables-1 .table-card {
-            padding: 16px 24px;
+            padding: 12px 20px;
         }
         .grid-container.tables-1 .card-header {
             padding-bottom: 10px;
             margin-bottom: 12px;
         }
         .grid-container.tables-1 .table-badge {
+            font-size: 1.5rem;
             font-size: clamp(1.5rem, 3.2vh, 2.4rem);
         }
         .grid-container.tables-1 .inning-badge {
+            font-size: 1.2rem;
             font-size: clamp(1.2rem, 2.4vh, 1.8rem);
             padding: 5px 14px;
         }
@@ -299,20 +333,25 @@
             border-radius: 14px;
         }
         .grid-container.tables-1 .player-name {
+            font-size: 1.8rem;
             font-size: clamp(1.8rem, 4.2vh, 3.2rem);
         }
         .grid-container.tables-1 .player-target {
+            font-size: 1.1rem;
             font-size: clamp(1.1rem, 2.4vh, 1.8rem);
             margin: 6px 0;
         }
         .grid-container.tables-1 .player-score {
-            font-size: clamp(4.8rem, 16vh, 11rem);
+            font-size: 4rem;
+            font-size: clamp(4rem, 11vh, 8rem);
         }
         .grid-container.tables-1 .player-stats {
+            font-size: 1.05rem;
             font-size: clamp(1.05rem, 2.2vh, 1.6rem);
             margin-top: 8px;
         }
         .grid-container.tables-1 .vs-divider {
+            font-size: 2rem;
             font-size: clamp(2rem, 4.5vh, 3.4rem);
             padding: 0 10px;
         }
@@ -329,15 +368,19 @@
             border-radius: 12px;
         }
         .grid-container.tables-1 .multi-player-box .player-name {
+            font-size: 1.35rem;
             font-size: clamp(1.35rem, 3.2vh, 2.3rem);
         }
         .grid-container.tables-1 .multi-player-box .player-target {
+            font-size: 0.95rem;
             font-size: clamp(0.95rem, 2vh, 1.4rem);
         }
         .grid-container.tables-1 .multi-player-score {
+            font-size: 3.2rem;
             font-size: clamp(3.2rem, 11vh, 7.5rem);
         }
         .grid-container.tables-1 .multi-player-box .player-stats {
+            font-size: 0.95rem;
             font-size: clamp(0.95rem, 1.9vh, 1.35rem);
         }
 
@@ -350,9 +393,11 @@
             margin-bottom: 10px;
         }
         .grid-container.tables-2 .table-badge {
+            font-size: 1.3rem;
             font-size: clamp(1.3rem, 2.5vh, 1.8rem);
         }
         .grid-container.tables-2 .inning-badge {
+            font-size: 1rem;
             font-size: clamp(1rem, 2vh, 1.35rem);
             padding: 4px 12px;
         }
@@ -364,20 +409,25 @@
             border-width: 3px;
         }
         .grid-container.tables-2 .player-name {
+            font-size: 1.25rem;
             font-size: clamp(1.25rem, 3vh, 2.1rem);
         }
         .grid-container.tables-2 .player-target {
+            font-size: 0.9rem;
             font-size: clamp(0.9rem, 1.8vh, 1.25rem);
             margin: 4px 0;
         }
         .grid-container.tables-2 .player-score {
+            font-size: 3.4rem;
             font-size: clamp(3.4rem, 10.5vh, 7.2rem);
         }
         .grid-container.tables-2 .player-stats {
+            font-size: 0.88rem;
             font-size: clamp(0.88rem, 1.7vh, 1.15rem);
             margin-top: 6px;
         }
         .grid-container.tables-2 .vs-divider {
+            font-size: 1.4rem;
             font-size: clamp(1.4rem, 3vh, 2.1rem);
             padding: 0 4px;
         }
@@ -385,9 +435,11 @@
             padding: 8px 6px;
         }
         .grid-container.tables-2 .multi-player-box .player-name {
+            font-size: 1.05rem;
             font-size: clamp(1.05rem, 2.2vh, 1.5rem);
         }
         .grid-container.tables-2 .multi-player-score {
+            font-size: 2.1rem;
             font-size: clamp(2.1rem, 6vh, 4.2rem);
         }
 
@@ -405,6 +457,7 @@
         /* 하단 보조 패널: 대기 인원 & 최근 종료 경기 하이라이트 */
         .bottom-board {
             flex-shrink: 0;
+            height: 140px;
             height: clamp(118px, 19vh, 165px);
             display: grid;
             grid-template-columns: 1fr 1.35fr;
@@ -429,6 +482,7 @@
             flex-shrink: 0;
         }
         .sub-panel-title {
+            font-size: 0.9rem;
             font-size: clamp(0.9rem, 1.45vh, 1.08rem);
             font-weight: 900;
             display: flex;
@@ -448,6 +502,7 @@
             color: #e2e8f0;
             border-radius: 8px;
             padding: 4px 10px;
+            font-size: 0.82rem;
             font-size: clamp(0.82rem, 1.4vh, 0.98rem);
             font-weight: 800;
             display: inline-flex;
@@ -482,6 +537,7 @@
             justify-content: space-between;
             align-items: center;
             gap: 4px;
+            font-size: 0.8rem;
             font-size: clamp(0.8rem, 1.35vh, 0.95rem);
             font-weight: 800;
             white-space: nowrap;
@@ -489,6 +545,7 @@
             text-overflow: ellipsis;
         }
         .recent-match-sub {
+            font-size: 0.7rem;
             font-size: clamp(0.7rem, 1.15vh, 0.82rem);
             color: #94a3b8;
             margin-top: 2px;
