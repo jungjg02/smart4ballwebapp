@@ -9,13 +9,13 @@
             background-color: #0d1117;
             color: #ffffff;
             font-family: 'Pretendard', 'Malgun Gothic', -apple-system, sans-serif;
-            padding: 10px 14px;
+            padding: 6px 8px;
             overflow: hidden;
             width: 100vw;
             height: 100vh;
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 6px;
         }
         /* 상단 헤더: 줄바꿈 없이 한 줄로 콤팩트하게 고정 */
         .header {
@@ -23,7 +23,7 @@
             justify-content: space-between;
             align-items: center;
             background: #161b22;
-            padding: 8px 18px;
+            padding: 5px 14px;
             border-radius: 12px;
             border: 2px solid #30363d;
             flex-shrink: 0;
@@ -43,7 +43,7 @@
         .header-status {
             font-size: 0.9rem;
             font-size: clamp(0.9rem, 1.2vw, 1.1rem);
-            color: #8b949e;
+            color: #768390;
             display: flex;
             align-items: center;
             gap: 10px;
@@ -90,7 +90,7 @@
         }
         .close-btn {
             background-color: #21262d;
-            color: #c9d1d9;
+            color: #adbac7;
             border: 1.5px solid #484f58;
             padding: 5px 12px;
             border-radius: 8px;
@@ -166,7 +166,7 @@
         }
         .inning-badge {
             background: #30363d;
-            color: #f0f6fc;
+            color: #ffffff;
             padding: 3px 8px;
             border-radius: 6px;
             font-size: 0.85rem;
@@ -221,8 +221,9 @@
             flex: 0 0 auto;
             min-height: 1.25em;
             visibility: visible;
-            font-size: 0.75rem;
-            font-size: clamp(0.75rem, 1.4vh, 0.9rem);
+            font-size: 0.68rem;
+            font-size: clamp(0.68rem, 1.25vh, 0.84rem);
+            letter-spacing: -0.02em;
             color: #768390;
             margin: 2px 0;
             white-space: nowrap;
@@ -271,7 +272,10 @@
         .multi-players-container {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 6px;
+            grid-template-rows: repeat(2, minmax(0, 1fr));
+            gap: 4px;
+            flex: 1 1 auto;
+            min-height: 0;
             flex: 1;
             min-height: 0;
         }
@@ -455,10 +459,22 @@
         }
 
         /* 하단 보조 패널: 대기 인원 & 최근 종료 경기 하이라이트 */
+
+        /* 3대 동시 진행: 점수판을 최대한 크게 */
+        .grid-container.tables-3 { gap: 8px; }
+        .grid-container.tables-3 .table-card { padding: 8px 10px; }
+        .grid-container.tables-3 .table-badge { font-size: 1.35rem; font-size: clamp(1.35rem, 2.8vh, 1.9rem); }
+        .grid-container.tables-3 .inning-badge { font-size: 1rem; font-size: clamp(1rem, 2vh, 1.3rem); }
+        .grid-container.tables-3 .player-box { padding: 8px 4px; }
+        .grid-container.tables-3 .player-name { font-size: 1.15rem; font-size: clamp(1.15rem, 2.6vh, 1.7rem); }
+        .grid-container.tables-3 .player-target { font-size: 0.8rem; font-size: clamp(0.8rem, 1.7vh, 1.05rem); }
+        .grid-container.tables-3 .player-score { font-size: 3.4rem; font-size: clamp(3.4rem, 10vh, 6.5rem); }
+        .grid-container.tables-3 .player-stats { font-size: 0.85rem; font-size: clamp(0.85rem, 1.8vh, 1.1rem); }
+        .grid-container.tables-3 .vs-divider { font-size: 1.3rem; font-size: clamp(1.3rem, 2.8vh, 1.8rem); }
         .bottom-board {
             flex-shrink: 0;
-            height: 140px;
-            height: clamp(118px, 19vh, 165px);
+            height: 122px;
+            height: clamp(104px, 15.5vh, 142px);
             display: grid;
             grid-template-columns: 1fr 1.35fr;
             gap: 12px;
@@ -467,7 +483,7 @@
             background: #161b22;
             border: 1.5px solid #30363d;
             border-radius: 12px;
-            padding: 8px 14px;
+            padding: 6px 12px;
             display: flex;
             flex-direction: column;
             overflow: hidden;
@@ -477,13 +493,13 @@
             justify-content: space-between;
             align-items: center;
             border-bottom: 1px solid #262c36;
-            padding-bottom: 5px;
-            margin-bottom: 7px;
+            padding-bottom: 4px;
+            margin-bottom: 5px;
             flex-shrink: 0;
         }
         .sub-panel-title {
-            font-size: 0.9rem;
-            font-size: clamp(0.9rem, 1.45vh, 1.08rem);
+            font-size: 0.78rem;
+            font-size: clamp(0.78rem, 1.25vh, 0.95rem);
             font-weight: 900;
             display: flex;
             align-items: center;
@@ -499,7 +515,7 @@
         .waiting-chip {
             background: #1f2937;
             border: 1px solid #38bdf8;
-            color: #e2e8f0;
+            color: #ffffff;
             border-radius: 8px;
             padding: 4px 10px;
             font-size: 0.82rem;
@@ -517,7 +533,10 @@
         .recent-matches-list {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 6px;
+            grid-template-rows: repeat(2, minmax(0, 1fr));
+            gap: 4px;
+            flex: 1 1 auto;
+            min-height: 0;
             overflow: hidden;
         }
         .recent-match-item {
@@ -525,7 +544,7 @@
             border: 1px solid #2d3643;
             border-left: 3px solid #00e676;
             border-radius: 7px;
-            padding: 5px 9px;
+            padding: 3px 7px;
             display: flex;
             flex-direction: column;
             justify-content: center;
@@ -537,17 +556,19 @@
             justify-content: space-between;
             align-items: center;
             gap: 4px;
-            font-size: 0.8rem;
-            font-size: clamp(0.8rem, 1.35vh, 0.95rem);
+            font-size: 0.62rem;
+            font-size: clamp(0.62rem, 1vh, 0.74rem);
+            line-height: 1.15;
             font-weight: 800;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
         .recent-match-sub {
-            font-size: 0.7rem;
-            font-size: clamp(0.7rem, 1.15vh, 0.82rem);
-            color: #94a3b8;
+            font-size: 0.54rem;
+            font-size: clamp(0.54rem, 0.88vh, 0.66rem);
+            line-height: 1.15;
+            color: #768390;
             margin-top: 2px;
             white-space: nowrap;
             overflow: hidden;
