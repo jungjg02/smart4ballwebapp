@@ -59,7 +59,8 @@ def _ensure(conn):
         'players': [('country', "TEXT DEFAULT 'KR'"), ('flag_emoji', "TEXT DEFAULT ''"),
                     ('nickname', "TEXT DEFAULT ''"), ('is_temporary', 'INTEGER DEFAULT 0'),
                     ('is_representative', 'INTEGER DEFAULT 0')],
-        'clubs': [('mark_text', "TEXT DEFAULT ''"), ('mark_image', "TEXT DEFAULT ''")],
+        'clubs': [('mark_text', "TEXT DEFAULT ''"), ('mark_image', "TEXT DEFAULT ''"),
+                          ('show_flag', 'INTEGER DEFAULT 1'), ('show_mark', 'INTEGER DEFAULT 1')],
         'club_live_tables': [('match_title', "TEXT DEFAULT ''"), ('match_host', "TEXT DEFAULT ''"),
                              ('match_place', "TEXT DEFAULT ''"), ('ball_combo', "TEXT DEFAULT ''"),
                              ('cue_ball', "TEXT DEFAULT ''"), ('extra_inning_rule', 'INTEGER DEFAULT 0')],
@@ -103,12 +104,14 @@ def flag_url(country):
 
 def club_mark(conn, club_name):
     _ensure(conn)
-    row = conn.execute("SELECT mark_text, mark_image FROM clubs WHERE name = ?", (club_name,)).fetchone()
+    row = conn.execute("SELECT mark_text, mark_image, show_flag, show_mark FROM clubs WHERE name = ?", (club_name,)).fetchone()
     text = (row['mark_text'] or '').strip() if row else ''
     image = (row['mark_image'] or '').strip() if row else ''
     if not text:
         text = (club_name or '')[:2]
-    return {"mark_text": text, "mark_image": image}
+    show_flag = True if not row or row['show_flag'] is None else bool(row['show_flag'])
+    show_mark = True if not row or row['show_mark'] is None else bool(row['show_mark'])
+    return {"mark_text": text, "mark_image": image, "show_flag": show_flag, "show_mark": show_mark}
 
 
 def player_profile_map(conn, club_name):
@@ -212,6 +215,31 @@ def save_club_mark():
         _ensure(conn)
         cur = conn.execute("UPDATE clubs SET mark_text=?, mark_image=? WHERE name=?",
                            ((req.get('mark_text') or '').strip()[:10], image, club))
+        if cur.rowcount == 0:
+            return jsonify({"status": "error", "message": "동호회를 찾지 못했습니다."}), 404
+        conn.commit()
+    finally:
+        conn.close()
+    return jsonify({"status": "ok"})
+
+
+@lets2_bp.route('/api/lets2/display-flags', methods=['POST'])
+@club_or_admin_required
+def save_display_flags():
+    """태극기·동호회 마크 표시 여부 (서버 저장, 모든 기기 공통)."""
+    req = request.get_json(force=True) or {}
+    club = (req.get('club_name') or '').strip()
+    if not club:
+        return jsonify({"status": "error", "message": "동호회가 필요합니다."}), 400
+    err = _scope_error(club)
+    if err:
+        return err
+    conn = get_db_connection()
+    try:
+        _ensure(conn)
+        cur = conn.execute("UPDATE clubs SET show_flag=?, show_mark=? WHERE name=?",
+                           (1 if req.get('show_flag', True) else 0,
+                            1 if req.get('show_mark', True) else 0, club))
         if cur.rowcount == 0:
             return jsonify({"status": "error", "message": "동호회를 찾지 못했습니다."}), 404
         conn.commit()

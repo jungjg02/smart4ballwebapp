@@ -70,9 +70,16 @@ async function refresh(){
     const half = Math.ceil(t.players.length/2);
     const left = t.players.slice(0,half), right = t.players.slice(half);
     const mark = t.club_mark || {};
-    const markFlagHtml = p => mark.mark_image
-      ? `<span style="position:relative;display:inline-block;vertical-align:middle;margin-left:.62em;margin-right:6px;line-height:0;"><img src="${mark.mark_image}" alt="" style="height:30px;border-radius:4px;"><img src="${esc(p.flag_url||'https://flagcdn.com/w80/kr.png')}" alt="" style="position:absolute;left:-40%;top:38%;height:24%;border-radius:1px;box-shadow:0 0 2px rgba(0,0,0,.6);"></span>`
-      : (mark.mark_text ? `<span style="font-size:13px;background:#14532d;padding:1px 7px;border-radius:999px;margin-right:5px;">${esc(mark.mark_text)}</span>` : '');
+    const markFlagHtml = p => {
+      const showFlag = mark.show_flag !== false, showMark = mark.show_mark !== false;
+      if (showMark && mark.mark_image)
+        return `<span style="position:relative;display:inline-block;vertical-align:middle;margin-left:.62em;margin-right:6px;line-height:0;"><img src="${mark.mark_image}" alt="" style="height:30px;border-radius:4px;">${showFlag ? `<img src="${esc(p.flag_url||'https://flagcdn.com/w80/kr.png')}" alt="" style="position:absolute;left:-40%;top:38%;height:24%;border-radius:1px;box-shadow:0 0 2px rgba(0,0,0,.6);">` : ''}</span>`;
+      if (showFlag)
+        return `<img src="${esc(p.flag_url||'https://flagcdn.com/w80/kr.png')}" alt="" style="height:20px;vertical-align:middle;margin-right:6px;border-radius:2px;">`;
+      if (showMark && mark.mark_text)
+        return `<span style="font-size:13px;background:#14532d;padding:1px 7px;border-radius:999px;margin-right:5px;">${esc(mark.mark_text)}</span>`;
+      return '';
+    };
     const plHtml = p => `<div class="pl${p.attacking?' atk':''}"><div class="nm">${markFlagHtml(p)}${p.is_representative?'⭐':''}${esc(p.name)}</div>` +
       `<div class="sc">${p.score}</div><div class="tg">${window.I18N?I18N.t('target'):'목표'} ${p.target||'-'} · HR ${p.hr}</div></div>`;
     bar.innerHTML = left.map(plHtml).join('') +

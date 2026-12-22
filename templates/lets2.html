@@ -38,6 +38,9 @@
   <label>마크 이미지: <input type="file" id="markFile" accept="image/*"></label>
   <button type="button" onclick="saveMark()">마크 저장</button>
   <p class="note">이미지가 있으면 이미지를, 없으면 이니셜 배지를 점수판·TV·방송 오버레이에 표시합니다.</p>
+  <label class="chk"><input type="checkbox" id="showFlag" checked onchange="saveDisplayFlags()"> 태극기 표시</label>
+  <label class="chk"><input type="checkbox" id="showMark" checked onchange="saveDisplayFlags()"> 동호회 마크 표시</label>
+  <p class="note">서버에 저장돼 TV·폰 등 모든 기기에 같이 적용됩니다.</p>
 </div>
 
 <div class="card">
@@ -142,6 +145,8 @@ async function loadProfiles(){
   const d=await api('/api/lets2/profiles/'+encodeURIComponent(club()));
   PLAYERS=d.players;COUNTRIES=d.countries;MARK=d.club_mark||{};
   document.getElementById('markText').value=MARK.mark_text||'';
+  document.getElementById('showFlag').checked=MARK.show_flag!==false;
+  document.getElementById('showMark').checked=MARK.show_mark!==false;
   renderMark();renderPlayers();
 }
 function renderMark(){
@@ -181,6 +186,12 @@ async function saveMark(){
     club_name:club(),mark_text:document.getElementById('markText').value,mark_image:image})});
     alert('마크를 저장했습니다.');loadProfiles();
   }catch(e){alert(e.message);}
+}
+async function saveDisplayFlags(){
+  try{await api('/api/lets2/display-flags',{method:'POST',body:JSON.stringify({
+    club_name:club(),show_flag:document.getElementById('showFlag').checked,
+    show_mark:document.getElementById('showMark').checked})});
+  }catch(e){alert(e.message);loadProfiles();}
 }
 const TOGGLES=[['avg','에버'],['hr','하이런'],['target','목표/핸디'],['inning','이닝'],['rate','득점율'],['remaining','잔여점수'],['shotclock','샷클락']];
 function loadDeviceSettings(){

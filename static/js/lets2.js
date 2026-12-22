@@ -44,11 +44,16 @@
         } catch (e) { /* 표시만 생략 */ }
     }
     function markHtml(flagUrl) {
-        if (clubMark.mark_image) {
-            const flag = flagUrl ? `<img src="${flagUrl}" alt="" style="position:absolute;left:-40%;top:38%;height:24%;border-radius:1px;box-shadow:0 0 2px rgba(0,0,0,.6);">` : '';
+        const showFlag = clubMark.show_flag !== false;
+        const showMark = clubMark.show_mark !== false;
+        if (showMark && clubMark.mark_image) {
+            const flag = (showFlag && flagUrl) ? `<img src="${flagUrl}" alt="" style="position:absolute;left:-40%;top:38%;height:24%;border-radius:1px;box-shadow:0 0 2px rgba(0,0,0,.6);">` : '';
             return `<span class="lets2-markwrap" style="position:relative;display:inline-block;vertical-align:middle;margin-left:.62em;margin-right:6px;line-height:0;"><img src="${clubMark.mark_image}" alt="" style="height:1.5em;border-radius:4px;">${flag}</span>`;
         }
-        if (clubMark.mark_text) {
+        if (showFlag && flagUrl) {
+            return `<span class="lets2-markwrap" style="display:inline-block;vertical-align:middle;margin-right:6px;line-height:0;"><img src="${flagUrl}" alt="" style="height:1em;border-radius:2px;"></span>`;
+        }
+        if (showMark && clubMark.mark_text) {
             return `<span style="font-size:.55em;background:#14532d;color:#fff;padding:1px 6px;border-radius:999px;vertical-align:middle;margin-right:4px;">${esc(clubMark.mark_text)}</span>`;
         }
         return '';
@@ -69,7 +74,7 @@
 
         modal.querySelectorAll('.pro-player-name').forEach((el, idx) => {
             const p = players[idx];
-            const doneKey = p.name + nameMode + '|' + profilesLoadedClub + '|' + (clubMark.mark_image || '').length;
+            const doneKey = p.name + nameMode + '|' + profilesLoadedClub + '|' + (clubMark.mark_image || '').length + '|' + (clubMark.show_flag !== false) + '|' + (clubMark.show_mark !== false);
             if (!p || el.dataset.lets2Done === doneKey) return;
             const prof = profiles[p.name] || {};
             let label = p.name;
