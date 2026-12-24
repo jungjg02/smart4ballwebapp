@@ -60,6 +60,7 @@ function openSbDrawer(mode) {
     if (!overlay) return;
 
     syncSbDrawerControlsWithConfig();
+    if (typeof window.lets2SyncDrawerControls === 'function') window.lets2SyncDrawerControls();
 
     if (mode === 'settings') {
         if (titleEl) titleEl.innerText = '⚙️ 경기 세부 설정';

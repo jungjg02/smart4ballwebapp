@@ -137,20 +137,8 @@
         modal.querySelectorAll('.pro-cushion-text').forEach(el => {
             el.style.display = scoreMode === 'stage' ? 'none' : '';
         });
-        ensurePanelButton(modal);
     }
 
-    function ensurePanelButton(modal) {
-        if (document.getElementById('lets2PanelBtn')) return;
-        const btn = document.createElement('button');
-        btn.id = 'lets2PanelBtn';
-        btn.type = 'button';
-        btn.textContent = '🎱 경기 설정';
-        btn.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:2600;background:#14532d;' +
-            'color:#fff;font-weight:900;border:2px solid #00e676;border-radius:999px;padding:8px 14px;cursor:pointer;';
-        btn.onclick = openPanel;
-        document.body.appendChild(btn);
-    }
 
 
     // 상단 문구: 서버 저장 (관리자 기본, 사용자 테이블 로그인도 수정 가능, 게스트 조회만)
@@ -223,75 +211,20 @@
         if(await bannerApi('off')) applyBannerNow();
     };
 
-    function openPanel() {
-        closePanel();
+    window.lets2SyncDrawerControls = function () {
         const m = meta();
-        const panel = document.createElement('div');
-        panel.id = 'lets2Panel';
-        panel.style.cssText = 'position:fixed;inset:0;z-index:2700;background:rgba(0,0,0,.72);' +
-            'display:flex;align-items:center;justify-content:center;padding:14px;';
-        panel.innerHTML = `
-        <div style="background:#181c20;color:#eee;border:2px solid #00e676;border-radius:14px;
-                    padding:18px;max-width:520px;width:100%;max-height:92vh;overflow:auto;">
-          <h3 style="margin:0 0 12px;color:#00e676;">🎱 경기 문구 · 공 · 자리</h3>
-          ${[['match_title', '경기명', m.match_title], ['match_host', '주관', m.match_host],
-             ['match_place', '장소', m.match_place]].map(([k, label, v]) =>
-            `<label style="display:block;margin:8px 0;">${label}
-               <input id="l2_${k}" type="text" value="${esc(v || '')}"
-                 style="width:100%;padding:9px;background:#111;color:#fff;border:1px solid #444;border-radius:6px;"></label>`).join('')}
-          <label style="display:block;margin:8px 0;">공 조합
-            <select id="l2_ball_combo" style="width:100%;padding:9px;background:#111;color:#fff;border:1px solid #444;border-radius:6px;">
-              ${['', '흰·노랑·빨강', '흰·노랑·흰', '노랑·흰·빨강', '흰·빨강·노랑'].map(v =>
-                `<option value="${v}" ${v === (m.ball_combo || '') ? 'selected' : ''}>${v || '기본'}</option>`).join('')}
-            </select></label>
-          <label style="display:block;margin:8px 0;">수구(내 공)
-            <select id="l2_cue_ball" style="width:100%;padding:9px;background:#111;color:#fff;border:1px solid #444;border-radius:6px;">
-              ${['', '흰공', '노란공'].map(v =>
-                `<option value="${v}" ${v === (m.cue_ball || '') ? 'selected' : ''}>${v || '자동'}</option>`).join('')}
-            </select></label>
-          <label style="display:block;margin:10px 0;">
-            <input id="l2_extra" type="checkbox" ${localStorage.getItem('sb_extra_inning') === '1' ? 'checked' : ''}>
-            후구 사용 (동점 시 연장 이닝)</label>
-          <label style="display:block;margin:10px 0;">
-            <input id="l2_portrait" type="checkbox" ${localStorage.getItem('sb_portrait_mode') === '1' ? 'checked' : ''}>
-            세로 전용 레이아웃</label>
-          <label style="display:block;margin:10px 0;">
-            <input id="l2_ultrawide" type="checkbox" ${localStorage.getItem('sb_ultrawide_289') === '1' ? 'checked' : ''}>
-            4인 28:9 초광폭 배치</label>
-          <label style="display:block;margin:10px 0;">득점 표시 방식
-            <select id="l2_score_mode" style="width:100%;padding:9px;background:#111;color:#fff;border:1px solid #444;border-radius:6px;">
-              <option value="full" ${(localStorage.getItem('sb_score_display_mode') || 'full') === 'full' ? 'selected' : ''}>전체 표시 (3C·뱅크샷 개수까지)</option>
-              <option value="stage" ${localStorage.getItem('sb_score_display_mode') === 'stage' ? 'selected' : ''}>단계별 표시 (현재 단계만)</option>
-            </select></label>
-
-          <div style="margin:14px 0;padding-top:12px;border-top:1px solid #333;">
-            <div style="font-weight:bold;margin-bottom:6px;">상단 문구</div>
-            <div id="l2_banner_list"></div>
-            <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
-              <input id="l2_banner_text" type="text" placeholder="새 문구 입력"
-                style="flex:1;min-width:180px;padding:9px;background:#111;color:#fff;border:1px solid #444;border-radius:6px;">
-              <button type="button" id="l2_banner_save" onclick="lets2SaveBanner()" style="background:#00e676;color:#000;font-weight:900;border:none;padding:9px 14px;border-radius:8px;cursor:pointer;">문구 저장</button>
-              <button type="button" id="l2_banner_off" onclick="lets2BannerOff()" style="background:#334155;color:#fff;font-weight:bold;border:none;padding:9px 14px;border-radius:8px;cursor:pointer;">끄기</button>
-            </div>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-            <button type="button" onclick="lets2SaveMeta()" style="background:#00e676;color:#000;font-weight:900;border:none;padding:10px 16px;border-radius:8px;cursor:pointer;">저장</button>
-            <button type="button" onclick="lets2SwapSeatsInGame()" style="background:#334155;color:#fff;font-weight:bold;border:none;padding:10px 14px;border-radius:8px;cursor:pointer;">⇄ 자리 바꾸기(경기 중)</button>
-            <button type="button" onclick="lets2SwapBallsInGame()" style="background:#334155;color:#fff;font-weight:bold;border:none;padding:10px 14px;border-radius:8px;cursor:pointer;">⚪ 수구 변경(경기 중)</button>
-            <button type="button" onclick="lets2CaptureScoreboardOnly()" style="background:#334155;color:#fff;font-weight:bold;border:none;padding:10px 14px;border-radius:8px;cursor:pointer;">📸 점수판만 캡처</button>
-            <a href="/lets2" target="_blank" style="background:#334155;color:#fff;font-weight:bold;padding:10px 14px;border-radius:8px;text-decoration:none;">선수·프리셋 설정</a>
-            <button type="button" onclick="lets2ClosePanel()" style="background:#b91c1c;color:#fff;font-weight:bold;border:none;padding:10px 14px;border-radius:8px;cursor:pointer;">닫기</button>
-          </div>
-        </div>`;
-        document.body.appendChild(panel);
-        renderBannerSection();
-        loadBanner();
-    }
-    function closePanel() {
-        const p = document.getElementById('lets2Panel');
-        if (p) p.remove();
-    }
-    window.lets2ClosePanel = closePanel;
+        const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+        const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
+        setVal('l2_match_title', m.match_title);
+        setVal('l2_match_host', m.match_host);
+        setVal('l2_match_place', m.match_place);
+        setVal('l2_ball_combo', m.ball_combo);
+        setVal('l2_cue_ball', m.cue_ball);
+        setChk('l2_extra', localStorage.getItem('sb_extra_inning') === '1');
+        setChk('l2_portrait', localStorage.getItem('sb_portrait_mode') === '1');
+        setChk('l2_ultrawide', localStorage.getItem('sb_ultrawide_289') === '1');
+        setVal('l2_score_mode', localStorage.getItem('sb_score_display_mode') || 'full');
+    };
 
     window.lets2SaveMeta = async function () {
         const m = {
@@ -317,7 +250,7 @@
                 });
             } catch (e) { /* 기기 저장만으로 표시 유지 */ }
         }
-        closePanel();
+        if (typeof closeSbDrawers === 'function') closeSbDrawers();
         decorate();
         if (typeof updateScoreboardUI === 'function') updateScoreboardUI();
     };
@@ -326,7 +259,7 @@
         if (typeof recordAction === 'function') recordAction(msg);
         if (typeof updateScoreboardUI === 'function') updateScoreboardUI();
         if (typeof speak === 'function') speak(msg);
-        closePanel();
+        if (typeof closeSbDrawers === 'function') closeSbDrawers();
         setTimeout(decorate, 60);
     }
     window.lets2SwapSeatsInGame = function () {
@@ -365,7 +298,6 @@
             alert('캡처 기능을 불러오지 못했습니다.');
             return;
         }
-        closePanel();
         const canvas = await html2canvas(grid, { backgroundColor: '#0e1319', scale: 2 });
         const a = document.createElement('a');
         a.href = canvas.toDataURL('image/png');

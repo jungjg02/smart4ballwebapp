@@ -275,6 +275,66 @@
                                 <input type="text" id="sbOptMsgWin" value="축하합니다" onchange="updateSbDrawerOption('msg_win', this.value)" class="sb-opt-text" style="color: #00e676; font-weight: bold;">
                             </div>
                         </div>
+
+                        <!-- 6. 경기 문구 · 공 · 자리 (Lets 새 항목만) -->
+                        <div class="sb-opt-group">
+                            <div class="sb-opt-group-title">6️⃣ 경기 문구 · 공 · 자리</div>
+                            <div class="sb-opt-row">
+                                <span class="sb-opt-label">🏆 경기명</span>
+                                <input type="text" id="l2_match_title" class="sb-opt-text">
+                            </div>
+                            <div class="sb-opt-row">
+                                <span class="sb-opt-label">🏢 주관</span>
+                                <input type="text" id="l2_match_host" class="sb-opt-text">
+                            </div>
+                            <div class="sb-opt-row">
+                                <span class="sb-opt-label">📍 장소</span>
+                                <input type="text" id="l2_match_place" class="sb-opt-text">
+                            </div>
+                            <div class="sb-opt-row">
+                                <span class="sb-opt-label">🎱 공 조합</span>
+                                <select id="l2_ball_combo" class="sb-opt-select">
+                                    <option value="">기본</option>
+                                    <option value="흰·노랑·빨강">흰·노랑·빨강</option>
+                                    <option value="흰·노랑·흰">흰·노랑·흰</option>
+                                    <option value="노랑·흰·빨강">노랑·흰·빨강</option>
+                                    <option value="흰·빨강·노랑">흰·빨강·노랑</option>
+                                </select>
+                            </div>
+                            <div class="sb-opt-row">
+                                <span class="sb-opt-label">⚪ 수구(내 공)</span>
+                                <select id="l2_cue_ball" class="sb-opt-select">
+                                    <option value="">자동</option>
+                                    <option value="흰공">흰공</option>
+                                    <option value="노란공">노란공</option>
+                                </select>
+                            </div>
+                            <div class="sb-opt-row">
+                                <span class="sb-opt-label">🔁 후구 사용</span>
+                                <label><input type="checkbox" id="l2_extra"> 동점 시 연장 이닝</label>
+                            </div>
+                            <div class="sb-opt-row">
+                                <span class="sb-opt-label">📱 세로 전용 레이아웃</span>
+                                <label><input type="checkbox" id="l2_portrait"> 사용</label>
+                            </div>
+                            <div class="sb-opt-row">
+                                <span class="sb-opt-label">🖥️ 4인 28:9 초광폭</span>
+                                <label><input type="checkbox" id="l2_ultrawide"> 사용</label>
+                            </div>
+                            <div class="sb-opt-row">
+                                <span class="sb-opt-label">📊 득점 표시 방식</span>
+                                <select id="l2_score_mode" class="sb-opt-select">
+                                    <option value="full">전체 표시 (3C·뱅크샷 개수까지)</option>
+                                    <option value="stage">단계별 표시 (현재 단계만)</option>
+                                </select>
+                            </div>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                                <button type="button" onclick="lets2SaveMeta()" style="background:#00e676;color:#000;font-weight:900;border:none;padding:10px 16px;border-radius:8px;cursor:pointer;">저장</button>
+                                <button type="button" onclick="lets2SwapSeatsInGame()" style="background:#334155;color:#fff;font-weight:bold;border:none;padding:10px 14px;border-radius:8px;cursor:pointer;">⇄ 자리 바꾸기(경기 중)</button>
+                                <button type="button" onclick="lets2SwapBallsInGame()" style="background:#334155;color:#fff;font-weight:bold;border:none;padding:10px 14px;border-radius:8px;cursor:pointer;">⚪ 수구 변경(경기 중)</button>
+                            </div>
+                            <div style="color:#999;font-size:.9em;margin-top:6px;">자리·수구 변경은 일시정지 중에도 가능합니다.</div>
+                        </div>
                     </div>
 
                     <div id="sbDrawerMenuSection" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 12px;">
