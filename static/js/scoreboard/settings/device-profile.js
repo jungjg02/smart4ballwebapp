@@ -67,7 +67,7 @@ function getBaseRuleConfigForCurrentMatch() {
             clock_format: 'ms',
             auto_save_scorecard: true,
             auto_capture_final_screen: false,
-            sfx_enabled: true,
+            sfx_enabled: false,
             score_announce_type: 'inning',
             score_announce_format: 'number_unit',
             replace_18_term: false,
@@ -151,7 +151,16 @@ function resolveLatestCustomRuleForUI() {
         merged.show_scoring_rate = true;
     }
     if (merged.sfx_enabled === undefined) {
-        merged.sfx_enabled = true;
+        merged.sfx_enabled = false;
+    }
+    // 2026-12-25: 효과음 기본 꺼짐 전환. 기존 기기에 켜짐으로 저장돼 있어도
+    // 사용자가 설정에서 다시 '사용'을 누르기 전까지는 꺼진 상태로 본다.
+    try {
+        if (localStorage.getItem('billiards_sfx_opt_in_20261225') !== '1') {
+            merged.sfx_enabled = false;
+        }
+    } catch (e) {
+        merged.sfx_enabled = false;
     }
 
     sbState.customRuleConfig = merged;
@@ -180,7 +189,7 @@ function resolveLatestCustomRuleForUI() {
     }
 
     const sfxChk = document.getElementById('sfxEnabled');
-    if (sfxChk) sfxChk.checked = (merged.sfx_enabled !== false);
+    if (sfxChk) sfxChk.checked = (merged.sfx_enabled === true);
 
     if (Array.isArray(sbState.players)) {
         const extCnt = Math.max(0, parseInt(merged.time_ext_count, 10) || 0);

@@ -11,13 +11,19 @@ let __sfxAudioCtx = null;
 
 function isSfxEnabled() {
     if (window.isSimulationMode) return false;
+    // 2026-12-25: 효과음 기본 꺼짐. 설정에서 다시 '사용'을 눌러 명시적으로 켠 기기에서만 낸다.
+    try {
+        if (localStorage.getItem('billiards_sfx_opt_in_20261225') !== '1') return false;
+    } catch (e) {
+        return false;
+    }
     const activeCfg = (typeof sbState !== 'undefined' && sbState) ? sbState.customRuleConfig : null;
     if (activeCfg && activeCfg.sfx_enabled !== undefined) {
-        return activeCfg.sfx_enabled !== false;
+        return activeCfg.sfx_enabled === true;
     }
     const chk = document.getElementById('sfxEnabled');
     if (chk) return chk.checked;
-    return true;
+    return false;
 }
 
 function _getSfxAudioContext() {

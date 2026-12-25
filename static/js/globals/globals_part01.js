@@ -137,7 +137,7 @@ function getDefaultCustomRuleTemplate() {
         clock_format: 'ms',              // 'ms' (분:초 기본) | 'hm' (시:분)
         auto_save_scorecard: true,
         auto_capture_final_screen: false,
-        sfx_enabled: true,               // Web Audio 효과음(비프음) 사용 여부
+        sfx_enabled: false,              // Web Audio 효과음(비프음) 사용 여부 (기본 꺼짐, 2026-12-25)
         score_announce_type: 'inning',   // 'inning' (이닝득점수) | 'total' (전체득점수)
         score_announce_format: 'number_only', // 'number_unit' (숫자+점) | 'number_only' (숫자만)
         replace_18_term: false,

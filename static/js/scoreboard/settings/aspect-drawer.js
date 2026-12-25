@@ -121,7 +121,12 @@ function syncSbDrawerControlsWithConfig() {
 
     const cfg = resolveLatestCustomRuleForUI() || getBaseRuleConfigForCurrentMatch();
     const isVoiceOn = document.getElementById('voiceEnabled')?.checked !== false;
-    const isSfxOn = cfg.sfx_enabled !== false;
+    let isSfxOn = cfg.sfx_enabled === true;
+    try {
+        if (localStorage.getItem('billiards_sfx_opt_in_20261225') !== '1') isSfxOn = false;
+    } catch (e) {
+        isSfxOn = false;
+    }
 
     const sfxChk = document.getElementById('sfxEnabled');
     if (sfxChk) sfxChk.checked = isSfxOn;
@@ -240,6 +245,13 @@ function updateSbDrawerOption(key, rawVal) {
         if (chk) chk.checked = Boolean(parsedVal);
         syncProVoiceButtonState();
     } else if (key === 'sfx_enabled') {
+        try {
+            if (parsedVal) {
+                localStorage.setItem('billiards_sfx_opt_in_20261225', '1');
+            } else {
+                localStorage.removeItem('billiards_sfx_opt_in_20261225');
+            }
+        } catch (e) {}
         const sfxChk = document.getElementById('sfxEnabled');
         if (sfxChk) sfxChk.checked = Boolean(parsedVal);
         if (parsedVal && typeof playSfx === 'function') {
