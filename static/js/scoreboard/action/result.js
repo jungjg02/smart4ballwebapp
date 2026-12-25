@@ -62,8 +62,11 @@ function determineMatchResult(state, isInningLimitReached, totalCushions, clubHi
             if (s1 > s2) matchWinner = p1Name;
             else if (s2 > s1) matchWinner = p2Name;
         } else {
-            let pct1 = (s1 / Math.max(0.1, p1Hc / 10)) * 100;
-            let pct2 = (s2 / Math.max(0.1, p2Hc / 10)) * 100;
+            // 쿠션 미완료 팀은 목표-1점 환산으로 백분율을 계산한다.
+            let eff1 = (totalCushions > 0 && s1 >= p1Target && teamAMade < totalCushions) ? Math.max(0, p1Target - 1) : s1;
+            let eff2 = (totalCushions > 0 && s2 >= p2Target && teamBMade < totalCushions) ? Math.max(0, p2Target - 1) : s2;
+            let pct1 = (eff1 / Math.max(0.1, p1Hc / 10)) * 100;
+            let pct2 = (eff2 / Math.max(0.1, p2Hc / 10)) * 100;
             if (Math.abs(pct1 - pct2) > 1e-6) matchWinner = pct1 > pct2 ? p1Name : p2Name;
         }
 
@@ -75,24 +78,37 @@ function determineMatchResult(state, isInningLimitReached, totalCushions, clubHi
             let hc = (pl.handicap && pl.handicap > 0) ? pl.handicap : ((pl.target || 10) * 10);
             let target = Math.max(1, pl.target || 1);
             let confirmedRank = (pl.rank && pl.rank > 0) ? pl.rank : 999;
-            let completed = !isUnlimited && ((confirmedRank < 999) || (!isInningLimitReached && (pl.score >= target) && (totalCushions === 0 || (pl.cushionsMade || 0) >= totalCushions)));
+            let completed = !isUnlimited && (((confirmedRank < 999) && !isInningLimitReached) || (!isInningLimitReached && (pl.score >= target) && (totalCushions === 0 || (pl.cushionsMade || 0) >= totalCushions)));
             let denom = isFixedTarget ? target : Math.max(0.1, hc / 10);
-            let pct = isUnlimited ? pl.score : ((pl.score / denom) * 100);
+            let effectiveScore = pl.score;
+            if (!completed && totalCushions > 0 && pl.score >= target && (pl.cushionsMade || 0) < totalCushions) {
+                effectiveScore = Math.max(0, target - 1);
+            }
+            let pct = isUnlimited ? effectiveScore : ((effectiveScore / denom) * 100);
             return { pl, idx, confirmedRank, completed, pct };
         }).sort((a, b) => {
             if (a.confirmedRank !== b.confirmedRank) return a.confirmedRank - b.confirmedRank;
             if (a.completed !== b.completed) return a.completed ? -1 : 1;
             if (Math.abs(b.pct - a.pct) > 1e-6) return b.pct - a.pct;
-            return b.pl.score - a.pl.score;
+            return a.idx - b.idx;
         });
 
         // 3인·4인 개인전: 확정된 순위(1등, 2등, 3등, 4등) 순서대로 모든 참가자 상세 기록 및 player_id 보존
+        let tieRank = 1;
         participants = ranked.map((item, rIdx) => {
             let pInns = Math.max(1, item.pl.inningsCount || currentMatchInnings);
             let pHc = (item.pl.handicap && item.pl.handicap > 0) ? item.pl.handicap : ((item.pl.target || 10) * 10);
+            // 확정 순위가 있으면 그 순위를 쓰고, 백분율 동점은 같은 순위로 기록한다.
+            if (rIdx === 0) {
+                tieRank = item.confirmedRank < 999 ? item.confirmedRank : 1;
+            } else if (item.confirmedRank < 999) {
+                tieRank = item.confirmedRank;
+            } else if (ranked[rIdx - 1].completed !== item.completed || Math.abs(ranked[rIdx - 1].pct - item.pct) > 1e-6) {
+                tieRank = rIdx + 1;
+            }
             return {
                 player_id: resolvePid(item.pl),
-                rank: rIdx + 1,
+                rank: tieRank,
                 name: item.pl.name,
                 handicap: pHc,
                 score: item.pl.score || 0,
@@ -118,7 +134,9 @@ function determineMatchResult(state, isInningLimitReached, totalCushions, clubHi
         p1InningsArr = extractPlayerInnings(top.pl, currentMatchInnings);
         p2InningsArr = extractPlayerInnings(second.pl, currentMatchInnings);
         p1CushionStart = top.pl.cushionStartInning || 0; p2CushionStart = second.pl.cushionStartInning || 0;
-        if (top.confirmedRank === 1 || top.completed || (top.pct - second.pct) > 1e-6) {
+        const topTied = !top.completed && !second.completed && Math.abs(top.pct - second.pct) <= 1e-6
+            && !(top.confirmedRank === 1 && second.confirmedRank !== 1);
+        if (!topTied && (top.confirmedRank === 1 || top.completed || (top.pct - second.pct) > 1e-6)) {
             matchWinner = p1Name;
             winnerId = p1Id;
         }
@@ -151,8 +169,10 @@ function determineMatchResult(state, isInningLimitReached, totalCushions, clubHi
             if (s1 > s2) matchWinner = p1Name;
             else if (s2 > s1) matchWinner = p2Name;
         } else {
-            let pct1 = (s1 / Math.max(0.1, p1Hc / 10)) * 100;
-            let pct2 = (s2 / Math.max(0.1, p2Hc / 10)) * 100;
+            let eff1 = (totalCushions > 0 && s1 >= p1Target && (p1.cushionsMade || 0) < totalCushions) ? Math.max(0, p1Target - 1) : s1;
+            let eff2 = (totalCushions > 0 && s2 >= p2Target && (p2.cushionsMade || 0) < totalCushions) ? Math.max(0, p2Target - 1) : s2;
+            let pct1 = (eff1 / Math.max(0.1, p1Hc / 10)) * 100;
+            let pct2 = (eff2 / Math.max(0.1, p2Hc / 10)) * 100;
             if (Math.abs(pct1 - pct2) > 1e-6) matchWinner = pct1 > pct2 ? p1Name : p2Name;
         }
 

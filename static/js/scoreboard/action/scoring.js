@@ -58,13 +58,17 @@ function recalculateCurrentInningRun(player) {
                 currentRun = 0;
                 continue;
             }
-            if (item.type === 'cushion' || item.type === 'cushion_foul') {
+            if (item.type === 'cushion') {
+                continue;
+            }
+            if (item.type === 'cushion_foul') {
+                currentRun = 0;
                 continue;
             }
             const pts = Number(item.val) || 0;
-            currentRun = Math.max(0, currentRun + pts);
+            currentRun = pts > 0 ? currentRun + pts : 0;
         } else if (typeof item === 'number') {
-            currentRun = Math.max(0, currentRun + item);
+            currentRun = item > 0 ? currentRun + item : 0;
         }
     }
     player.currentInningRun = currentRun;
@@ -74,13 +78,15 @@ function recalculateHighRun(player) {
     let maxRun = 0, currentRun = 0;
     for (let item of player.history) {
         if (typeof item === 'object' && item.type === 'turn_end') { currentRun = 0; continue; }
-        if (typeof item === 'object' && (item.type === 'cushion' || item.type === 'cushion_foul')) continue;
+        if (typeof item === 'object' && item.type === 'cushion') continue;
+        if (typeof item === 'object' && item.type === 'cushion_foul') { currentRun = 0; continue; }
         let pts = (typeof item === 'object') ? item.val : item;
         if (pts > 0) {
             currentRun += pts;
             if (currentRun > maxRun) maxRun = currentRun;
         } else {
-            currentRun = Math.max(0, currentRun + pts);
+            // 파울이 끼면 연속득점은 끊긴다(순득점 기준 아님).
+            currentRun = 0;
         }
     }
     player.highRun = maxRun;
@@ -168,7 +174,7 @@ function handleMultiPlayerRankCompletion(cur, totalCushions, reasonLabel) {
     const adv = advanceTurnToNextActivePlayer();
 
     if (adv.matchEndedByLimit) {
-        const limit = parseInt(sbState.inningLimit, 10) || 0;
+        const limit = parseInt(sbState.inningLimit, 10) || 100;
         if (window.isSimulationMode) return;
         if (typeof stopShotClock === 'function') stopShotClock();
         recordAction(`제한 이닝(${limit}이닝) 도달 - 남은 선수 백분율 순위 판정 종료`);

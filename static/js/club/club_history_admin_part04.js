@@ -33,7 +33,7 @@ async function startSimulation(clubName, tableNo) {
         ? '0점 하한선 방어 (0점 아래로 내려가지 않음)'
         : '하한선 없음 (마이너스 점수 허용 - 기본)';
 
-    if (!confirm(`[${clubName}] 현재 실제 점수판 엔진(scoreboard_engine_core.js)을 직접 구동하여 1,000건 가상 대전 시뮬레이션을 시작하시겠습니까?\n\n• 이닝 제한: 하점자 400점 이하 25이닝 / 500점 이상 20이닝 (도달 시 백분율 승자 판정)\n• 파울 옵션: ${floorLabel}\n• 실행 중 발생하는 모든 논리/저장 오류는 자동 수집되어 보고서로 저장됩니다.`)) return;
+    if (!confirm(`[${clubName}] 현재 실제 점수판 엔진(scoreboard_engine_core.js)을 직접 구동하여 1,000건 가상 대전 시뮬레이션을 시작하시겠습니까?\n\n• 이닝 제한: 무제한(기본값 0) · 시뮬레이션은 최대 60이닝까지 진행하고, 미종료 경기는 저장하지 않고 오류로 보고합니다\n• 파울 옵션: ${floorLabel}\n• 실행 중 발생하는 모든 논리/저장 오류는 자동 수집되어 보고서로 저장됩니다.`)) return;
 
     simulationRunning = true;
     simulationAbort = false;
@@ -84,9 +84,16 @@ async function startSimulation(clubName, tableNo) {
 
             const simRes = runHeadlessSimulation(p1, p2, cushionCfg, matchType, enforceFloorZero);
             const payload = simRes.payload;
-            payload.club_name = clubName;
             const matchErrors = [...simRes.errors];
+            if (!payload || simRes.finished === false) {
+                if (!matchErrors.length) matchErrors.push('미종료 경기 - 저장 차단');
+            } else if (matchErrors.length > 0) {
+                // 논리 오류가 있는 경기는 전적에 저장하지 않는다.
+                matchErrors.push('오류 경기 - 저장 차단');
+            }
 
+            if (payload && matchErrors.length === 0) {
+            payload.club_name = clubName;
             try {
                 const res = await fetch('/api/clubs/match/save', {
                     method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
@@ -97,6 +104,7 @@ async function startSimulation(clubName, tableNo) {
                     if (resJson.status !== 'ok') matchErrors.push(`서버 저장 응답 오류: ${resJson.message || 'unknown'}`);
                 }
             } catch (e) { matchErrors.push(`네트워크 전송 예외: ${e.message}`); }
+            }
 
             if (matchErrors.length > 0) {
                 matchErrors.forEach(reason => {
@@ -104,8 +112,9 @@ async function startSimulation(clubName, tableNo) {
                     summaryByType[key] = (summaryByType[key] || 0) + 1;
                 });
                 collectedErrors.push({
-                    matchNo: i, p1: payload.p1_name, p2: payload.p2_name, score1: payload.score1, score2: payload.score2,
-                    innings: payload.innings, reasons: matchErrors
+                    matchNo: i, p1: payload ? payload.p1_name : p1.name, p2: payload ? payload.p2_name : p2.name,
+                    score1: payload ? payload.score1 : null, score2: payload ? payload.score2 : null,
+                    innings: payload ? payload.innings : null, reasons: matchErrors
                 });
             }
 
@@ -113,7 +122,9 @@ async function startSimulation(clubName, tableNo) {
                 if (curCountEl) curCountEl.innerText = i;
                 if (infoEl) {
                     const errTag = collectedErrors.length > 0 ? ` | 🚨 오류 ${collectedErrors.length}건` : ' | ✅ 정상';
-                    infoEl.innerText = `${payload.p1_name} vs ${payload.p2_name} (${payload.innings}이닝, ${payload.winner} 승)${errTag}`;
+                    infoEl.innerText = payload
+                        ? `${payload.p1_name} vs ${payload.p2_name} (${payload.innings}이닝, ${payload.winner} 승)${errTag}`
+                        : `${p1.name} vs ${p2.name} (미종료 - 저장 차단)${errTag}`;
                 }
                 const pct = Math.floor((i / totalMatches) * 100);
                 if (barEl) { barEl.style.width = `${pct}%`; barEl.innerText = `${pct}%`; }

@@ -148,16 +148,13 @@ def run_headless_match(p1, p2, match_type='official', foul_floor_zero=False, cus
     cushion_drop_count = 0
 
     def generate_shot_points():
-        # 45% 공타(턴 종료), 32% 1점, 11% 2점, 4% 3점, 8% 파울(-1점)
+        # 실제 점수판과 동일하게 한 샷은 +1/0(공타)/-1(파울)만 생성한다.
+        # 45% 공타(턴 종료), 47% 1점, 8% 파울(-1점)
         r = random.random()
         if r < 0.45:
             return 0
-        if r < 0.77:
-            return 1
-        if r < 0.88:
-            return 2
         if r < 0.92:
-            return 3
+            return 1
         return -1
 
     def play_turn(p_state, inning_no):
@@ -192,7 +189,7 @@ def run_headless_match(p1, p2, match_type='official', foul_floor_zero=False, cus
                         delta = next_score - p_state['score']
                         p_state['score'] = next_score
                         turn_pts += delta
-                        current_run = max(0, current_run + delta)
+                        current_run = 0
                     return turn_pts, False
                 else:
                     return turn_pts, False
@@ -225,7 +222,7 @@ def run_headless_match(p1, p2, match_type='official', foul_floor_zero=False, cus
                         delta = -p_state['score']
                     p_state['score'] += delta
                     turn_pts += delta
-                    current_run = max(0, current_run + delta)
+                    current_run = 0
                     return turn_pts, False
                 else:
                     return turn_pts, False
@@ -250,8 +247,11 @@ def run_headless_match(p1, p2, match_type='official', foul_floor_zero=False, cus
 
         # 최대 60이닝 강제 종료
         if current_inning >= 60:
-            r1 = p1_state['score'] / target1
-            r2 = p2_state['score'] / target2
+            # 쿠션 미완료자는 목표-1점 환산으로 백분율 판정한다.
+            eff1 = max(0, target1 - 1) if (cushion_required > 0 and p1_state['score'] >= target1 and p1_state['cushion_made'] < cushion_required) else p1_state['score']
+            eff2 = max(0, target2 - 1) if (cushion_required > 0 and p2_state['score'] >= target2 and p2_state['cushion_made'] < cushion_required) else p2_state['score']
+            r1 = eff1 / target1
+            r2 = eff2 / target2
             if r1 > r2:
                 winner = p1_state['name']
             elif r2 > r1:

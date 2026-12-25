@@ -115,22 +115,37 @@ function assignRemainingRanksByPercentage() {
     const isFixedTargetMode = (sbState && sbState.gameRule === '2p_4ball_100') ||
                               Boolean(cfg && (cfg.handicap_mode === 'n_ball' || cfg.handicap_mode === 'unlimited'));
 
+    const cushionCfg = sbState.cushionConfig || { c3: 0, free: 0 };
+    const totalCushions = Math.max(0, (cushionCfg.c3 || 0) + (cushionCfg.free || 0));
     const unranked = (sbState.players || [])
         .map((pl, idx) => {
             const hc = (pl.handicap && pl.handicap > 0) ? pl.handicap : ((pl.target || 10) * 10);
             const denom = isFixedTargetMode ? Math.max(1, pl.target || 100) : Math.max(0.1, hc / 10);
-            const pct = (cfg && cfg.handicap_mode === 'unlimited') ? pl.score : ((pl.score / denom) * 100);
+            // 목표 달성 후 마무리 쿠션을 못 끝낸 선수는 백분율 100%로 우승하지 않도록
+            // 목표-1점 달성으로 환산한다(쿠션 파울 시 목표-1로 복귀하는 규칙과 동일).
+            let effectiveScore = pl.score;
+            if (totalCushions > 0 && pl.score >= (pl.target || 0) && (pl.cushionsMade || 0) < totalCushions) {
+                effectiveScore = Math.max(0, (pl.target || 1) - 1);
+            }
+            const pct = (cfg && cfg.handicap_mode === 'unlimited') ? effectiveScore : ((effectiveScore / denom) * 100);
             return { pl, idx, pct };
         })
         .filter(item => !(item.pl.rank > 0))
         .sort((a, b) => {
             if (Math.abs(b.pct - a.pct) > 1e-6) return b.pct - a.pct;
-            return b.pl.score - a.pl.score;
+            return a.idx - b.idx;
         });
 
+    // 백분율 동점은 같은 순위로 부여하고 다음 순위는 동점 인원만큼 건너뛴다(예: 1,1,3).
     let nextRank = getNextConfirmedRank();
-    unranked.forEach(item => {
-        item.pl.rank = nextRank++;
+    let prevPct = null;
+    let prevRank = nextRank;
+    unranked.forEach((item, i) => {
+        if (prevPct === null || Math.abs(item.pct - prevPct) > 1e-6) {
+            prevRank = nextRank + i;
+            prevPct = item.pct;
+        }
+        item.pl.rank = prevRank;
         item.pl.finishing = false;
     });
 }

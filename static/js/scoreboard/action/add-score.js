@@ -41,17 +41,13 @@ function addScore(pts) {
             let currentTotalMade = isTeamGame ? ((tPlayers[0].cushionsMade || 0) + (tPlayers[1].cushionsMade || 0)) : (cur.cushionsMade || 0);
             let remainingCushions = Math.max(0, totalCushions - currentTotalMade);
 
-            // 이미 마무리 쿠션(3C)을 달성한 상태에서 추가 터치해도 점수나 현이닝 숫자가 21 등으로 올라가지 않음
-            if (remainingCushions <= 0) {
-                if (!isTeamGame) {
-                    cur.cushionsMade = totalCushions;
-                }
-                return;
-            }
-
+            // 이미 마무리 쿠션(3C)을 달성한 상태(완료 상태인데 승리 판정이 안 된 경우 포함)면
+            // 추가 터치로 점수를 올리지 않고 아래 승리 판정으로 그대로 진행한다.
             let actualCushionGain = Math.min(pts, remainingCushions);
-            cur.cushionsMade = (cur.cushionsMade || 0) + actualCushionGain;
-            cur.history.push({ type: 'cushion', val: actualCushionGain });
+            if (actualCushionGain > 0) {
+                cur.cushionsMade = (cur.cushionsMade || 0) + actualCushionGain;
+                cur.history.push({ type: 'cushion', val: actualCushionGain });
+            }
             // 마지막 3C는 알다마 득점(20점)이나 현이닝 연속득점에 가산하지 않음 (20 -> 21 오표기 방지)
             recalculateHighRun(cur);
 
@@ -92,8 +88,14 @@ function addScore(pts) {
         } else if (pts < 0) {
             let currentTotalMade = isTeamGame ? ((tPlayers[0].cushionsMade || 0) + (tPlayers[1].cushionsMade || 0)) : (cur.cushionsMade || 0);
             if (currentTotalMade > 0) {
-                cur.cushionsMade = Math.max(0, (cur.cushionsMade || 0) - 1);
-                cur.history.push({ type: 'cushion_foul', val: -1 });
+                // 팀전: 본인 몫이 0이어도 팀 합계에서 1개를 차감한다(동료 몫 차감).
+                // 취소 시 정확히 되돌릴 수 있도록 차감된 선수를 기록한다.
+                let deductedPlayer = cur;
+                if ((cur.cushionsMade || 0) <= 0 && isTeamGame) {
+                    deductedPlayer = tPlayers.find(p => (p.cushionsMade || 0) > 0) || cur;
+                }
+                deductedPlayer.cushionsMade = Math.max(0, (deductedPlayer.cushionsMade || 0) - 1);
+                cur.history.push({ type: 'cushion_foul', val: -1, deductedFrom: sbState.players.indexOf(deductedPlayer) });
                 let updatedTotal = isTeamGame ? ((tPlayers[0].cushionsMade || 0) + (tPlayers[1].cushionsMade || 0)) : cur.cushionsMade;
                 let rem = Math.max(0, totalCushions - updatedTotal);
                 recordAction(`${cur.name} 마무리 ${cushionLabel} 파울 (-1)`);
@@ -137,7 +139,8 @@ function addScore(pts) {
     }
 
     cur.score += actualPts;
-    cur.currentInningRun = Math.max(0, cur.currentInningRun + actualPts);
+    // 연속득점은 실제 연속 성공 기준: 파울(0점 하한선 포함)이 끼면 끊긴다.
+    cur.currentInningRun = actualPts > 0 ? (cur.currentInningRun || 0) + actualPts : 0;
     cur.history.push(actualPts);
     recalculateHighRun(cur);
 
@@ -219,7 +222,9 @@ function _revertSinglePlayerLastShot(cur) {
         if (lastAction.type === 'cushion') {
             cur.cushionsMade = Math.max(0, (cur.cushionsMade || 0) - lastAction.val);
         } else if (lastAction.type === 'cushion_foul') {
-            cur.cushionsMade = (cur.cushionsMade || 0) + 1;
+            const restorePlayer = (typeof lastAction.deductedFrom === 'number' && sbState.players[lastAction.deductedFrom])
+                ? sbState.players[lastAction.deductedFrom] : cur;
+            restorePlayer.cushionsMade = (restorePlayer.cushionsMade || 0) + 1;
         } else if (lastAction.type === 'foul') {
             let deltaVal = (lastAction.val !== undefined) ? lastAction.val : -1;
             cur.score -= deltaVal;

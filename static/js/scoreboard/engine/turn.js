@@ -28,7 +28,9 @@ function advanceTurnToNextActivePlayer() {
 
     if (didWrapInning) {
         const limit = parseInt(sbState.inningLimit, 10) || 0;
-        if (limit > 0 && sbState.inning >= limit) {
+        // 기본 무제한(0)이어도 수동 종료 외 경로를 보장하는 안전 상한(100이닝).
+        const effectiveLimit = limit > 0 ? limit : 100;
+        if (sbState.inning >= effectiveLimit) {
             assignRemainingRanksByPercentage();
             sbState.matchFinished = true;
             sbState.limitReached = true;

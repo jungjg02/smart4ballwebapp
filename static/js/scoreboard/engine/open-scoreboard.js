@@ -289,6 +289,8 @@ function runHeadlessSimulation(p1Raw, p2Raw, cushionCfg, matchType, foulFloorZer
         if (!sbState.matchFinished && streak >= 12 && typeof nextTurn === 'function') nextTurn();
     }
 
+    const simFinished = !!sbState.matchFinished;
+    const simInning = sbState.inning;
     let totalCushions = (sbState.cushionConfig.c3 || 0) + (sbState.cushionConfig.free || 0);
     let result = (typeof determineMatchResult === 'function') ? determineMatchResult(sbState, sbState.limitReached, totalCushions) : {};
 
@@ -297,6 +299,7 @@ function runHeadlessSimulation(p1Raw, p2Raw, cushionCfg, matchType, foulFloorZer
     sbState = backupState;
 
     const detectedErrors = [];
+    if (!simFinished) detectedErrors.push(`미종료 경기 (60이닝 상한 도달, 현재 ${simInning}이닝) - 저장 차단`);
     if (foulFloorZero && (result.score1 < 0 || result.score2 < 0)) detectedErrors.push(`0점 하한선 위반 (P1:${result.score1}, P2:${result.score2})`);
     if (result.score1 > result.p1Target || result.score2 > result.p2Target) detectedErrors.push(`목표점수 초과 (P1:${result.score1}/${result.p1Target}, P2:${result.score2}/${result.p2Target})`);
     if (result.p1InningsArr.length !== result.innings || result.p2InningsArr.length !== result.innings) detectedErrors.push(`이닝배열 불일치 (${result.innings}이닝 vs P1:${result.p1InningsArr.length}, P2:${result.p2InningsArr.length})`);
@@ -306,7 +309,8 @@ function runHeadlessSimulation(p1Raw, p2Raw, cushionCfg, matchType, foulFloorZer
     if (sum1 !== result.score1 || sum2 !== result.score2) detectedErrors.push(`타점합 스코어 불일치 (P1합:${sum1}/점수:${result.score1}, P2합:${sum2}/점수:${result.score2})`);
 
     return {
-        payload: {
+        finished: simFinished,
+        payload: !simFinished ? null : {
             club_name: '', p1_name: result.p1Name, p2_name: result.p2Name, p1_handicap: result.p1Hc, p2_handicap: result.p2Hc,
             score1: result.score1, score2: result.score2, innings: result.innings, winner: result.matchWinner,
             p1_innings: result.p1InningsArr, p2_innings: result.p2InningsArr, p1_highrun: result.p1Hr, p2_highrun: result.p2Hr,

@@ -220,7 +220,7 @@ function nextTurn() {
     const adv = advanceTurnToNextActivePlayer();
 
     if (adv.matchEndedByLimit) {
-        let limit = parseInt(sbState.inningLimit, 10) || 0;
+        let limit = parseInt(sbState.inningLimit, 10) || 100;
         if (window.isSimulationMode) {
             return;
         }
@@ -294,6 +294,12 @@ function cancelInning() {
         }
     }
 
+    // 턴 취소 후에는 전체 기록 기준으로 연속득점/하이런을 다시 계산해
+    // 취소된 득점이 하이런에 남지 않게 한다.
+    (sbState.players || []).forEach(p => {
+        if (typeof recalculateCurrentInningRun === 'function') recalculateCurrentInningRun(p);
+        if (typeof recalculateHighRun === 'function') recalculateHighRun(p);
+    });
     enforceMultiPlayerBallOrder();
     recordAction('턴 교체 취소');
     speak('턴 취소');
