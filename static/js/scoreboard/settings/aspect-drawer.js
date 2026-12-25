@@ -186,6 +186,9 @@ function syncSbDrawerControlsWithConfig() {
     }
 
     setSbDrawerSegActive('voice_enabled', String(isVoiceOn));
+    let isTurnNameOn = false;
+    try { isTurnNameOn = localStorage.getItem('sb_turn_name_voice') === '1'; } catch (e) {}
+    setSbDrawerSegActive('turn_name_voice', String(isTurnNameOn));
     setSbDrawerSegActive('sfx_enabled', String(isSfxOn));
     setSbDrawerSegActive('handicap_mode', cfg.handicap_mode || 'player');
     setSbDrawerSegActive('show_remaining', String(cfg.show_remaining !== false));
@@ -213,7 +216,7 @@ function updateSbDrawerOption(key, rawVal) {
     const devOverrides = loadDeviceSpecificOverrides(devType);
 
     const boolKeys = new Set([
-        'voice_enabled', 'sfx_enabled', 'show_remaining', 'show_player_time', 'show_scoring_rate',
+        'voice_enabled', 'sfx_enabled', 'turn_name_voice', 'show_remaining', 'show_player_time', 'show_scoring_rate',
         'auto_save_scorecard', 'auto_capture_final_screen', 'match_time_limit_enabled',
         'warn_10s', 'warn_5s', 'warn_expired', 'replace_18_term', 'warn_last_10'
     ]);
@@ -244,6 +247,8 @@ function updateSbDrawerOption(key, rawVal) {
         const chk = document.getElementById('voiceEnabled');
         if (chk) chk.checked = Boolean(parsedVal);
         syncProVoiceButtonState();
+    } else if (key === 'turn_name_voice') {
+        try { localStorage.setItem('sb_turn_name_voice', parsedVal ? '1' : '0'); } catch (e) {}
     } else if (key === 'sfx_enabled') {
         try {
             if (parsedVal) {

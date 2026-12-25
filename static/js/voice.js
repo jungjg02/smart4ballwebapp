@@ -305,6 +305,18 @@ function speak(text) {
     if (!processedText) return;
 
     const voiceLang = _voiceLangCode();
+    // 선수 호명 옵션 (2026-12-25): 기본 끄기. 끄면 차례 알림에서 선수 이름을 부르지 않는다.
+    // 득점·승리·순위 확정 같은 결과 안내는 그대로 읽는다.
+    try {
+        if (localStorage.getItem('sb_turn_name_voice') !== '1') {
+            processedText = processedText
+                .replace(/^((?:마지막 )?\d+이닝 시작\.) .+? 선수 순서\.$/, '$1 다음 선수 순서.')
+                .replace(/^.+? 선수 순서$/, '다음 선수 순서')
+                .replace(/^.+? 선수 턴$/, '다음 선수 턴')
+                .replace(/^지정된 순서가 아닙니다\. .+? 선수 차례입니다\.$/, '지정된 순서가 아닙니다. 차례를 확인하세요.')
+                .replace(/^((?:축하합니다! )?.+? 선수 \d+등 확정! 다음 순위 결정을 계속합니다\.) .+? 선수 차례입니다\.$/, '$1 다음 선수 차례입니다.');
+        }
+    } catch (e) { /* 설정 오류 시 원문 안내 */ }
     // Lets 기능: 음성 문구 템플릿 + 턴 알림 이름 읽기 선택 (2026-12-21)
     // 직접 쓴 한국어 문구는 한국어 전용이라 다른 언어에서는 틀 문장으로 읽는다.
     if (voiceLang === 'ko') try {
@@ -327,7 +339,7 @@ function speak(text) {
             if (localStorage.getItem('sb_turn_name_voice') === '1' && turnName &&
                 !processedText.includes(turnName)) {
                 processedText = turnName + ' 선수 ' + processedText;
-            } else if (localStorage.getItem('sb_turn_name_voice') === '0' && turnName) {
+            } else if (localStorage.getItem('sb_turn_name_voice') !== '1' && turnName) {
                 processedText = processedText.split(turnName + ' 선수 ').join('')
                     .split(turnName + ' ').join('');
             }
