@@ -37,24 +37,28 @@
             const r = await fetch('/api/lets2/profiles/' + encodeURIComponent(club), { cache: 'no-store' });
             const d = await r.json();
             profiles = {};
-            (d.players || []).forEach(p => { profiles[p.name] = p; });
+            (d.player_profiles || d.players || []).forEach(p => { profiles[p.name] = p; });
             clubMark = d.club_mark || clubMark;
             profilesLoadedClub = club;
             decorate();
         } catch (e) { /* 표시만 생략 */ }
     }
-    function markHtml(flagUrl) {
+    function markHtml(flagUrl, prof) {
+        // 마크 내용은 선수 소속 동호회 기준(prof.mark), 표시 토글은 현재 동호회 기준.
+        // 소속없음·미등록 선수는 prof.mark가 비어 있어 마크 없이 국기만 표시된다.
         const showFlag = clubMark.show_flag !== false;
         const showMark = clubMark.show_mark !== false;
-        if (showMark && clubMark.mark_image) {
+        const pm = (prof && prof.mark) || {};
+        if (showMark && pm.mark_image) {
             const flag = (showFlag && flagUrl) ? `<img src="${flagUrl}" alt="" style="position:absolute;left:-40%;top:38%;height:24%;border-radius:1px;box-shadow:0 0 2px rgba(0,0,0,.6);">` : '';
-            return `<span class="lets2-markwrap" style="position:relative;display:inline-block;vertical-align:middle;margin-left:.62em;margin-right:6px;line-height:0;"><img src="${clubMark.mark_image}" alt="" style="height:1.5em;border-radius:4px;">${flag}</span>`;
+            return `<span class="lets2-markwrap" style="position:relative;display:inline-block;vertical-align:middle;margin-left:.62em;margin-right:6px;line-height:0;"><img src="${pm.mark_image}" alt="" style="height:1.5em;border-radius:4px;">${flag}</span>`;
+        }
+        if (showMark && pm.mark_text) {
+            const flag = (showFlag && flagUrl) ? ` <img src="${flagUrl}" alt="" style="height:1em;border-radius:2px;vertical-align:middle;">` : '';
+            return `<span class="lets2-markwrap" style="font-size:.55em;background:#14532d;color:#fff;padding:1px 6px;border-radius:999px;vertical-align:middle;margin-right:4px;">${esc(pm.mark_text)}${flag}</span>`;
         }
         if (showFlag && flagUrl) {
             return `<span class="lets2-markwrap" style="display:inline-block;vertical-align:middle;margin-right:6px;line-height:0;"><img src="${flagUrl}" alt="" style="height:1em;border-radius:2px;"></span>`;
-        }
-        if (showMark && clubMark.mark_text) {
-            return `<span style="font-size:.55em;background:#14532d;color:#fff;padding:1px 6px;border-radius:999px;vertical-align:middle;margin-right:4px;">${esc(clubMark.mark_text)}</span>`;
         }
         return '';
     }
@@ -74,15 +78,16 @@
 
         modal.querySelectorAll('.pro-player-name').forEach((el, idx) => {
             const p = players[idx];
-            const doneKey = p.name + nameMode + '|' + profilesLoadedClub + '|' + (clubMark.mark_image || '').length + '|' + (clubMark.show_flag !== false) + '|' + (clubMark.show_mark !== false);
+            const prof = (p && profiles[p.name]) || {};
+            const pm = prof.mark || {};
+            const doneKey = (p && p.name) + nameMode + '|' + profilesLoadedClub + '|' + (prof.club || '') + '|' + (pm.mark_image || '').length + '|' + (pm.mark_text || '') + '|' + (clubMark.show_flag !== false) + '|' + (clubMark.show_mark !== false);
             if (!p || el.dataset.lets2Done === doneKey) return;
-            const prof = profiles[p.name] || {};
             let label = p.name;
             if (nameMode === 'nickname' && prof.nickname) label = prof.nickname;
             if (nameMode === 'name_handicap') label = `${p.name} (${p.handicap || p.target * 10})`;
             const flagUrl = prof.flag_url || 'https://flagcdn.com/w80/kr.png';
             const rep = prof.is_representative ? '⭐' : '';
-            el.innerHTML = `${markHtml(flagUrl)}${rep}${esc(label)}` +
+            el.innerHTML = `${markHtml(flagUrl, prof)}${rep}${esc(label)}` +
                 el.innerHTML.replace(/^(<span class=\"lets2-markwrap\"[\s\S]*?<\/span>|<img[^>]*>|<span[^>]*>[^<]*<\/span>|[^<])*/, '').replace(/^\s+/, ' ');
             el.dataset.lets2Done = doneKey;
         });

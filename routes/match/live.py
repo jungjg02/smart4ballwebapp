@@ -237,13 +237,16 @@ def get_live_tables(club_name):
 
     conn = get_db_connection()
     try:
-        from routes.lets2_routes import _ensure, club_mark, live_meta_for, player_profile_map
+        from routes.lets2_routes import _ensure, club_mark, empty_player_mark, live_meta_for, player_profile_map
         _ensure(conn)
         conn.commit()
         profiles = player_profile_map(conn, clean_club)
         mark = club_mark(conn, clean_club)
     except Exception:
         profiles, mark, live_meta_for = {}, {}, None
+        empty_player_mark = lambda host=None: {"mark_text": "", "mark_image": "",
+            "show_flag": (host or {}).get("show_flag", True) is not False,
+            "show_mark": (host or {}).get("show_mark", True) is not False}
     tables = conn.execute('''
         SELECT * FROM club_live_tables
         WHERE TRIM(club_name) = ? AND status = 'playing'
@@ -260,6 +263,9 @@ def get_live_tables(club_name):
             d[f'p{i}_flag'] = prof.get('flag', '🇰🇷')
             d[f'p{i}_flag_url'] = prof.get('flag_url', 'https://flagcdn.com/w80/kr.png')
             d[f'p{i}_representative'] = prof.get('is_representative', False)
+            # 선수 소속 동호회 마크 (소속없음·미등록은 빈 마크, 현재 동호회 마크로 대체 안 함)
+            d[f'p{i}_club'] = prof.get('club', '')
+            d[f'p{i}_mark'] = prof.get('mark') or empty_player_mark(mark)
         if live_meta_for:
             d.update(live_meta_for(conn, clean_club, d.get('table_no'), t))
         result.append(d)

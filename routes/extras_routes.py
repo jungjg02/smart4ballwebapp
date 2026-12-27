@@ -199,13 +199,16 @@ def extras_live(club_name):
     conn = get_db_connection()
     try:
         try:
-            from routes.lets2_routes import _ensure, club_mark, live_meta_for, player_profile_map
+            from routes.lets2_routes import _ensure, club_mark, empty_player_mark, live_meta_for, player_profile_map
             _ensure(conn)
             conn.commit()
             profiles = player_profile_map(conn, club_name)
             mark = club_mark(conn, club_name)
         except Exception:
             profiles, mark, live_meta_for = {}, {"mark_text": club_name[:2], "mark_image": ""}, None
+            empty_player_mark = lambda host=None: {"mark_text": "", "mark_image": "",
+                "show_flag": (host or {}).get("show_flag", True) is not False,
+                "show_mark": (host or {}).get("show_mark", True) is not False}
         rows = conn.execute(
             "SELECT * FROM club_live_tables WHERE club_name = ? AND status = 'playing' "
             "ORDER BY table_no ASC",
@@ -224,6 +227,8 @@ def extras_live(club_name):
                     "flag": prof.get('flag', '🇰🇷'), "flag_url": prof.get('flag_url', 'https://flagcdn.com/w80/kr.png'),
                     "nickname": prof.get('nickname', ''),
                     "is_representative": prof.get('is_representative', False),
+                    "club": prof.get('club', ''),
+                    "mark": prof.get('mark') or empty_player_mark(mark),
                     "score": int(r[f'p{i}_score'] or 0),
                     "target": int(r[f'p{i}_target'] or 0),
                     "avg": r[f'p{i}_avg'],

@@ -102,27 +102,82 @@ def flag_url(country):
     return f'https://flagcdn.com/w80/{code}.png'
 
 
+def _mark_from_row(row):
+    """clubs 행 -> 마크 dict (텍스트 폴백 없음)."""
+    return {
+        "mark_text": (row['mark_text'] or '').strip() if row else '',
+        "mark_image": (row['mark_image'] or '').strip() if row else '',
+        "show_flag": True if not row or row['show_flag'] is None else bool(row['show_flag']),
+        "show_mark": True if not row or row['show_mark'] is None else bool(row['show_mark']),
+    }
+
+
 def club_mark(conn, club_name):
+    """경기(현재) 동호회 마크. 동호회명 옆 표시·설정 화면용 (기존 동작 유지)."""
     _ensure(conn)
     row = conn.execute("SELECT mark_text, mark_image, show_flag, show_mark FROM clubs WHERE name = ?", (club_name,)).fetchone()
-    text = (row['mark_text'] or '').strip() if row else ''
-    image = (row['mark_image'] or '').strip() if row else ''
-    if not text:
-        text = (club_name or '')[:2]
-    show_flag = True if not row or row['show_flag'] is None else bool(row['show_flag'])
-    show_mark = True if not row or row['show_mark'] is None else bool(row['show_mark'])
-    return {"mark_text": text, "mark_image": image, "show_flag": show_flag, "show_mark": show_mark}
+    mark = _mark_from_row(row)
+    if not mark["mark_text"]:
+        mark["mark_text"] = (club_name or '')[:2]
+    return mark
+
+
+def all_club_marks(conn):
+    """동호회명 -> 마크 dict. 선수 소속 동호회 마크 조회용 (폴백 텍스트 없음)."""
+    _ensure(conn)
+    rows = conn.execute(
+        "SELECT name, mark_text, mark_image, show_flag, show_mark FROM clubs").fetchall()
+    return {(r['name'] or '').strip(): _mark_from_row(r) for r in rows}
+
+
+def empty_player_mark(host_mark=None):
+    """마크 없음 (소속없음·미등록·마크 미설정 동호회). 표시 토글만 경기 동호회 기준."""
+    host = host_mark or {}
+    return {"mark_text": "", "mark_image": "",
+            "show_flag": host.get("show_flag", True) is not False,
+            "show_mark": host.get("show_mark", True) is not False}
+
+
+def player_club_mark(player_club, marks, host_mark=None):
+    """선수 소속 동호회의 마크 내용 + 경기(현재) 동호회의 표시 토글.
+
+    소속없음/빈 소속/clubs에 없는 동호회/마크 미설정 동호회는 빈 마크를
+    돌려준다. 현재 동호회 마크로 대체하지 않는다.
+    표시 여부(show_flag/show_mark)는 화면을 운영하는 경기 동호회 설정을 따른다.
+    """
+    club = (player_club or '').strip()
+    if not club or club == '소속없음' or club not in marks:
+        return empty_player_mark(host_mark)
+    own = marks[club]
+    if not own["mark_image"] and not own["mark_text"]:
+        return empty_player_mark(host_mark)
+    host = host_mark or {}
+    return {"mark_text": own["mark_text"], "mark_image": own["mark_image"],
+            "show_flag": host.get("show_flag", True) is not False,
+            "show_mark": host.get("show_mark", True) is not False}
 
 
 def player_profile_map(conn, club_name):
+    """선수 이름 -> 프로필 (전 동호회 선수 포함).
+
+    club_name은 경기를 운영하는 현재 동호회로, 표시 토글 기준이다.
+    각 선수의 mark는 선수 소속 동호회(players.club)의 마크이며,
+    소속없음 선수는 빈 마크다. 동명이인은 현재 동호회 소속을 우선한다.
+    """
     _ensure(conn)
+    marks = all_club_marks(conn)
+    host_mark = club_mark(conn, club_name)
     rows = conn.execute(
-        "SELECT id, name, handicap, country, flag_emoji, nickname, is_temporary, is_representative "
-        "FROM players WHERE club = ?", (club_name,)).fetchall()
+        "SELECT id, name, handicap, club, country, flag_emoji, nickname, is_temporary, is_representative "
+        "FROM players ORDER BY COALESCE(is_active,1) ASC, "
+        "CASE WHEN TRIM(COALESCE(club,'')) = ? THEN 1 ELSE 0 END ASC",
+        ((club_name or '').strip(),)).fetchall()
     out = {}
     for r in rows:
         out[r['name']] = {
             "id": r['id'], "name": r['name'], "handicap": r['handicap'],
+            "club": (r['club'] or '').strip(),
+            "mark": player_club_mark(r['club'], marks, host_mark),
             "country": r['country'] or 'KR', "flag": _flag(r), "flag_url": flag_url(r['country']),
             "nickname": r['nickname'] or '', "is_temporary": bool(r['is_temporary']),
             "is_representative": bool(r['is_representative']),
@@ -145,18 +200,24 @@ def profiles(club_name):
         _ensure(conn)
         conn.commit()
         rows = conn.execute(
-            "SELECT id, name, handicap, country, flag_emoji, nickname, is_temporary, is_representative "
+            "SELECT id, name, handicap, club, country, flag_emoji, nickname, is_temporary, is_representative "
             "FROM players WHERE club = ? AND COALESCE(is_active,1)=1 "
             "ORDER BY is_representative DESC, name ASC", (club_name,)).fetchall()
+        mark = club_mark(conn, club_name)
+        marks = all_club_marks(conn)
         players = [{
             "id": r['id'], "name": r['name'], "handicap": r['handicap'],
+            "club": (r['club'] or '').strip(),
+            "mark": player_club_mark(r['club'], marks, mark),
             "country": r['country'] or 'KR', "flag": _flag(r), "flag_url": flag_url(r['country']), "nickname": r['nickname'] or '',
             "is_temporary": bool(r['is_temporary']), "is_representative": bool(r['is_representative']),
         } for r in rows]
-        mark = club_mark(conn, club_name)
+        # 게임화면에서 타 동호회 소속 선수도 소속 마크를 찾을 수 있게 전 선수 프로필 동봉
+        player_profiles = list(player_profile_map(conn, club_name).values())
     finally:
         conn.close()
-    return jsonify({"status": "ok", "club_name": club_name, "players": players, "club_mark": mark,
+    return jsonify({"status": "ok", "club_name": club_name, "players": players,
+                    "player_profiles": player_profiles, "club_mark": mark,
                     "countries": [{"code": k, "flag": v} for k, v in FLAGS.items()]})
 
 
