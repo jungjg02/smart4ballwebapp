@@ -50,8 +50,8 @@
         const showMark = clubMark.show_mark !== false;
         const pm = (prof && prof.mark) || {};
         if (showMark && pm.mark_image) {
-            const flag = (showFlag && flagUrl) ? `<img src="${flagUrl}" alt="" style="position:absolute;left:-40%;top:38%;height:24%;border-radius:1px;box-shadow:0 0 2px rgba(0,0,0,.6);">` : '';
-            return `<span class="lets2-markwrap" style="position:relative;display:inline-block;vertical-align:middle;margin-left:.62em;margin-right:6px;line-height:0;"><img src="${pm.mark_image}" alt="" style="height:1.5em;border-radius:4px;">${flag}</span>`;
+            const flag = (showFlag && flagUrl) ? `<img src="${flagUrl}" alt="" style="height:.75em;border-radius:2px;">` : '';
+            return `<span class="lets2-markwrap" style="display:inline-flex;align-items:center;gap:4px;vertical-align:middle;margin-right:6px;line-height:0;">${flag}<img src="${pm.mark_image}" alt="" style="height:1.5em;border-radius:4px;"></span>`;
         }
         if (showMark && pm.mark_text) {
             const flag = (showFlag && flagUrl) ? ` <img src="${flagUrl}" alt="" style="height:1em;border-radius:2px;vertical-align:middle;">` : '';

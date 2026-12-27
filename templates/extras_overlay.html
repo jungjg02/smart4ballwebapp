@@ -77,7 +77,7 @@ async function refresh(){
       const showFlag = (pm.show_flag !== undefined ? pm.show_flag : mark.show_flag) !== false;
       const showMark = (pm.show_mark !== undefined ? pm.show_mark : mark.show_mark) !== false;
       if (showMark && pm.mark_image)
-        return `<span style="position:relative;display:inline-block;vertical-align:middle;margin-left:.62em;margin-right:6px;line-height:0;"><img src="${pm.mark_image}" alt="" style="height:30px;border-radius:4px;">${showFlag ? `<img src="${esc(p.flag_url||'https://flagcdn.com/w80/kr.png')}" alt="" style="position:absolute;left:-40%;top:38%;height:24%;border-radius:1px;box-shadow:0 0 2px rgba(0,0,0,.6);">` : ''}</span>`;
+        return `<span style="display:inline-flex;align-items:center;gap:4px;vertical-align:middle;margin-right:6px;line-height:0;">${showFlag ? `<img src="${esc(p.flag_url||'https://flagcdn.com/w80/kr.png')}" alt="" style="height:16px;border-radius:2px;">` : ''}<img src="${pm.mark_image}" alt="" style="height:30px;border-radius:4px;"></span>`;
       if (showMark && pm.mark_text)
         return `<span style="font-size:13px;background:#14532d;padding:1px 7px;border-radius:999px;margin-right:5px;">${esc(pm.mark_text)}${showFlag ? ` <img src="${esc(p.flag_url||'https://flagcdn.com/w80/kr.png')}" alt="" style="height:12px;border-radius:2px;vertical-align:middle;">` : ''}</span>`;
       if (showFlag)
