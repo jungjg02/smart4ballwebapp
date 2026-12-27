@@ -199,6 +199,10 @@ def get_club_fee_settlement(club_name):
 
     conn = get_db_connection()
     _ensure_attendance_and_fee_schema(conn)
+    club_row = conn.execute(
+        "SELECT default_fee FROM clubs WHERE name = ?", (club_name,)
+    ).fetchone()
+    club_default_fee = int(club_row['default_fee']) if club_row and club_row['default_fee'] is not None else 10000
 
     # 1. 전기 이월 잔액 계산
     prev_transfer_in, prev_cash_in, prev_transfer_out, prev_cash_out = _calc_prev_balances(
@@ -234,7 +238,7 @@ def get_club_fee_settlement(club_name):
     date_note_cache = {}
     raw_tx_list = []
 
-    all_players_rows = conn.execute("SELECT id, name, handicap, club, COALESCE(is_active, 1) AS is_active FROM players ORDER BY name ASC").fetchall()
+    all_players_rows = conn.execute("SELECT id, name, handicap, club, COALESCE(is_active, 1) AS is_active, COALESCE(fee_exempt, 0) AS fee_exempt FROM players ORDER BY name ASC").fetchall()
     players_by_id = {int(p['id']): dict(p) for p in all_players_rows}
     club_name_to_pid = {}
 
@@ -265,6 +269,7 @@ def get_club_fee_settlement(club_name):
             "former_names": f_names,
             "handicap": int(p['handicap'] or 100),
             "is_member": p_active,
+            "fee_exempt": bool(int(p['fee_exempt'] or 0)),
             "attended_days": 0,
             "total_headcount": 0,
             "paid_count": 0,
@@ -307,6 +312,12 @@ def get_club_fee_settlement(club_name):
 
         plus_cnt = max(0, int(r['plus_count'] or 0))
         headcount = 1 + plus_cnt
+        fee_exempt = bool(
+            pid is not None
+            and players_by_id.get(pid)
+            and int(players_by_id[pid].get('fee_exempt') or 0)
+            and (players_by_id[pid].get('club') or '').strip() == club_name
+        )
         paid = bool(r['fee_paid'])
         amt = int(r['fee_amount'] or 0)
         method = (r['payment_method'] or 'cash').strip()
@@ -320,6 +331,7 @@ def get_club_fee_settlement(club_name):
             "former_names": f_names,
             "handicap": cur_hc,
             "is_member": is_club_mem,
+            "fee_exempt": fee_exempt,
             "attended_days": 0,
             "total_headcount": 0,
             "paid_count": 0,
@@ -329,6 +341,8 @@ def get_club_fee_settlement(club_name):
         })
         if p_name != m_info["player_name"] and p_name not in m_info["former_names"]:
             m_info["former_names"].append(p_name)
+        if fee_exempt:
+            m_info["fee_exempt"] = True
 
         m_info["attended_days"] += 1
         m_info["total_headcount"] += headcount
@@ -344,6 +358,7 @@ def get_club_fee_settlement(club_name):
             "total_headcount": 0,
             "paid_teams": 0,
             "unpaid_teams": 0,
+            "exempt_teams": 0,
             "transfer_amount": 0,
             "cash_amount": 0,
             "paid_amount": 0,
@@ -400,11 +415,21 @@ def get_club_fee_settlement(club_name):
                     "_sort_key": (paid_dt, 0, int(r['id']))
                 })
         else:
-            d_info["unpaid_teams"] += 1
-            d_info["unpaid_amount"] += amt
-            m_info["unpaid_count"] += 1
-            m_info["unpaid_amount"] += amt
-            month_fee_unpaid += amt
+            if fee_exempt:
+                # 면제 회원은 본인분이 미납이 아니다(과거 기록 포함).
+                # 동반자분만 동호회 기본 회비로 부과되며 그 금액은 미납으로 센다.
+                # 옛 계산으로 0원이 남은 동반 기록은 동반자분 기본 부과로 본다.
+                unpaid_amt = amt if amt > 0 else int(club_default_fee) * plus_cnt
+            else:
+                unpaid_amt = amt
+            if fee_exempt and unpaid_amt == 0:
+                d_info["exempt_teams"] += 1
+            if unpaid_amt > 0:
+                d_info["unpaid_teams"] += 1
+                d_info["unpaid_amount"] += unpaid_amt
+                m_info["unpaid_count"] += 1
+                m_info["unpaid_amount"] += unpaid_amt
+                month_fee_unpaid += unpaid_amt
 
     month_fee_income = month_fee_transfer + month_fee_cash
 

@@ -86,7 +86,8 @@ function _reconcilePlayerHistoryAfterRemoteAdjust(pl, targetScore, newInning) {
     const delta = targetScore - currentHistSum;
     pl.score = targetScore;
     if (delta !== 0) {
-        pl.history.push(delta);
+        // 보정분은 득점이 아니므로 adjust로 표시해 연속득점·하이런 계산에서 제외한다.
+        pl.history.push({ type: 'adjust', val: delta });
     }
 
     // 3. 보정된 점수가 목표 점수 미만으로 내려간 경우 마무리 쿠션 진입 상태 해제

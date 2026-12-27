@@ -233,7 +233,10 @@ function openPaymentDetailModal(clubName, playerName, preferredMethod = null, in
         plus_count: 0, fee_paid: false, fee_amount: effectiveDefault, payment_method: '', paid_date: '', bank_name: '', payment_memo: ''
     };
     const headcount = 1 + Math.max(0, Number(curInfo.plus_count || 0));
-    let currentAmt = Number(curInfo.fee_amount ?? effectiveDefault * headcount);
+    const isExempt = Boolean(curInfo.fee_exempt) || (typeof getMemberFeeExempt === 'function' && getMemberFeeExempt(clubName, currentName));
+    let currentAmt = typeof getMemberAttendanceDue === 'function'
+        ? getMemberAttendanceDue(clubName, currentName, curInfo)
+        : Number(curInfo.fee_amount ?? effectiveDefault * headcount);
     if (inputId && document.getElementById(inputId)) {
         const parsed = parseInt(document.getElementById(inputId).value, 10);
         if (!isNaN(parsed) && parsed >= 0) currentAmt = parsed;
@@ -264,8 +267,8 @@ function openPaymentDetailModal(clubName, playerName, preferredMethod = null, in
                 <strong style="color:#fff; font-size:1.05em;">${escapeHtmlAttr(playerName)}</strong>${renamedTagHtml} ${headcount > 1 ? `<span style="color:#a5b4fc; font-size:0.86em;">(+${headcount - 1}, 총 ${headcount}명)</span>` : ''}
                 <div style="font-size:0.8em; color:#94a3b8; margin-top:2px;">정기모임 일자: ${targetDate} ${st.attendanceEnabled ? (curInfo.attendance_status === 'planned' ? '· 📅 참석 예정' : '· ✅ 출석 완료') : ''}</div>
             </div>
-            <span class="att-pill" style="background:${curInfo.fee_paid ? 'rgba(0,230,118,0.18)' : 'rgba(255,82,82,0.18)'}; color:${curInfo.fee_paid ? '#00e676' : '#ff8a80'};">
-                ${curInfo.fee_paid ? (curInfo.payment_method === 'transfer' ? '이체 완료' : (curInfo.payment_method === 'sponsor' ? '🎁 물품후원 완료' : '현금 완료')) : '미납'}
+            <span class="att-pill" style="background:${curInfo.fee_paid ? 'rgba(0,230,118,0.18)' : (isExempt && currentAmt === 0 ? 'rgba(56,189,248,0.18)' : 'rgba(255,82,82,0.18)')}; color:${curInfo.fee_paid ? '#00e676' : (isExempt && currentAmt === 0 ? '#38bdf8' : '#ff8a80')};">
+                ${curInfo.fee_paid ? (curInfo.payment_method === 'transfer' ? '이체 완료' : (curInfo.payment_method === 'sponsor' ? '🎁 물품후원 완료' : '현금 완료')) : (isExempt && currentAmt === 0 ? '회비면제' : '미납')}
             </span>
         </div>
         <input type="hidden" id="payDetailPlayerIdHidden" value="${resolvedPid !== null && resolvedPid !== undefined ? resolvedPid : ''}">

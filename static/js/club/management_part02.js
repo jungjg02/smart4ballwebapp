@@ -41,11 +41,11 @@ function filterPlayersList() {
             const hasCustomFee = canEditThisPlayer && (p.default_fee !== null && p.default_fee !== undefined && p.default_fee !== '');
             const customFeeNum = hasCustomFee ? Number(p.default_fee) : null;
             const feeLabelHtml = canEditThisPlayer
-                ? (hasCustomFee
-                    ? (customFeeNum === 0
-                        ? `<span style="color: #38bdf8; font-weight: bold; margin-left: 6px;">· 회비면제(0원)</span>`
-                        : `<span style="color: #ffeb3b; font-weight: bold; margin-left: 6px;">· 개인회비 ${customFeeNum.toLocaleString('ko-KR')}원</span>`)
-                    : `<span style="color: #777; margin-left: 6px;">· 동호회 기본회비</span>`)
+                ? (Number(p.fee_exempt || 0)
+                    ? `<span style="color: #38bdf8; font-weight: bold; margin-left: 6px;">· 회비면제</span>`
+                    : (hasCustomFee
+                        ? `<span style="color: #ffeb3b; font-weight: bold; margin-left: 6px;">· 개인회비 ${customFeeNum.toLocaleString('ko-KR')}원</span>`
+                        : `<span style="color: #777; margin-left: 6px;">· 동호회 기본회비</span>`))
                 : '';
 
             const formerList = Array.isArray(p.former_names) ? p.former_names.filter(Boolean) : [];

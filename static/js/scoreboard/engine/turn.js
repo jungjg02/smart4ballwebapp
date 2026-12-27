@@ -195,6 +195,8 @@ function toggleProMatchClock() {
         }
         sbState.isMatchStarted = true;
         sbState.bankingCompleted = true;
+        // 시작 버튼을 누른 순간 흰공(선공)이 터치된 상태로 시작한다.
+        if (!isResuming) sbState.openingTouchDone = true;
         recordAction(isResuming ? '경기 재개 ([▶ 시작] 버튼 클릭)' : '경기 시작 ([▶ 시작] 버튼 클릭)');
         startProMatchClock();
         if (typeof enableScreenWakeLock === 'function') enableScreenWakeLock();

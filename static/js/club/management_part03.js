@@ -155,7 +155,10 @@ function editPlayer(id) {
         editFeeEl.value = (player.default_fee !== null && player.default_fee !== undefined && player.default_fee !== '')
             ? player.default_fee
             : '';
+        editFeeEl.disabled = Boolean(Number(player.fee_exempt || 0));
     }
+    const editExemptEl = document.getElementById('editPlayerFeeExempt');
+    if (editExemptEl) editExemptEl.checked = Boolean(Number(player.fee_exempt || 0));
 
     document.getElementById('editPlayerModal').style.display = 'flex';
 }
@@ -174,13 +177,14 @@ function submitEditPlayer() {
     const editFeeEl = document.getElementById('editPlayerDefaultFee');
     const rawFee = (editFeeEl ? editFeeEl.value : '').trim();
     const defaultFee = rawFee === '' ? null : Math.max(0, parseInt(rawFee, 10) || 0);
+    const feeExempt = Boolean(document.getElementById('editPlayerFeeExempt')?.checked);
 
     if (!name || isNaN(handicap)) return alert('선수 이름과 점수를 입력하세요.');
 
     fetch(`/api/players/${id}`, {
         method: 'PUT',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ name, handicap, club, default_fee: defaultFee })
+        body: JSON.stringify({ name, handicap, club, default_fee: defaultFee, fee_exempt: feeExempt })
     }).then(res => res.json()).then(async data => {
         if (data.status === 'ok') {
             if (club && club !== '소속없음') {
@@ -191,7 +195,8 @@ function submitEditPlayer() {
                         body: JSON.stringify({
                             club_name: club,
                             player_name: name,
-                            default_fee: defaultFee
+                            default_fee: defaultFee,
+                            fee_exempt: feeExempt
                         })
                     });
                 } catch (e) {}

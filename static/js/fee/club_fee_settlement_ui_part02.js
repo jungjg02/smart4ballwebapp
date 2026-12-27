@@ -341,6 +341,7 @@ function buildActiveTabBodyHtml() {
                 <thead>
                     <tr>
                         <th style="text-align:left;">선수명</th>
+                        <th>회비면제</th>
                         <th>수지</th>
                         <th>참석횟수(총인원)</th>
                         <th>납부건수</th>
@@ -359,7 +360,13 @@ function buildActiveTabBodyHtml() {
                             <tr>
                                 <td style="text-align:left; font-weight:bold; color:#fff;">
                                     ${escapeHtmlAttr(m.player_name)}${formerTag}
+                                    ${m.fee_exempt ? '<span class="att-badge" style="background:rgba(56,189,248,0.18); color:#38bdf8; border:1px solid #38bdf8; margin-left:4px;">면제</span>' : ''}
                                     ${!m.is_member ? '<span class="att-badge" style="background:rgba(168,85,247,0.22); color:#d8b4fe; margin-left:4px;">외부</span>' : ''}
+                                </td>
+                                <td style="text-align:center;">
+                                    ${m.is_member && m.player_id != null
+                                        ? `<input type="checkbox" ${m.fee_exempt ? 'checked' : ''} onchange="toggleMemberFeeExemptFromSettlement(${m.player_id}, '${escapeJsStr(m.player_name)}', this.checked, this)" title="회비면제 체크" style="width:17px; height:17px; cursor:pointer;">`
+                                        : '<span style="color:#475569;">-</span>'}
                                 </td>
                                 <td style="color:var(--accent);">${m.handicap}</td>
                                 <td style="color:#cbd5e1;">${m.attended_days}회${m.total_headcount > m.attended_days ? ` (${m.total_headcount}인)` : ''}</td>
@@ -381,4 +388,37 @@ function renderSettlementTabContentOnly() {
     if (container) {
         container.innerHTML = buildActiveTabBodyHtml();
     }
+}
+
+function toggleMemberFeeExemptFromSettlement(playerId, playerName, checked, checkboxEl) {
+    const clubName = feeSettlementState.clubName;
+    if (!clubName || playerId == null) return;
+    if (checkboxEl) checkboxEl.disabled = true;
+    fetch('/api/clubs/member_fees', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            club_name: clubName,
+            exemptions_by_id: { [playerId]: Boolean(checked) }
+        })
+    }).then(r => r.json()).then(data => {
+        if (data.status !== 'ok') {
+            alert(data.message || '회비면제 저장에 실패했습니다.');
+            if (checkboxEl) { checkboxEl.checked = !checked; checkboxEl.disabled = false; }
+            return;
+        }
+        const pObj = (cachedPlayers || []).find(p => Number(p.id) === Number(playerId));
+        if (pObj) pObj.fee_exempt = checked ? 1 : 0;
+        if (typeof fetchClubFeeSettlement === 'function') {
+            fetchClubFeeSettlement(clubName, feeSettlementState.month);
+        }
+        if (typeof fetchClubAttendance === 'function') {
+            const st = typeof getClubAttendanceState === 'function' ? getClubAttendanceState(clubName) : null;
+            const targetDate = st?.selectedDate || getTodayDatePrefix();
+            fetchClubAttendance(clubName, targetDate, targetDate.slice(0, 7), true);
+        }
+    }).catch(err => {
+        alert('서버 통신 중 오류가 발생했습니다: ' + err);
+        if (checkboxEl) { checkboxEl.checked = !checked; checkboxEl.disabled = false; }
+    });
 }

@@ -339,6 +339,7 @@ function resetMatchStateForNextGame() {
     sbState.matchFinished = false;
     sbState.isMatchStarted = false;
     sbState.bankingCompleted = false;
+    sbState.openingTouchDone = false;
     sbState.inning = 1;
     sbState.turn = 1;
     sbState.openingTurn = 1;

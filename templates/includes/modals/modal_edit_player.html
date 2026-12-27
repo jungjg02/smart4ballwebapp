@@ -24,7 +24,11 @@
                 </select>
             </div>
             <label>개인 기본회비 (원 · 비워두면 동호회 기본 회비 적용):</label>
-            <input type="number" id="editPlayerDefaultFee" min="0" step="1000" placeholder="비워두면 동호회 기본 회비 적용 (0원=면제)" style="padding: 8px; border-radius: 6px; background: #2a2a2a; color: #ffeb3b; border: 1px solid #333; text-align: right; font-weight: bold;">
+            <input type="number" id="editPlayerDefaultFee" min="0" step="1000" placeholder="비워두면 동호회 기본 회비 적용" style="padding: 8px; border-radius: 6px; background: #2a2a2a; color: #ffeb3b; border: 1px solid #333; text-align: right; font-weight: bold;">
+            <label style="display: flex; align-items: center; gap: 6px; color: #38bdf8; font-weight: bold; cursor: pointer;">
+                <input type="checkbox" id="editPlayerFeeExempt" onchange="document.getElementById('editPlayerDefaultFee').disabled = this.checked" style="width: 17px; height: 17px; cursor: pointer;">
+                회비면제 (본인분 면제 · 동반자분은 동호회 기본 회비 부과)
+            </label>
             <button onclick="submitEditPlayer()" style="margin-top: 10px; padding: 10px;">선수 수정 완료 💾</button>
         </div>
     </div>

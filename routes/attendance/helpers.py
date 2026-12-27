@@ -329,33 +329,83 @@ def _get_club_default_fee(conn, club_name):
     return default_fee
 
 
-def _get_player_fee(conn, club_name, player_name, club_default_fee=None, player_id=None):
-    """해당 동호회 소속 회원이면 고유번호 우선으로 개인 지정 회비 또는 동호회 기본 회비를 반환합니다."""
+def _get_player_fee_info(conn, club_name, player_name, club_default_fee=None, player_id=None):
+    """회원의 본인 1인 회비와 회비면제 체크 상태를 반환합니다.
+
+    면제는 금액 0원이 아니라 players.fee_exempt 별도 상태이며, 면제 회원의
+    본인 회비는 동호회 기본 회비가 바뀌어도 0원을 유지합니다.
+    반환: (본인 1인 회비, 면제 여부, 개인 지정 회비 원값 또는 None)
+    """
     if club_default_fee is None:
         club_default_fee = _get_club_default_fee(conn, club_name)
 
     row = None
     if player_id is not None:
         row = conn.execute(
-            "SELECT default_fee FROM players WHERE id = ? AND club = ?",
+            "SELECT default_fee, COALESCE(fee_exempt, 0) AS fee_exempt FROM players WHERE id = ? AND club = ?",
             (player_id, club_name)
         ).fetchone()
     if not row and player_name:
         row = conn.execute(
-            "SELECT default_fee FROM players WHERE club = ? AND name = ?",
+            "SELECT default_fee, COALESCE(fee_exempt, 0) AS fee_exempt FROM players WHERE club = ? AND name = ?",
             (club_name, player_name)
         ).fetchone()
 
-    if row and row['default_fee'] is not None:
-        return int(row['default_fee'])
-    return int(club_default_fee)
+    if row:
+        exempt = bool(int(row['fee_exempt'] or 0))
+        custom_fee = int(row['default_fee']) if row['default_fee'] is not None else None
+        if exempt:
+            return 0, True, custom_fee
+        if custom_fee is not None:
+            return custom_fee, False, custom_fee
+    return int(club_default_fee), False, None
+
+
+def _get_player_fee(conn, club_name, player_name, club_default_fee=None, player_id=None):
+    """해당 회원의 본인 1인 회비를 반환합니다. 회비면제 회원은 0원입니다."""
+    unit_fee, _, _ = _get_player_fee_info(
+        conn, club_name, player_name, club_default_fee, player_id=player_id
+    )
+    return unit_fee
+
+
+def _is_player_fee_exempt(conn, club_name, player_name, player_id=None):
+    """회비면제 체크 여부를 반환합니다."""
+    _, exempt, _ = _get_player_fee_info(conn, club_name, player_name, 0, player_id=player_id)
+    return exempt
+
+
+def _calc_attendance_fee(conn, club_name, player_name, club_default_fee, player_id=None, plus_count=0):
+    """출석 1건(본인+동반)의 기본 부과 금액을 계산합니다.
+
+    - 일반 회원: 본인 1인 회비(개인 지정 또는 동호회 기본) x (1+동반)
+    - 면제 회원: 본인분 0원 + 동반자분만 동호회 기본 회비 x 동반 인원
+    """
+    plus_cnt = max(0, int(plus_count or 0))
+    unit_fee, exempt, _ = _get_player_fee_info(
+        conn, club_name, player_name, club_default_fee, player_id=player_id
+    )
+    if exempt:
+        return int(club_default_fee) * plus_cnt
+    return unit_fee * (1 + plus_cnt)
+
+
+def _get_club_member_exemptions_map(conn, club_name):
+    """동호회 소속 회원별 회비면제 체크 상태를 {이름: bool}로 조회합니다."""
+    rows = conn.execute(
+        "SELECT name, COALESCE(fee_exempt, 0) AS fee_exempt FROM players "
+        "WHERE club = ? AND COALESCE(is_active, 1) = 1 ORDER BY name ASC",
+        (club_name,)
+    ).fetchall()
+    return {r['name']: bool(int(r['fee_exempt'] or 0)) for r in rows}
 
 
 def _get_club_member_fees_map(conn, club_name, club_default_fee):
     """동호회 소속 회원별 1인 기준 적용 회비 및 개별 지정 원값을 조회합니다.
     탈퇴자(is_active=0)는 신규 출석·회비 대상에서 제외한다."""
     rows = conn.execute(
-        "SELECT id, name, default_fee FROM players WHERE club = ? AND COALESCE(is_active, 1) = 1 ORDER BY name ASC",
+        "SELECT id, name, default_fee, COALESCE(fee_exempt, 0) AS fee_exempt FROM players "
+        "WHERE club = ? AND COALESCE(is_active, 1) = 1 ORDER BY name ASC",
         (club_name,)
     ).fetchall()
 
@@ -364,12 +414,15 @@ def _get_club_member_fees_map(conn, club_name, club_default_fee):
     for r in rows:
         p_name = r['name']
         raw_fee = r['default_fee']
-        if raw_fee is not None:
+        # member_fees는 본인 1인 적용 회비(면제 회원은 0원),
+        # member_custom_fees는 개인 지정 금액 원값(면제 여부와 별개로 보존)
+        member_custom_fees[p_name] = int(raw_fee) if raw_fee is not None else None
+        if int(r['fee_exempt'] or 0):
+            member_fees[p_name] = 0
+        elif raw_fee is not None:
             member_fees[p_name] = int(raw_fee)
-            member_custom_fees[p_name] = int(raw_fee)
         else:
             member_fees[p_name] = int(club_default_fee)
-            member_custom_fees[p_name] = None
 
     return member_fees, member_custom_fees
 

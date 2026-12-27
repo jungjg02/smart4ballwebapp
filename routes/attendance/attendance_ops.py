@@ -39,6 +39,7 @@ from .helpers import (  # noqa: F401
     _get_club_default_fee,
     _get_player_fee,
     _get_club_member_fees_map,
+    _calc_attendance_fee,
     _find_attendance_row,
 )
 
@@ -218,7 +219,7 @@ def bulk_club_attendance_api():
         existing_names = {str(r['player_name'] or '').strip() for r in existing_rows}
 
         member_rows = conn.execute(
-            "SELECT id, name, default_fee FROM players WHERE club = ? AND COALESCE(is_active, 1) = 1 ORDER BY name ASC",
+            "SELECT id, name, default_fee, COALESCE(fee_exempt, 0) AS fee_exempt FROM players WHERE club = ? AND COALESCE(is_active, 1) = 1 ORDER BY name ASC",
             (club_name,)
         ).fetchall()
         for m in member_rows:
@@ -226,7 +227,7 @@ def bulk_club_attendance_api():
             mname = str(m['name']).strip()
             if mid in existing_pids or mname in existing_names:
                 continue
-            p_fee = (int(m['default_fee']) if m['default_fee'] is not None else default_fee) if is_regular else 0
+            p_fee = _calc_attendance_fee(conn, club_name, mname, default_fee, player_id=mid, plus_count=0) if is_regular else 0
             conn.execute('''
                 INSERT OR IGNORE INTO club_attendance (
                     club_name, attendance_date, player_id, player_name, attendance_status,

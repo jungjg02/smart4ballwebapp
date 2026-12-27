@@ -100,6 +100,7 @@ def get_players():
 
         if ctx['valid'] and ctx['role'] == 'club_admin' and d.get('club') != ctx['club_name']:
             d['default_fee'] = None
+            d['fee_exempt'] = 0
         result.append(d)
 
     return jsonify(result)
@@ -137,6 +138,11 @@ def add_player():
             default_fee = max(0, int(raw_fee))
         except (ValueError, TypeError):
             default_fee = None
+    fee_exempt = 1 if bool(data.get('fee_exempt')) else 0
+    if default_fee == 0:
+        # 0원 입력은 금액이 아니라 면제 체크로 이관
+        fee_exempt = 1
+        default_fee = None
 
     conn = get_db_connection()
     existing = conn.execute(
@@ -150,8 +156,8 @@ def add_player():
         # 탈퇴했던 선수 복직: 행을 살리고 활동 상태로 되돌린다.
         old_handicap = int(existing['handicap'] or handicap)
         conn.execute(
-            "UPDATE players SET is_active = 1, handicap = ?, default_fee = ? WHERE id = ?",
-            (handicap, default_fee, int(existing['id']))
+            "UPDATE players SET is_active = 1, handicap = ?, default_fee = ?, fee_exempt = ? WHERE id = ?",
+            (handicap, default_fee, fee_exempt, int(existing['id']))
         )
         now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         conn.execute(
@@ -165,8 +171,8 @@ def add_player():
         return jsonify({'status': 'ok', 'player_id': int(existing['id']), 'reactivated': True})
 
     cur = conn.execute(
-        "INSERT INTO players (name, handicap, club, is_playing, default_fee) VALUES (?, ?, ?, 0, ?)",
-        (name, handicap, club, default_fee)
+        "INSERT INTO players (name, handicap, club, is_playing, default_fee, fee_exempt) VALUES (?, ?, ?, 0, ?, ?)",
+        (name, handicap, club, default_fee, fee_exempt)
     )
     new_player_id = cur.lastrowid
 
@@ -238,13 +244,21 @@ def update_player(id):
     else:
         new_default_fee = old_player['default_fee'] if 'default_fee' in old_player.keys() else None
 
+    if 'fee_exempt' in data and data.get('fee_exempt') is not None:
+        new_fee_exempt = 1 if bool(data.get('fee_exempt')) else 0
+    else:
+        new_fee_exempt = int(old_player['fee_exempt'] or 0) if 'fee_exempt' in old_player.keys() else 0
+    if new_default_fee == 0:
+        new_fee_exempt = 1
+        new_default_fee = None
+
     # 과거 기록의 이름은 그대로 보존하되, 고유번호가 비어 있던 레코드가 있으면 변경 전에 안전하게 고정
     if old_name != name or old_club != target_club:
         _anchor_legacy_null_ids_before_rename(conn, id, old_name, old_club)
 
     conn.execute(
-        "UPDATE players SET name = ?, handicap = ?, club = ?, default_fee = ? WHERE id = ?",
-        (name, handicap, target_club, new_default_fee, id)
+        "UPDATE players SET name = ?, handicap = ?, club = ?, default_fee = ?, fee_exempt = ? WHERE id = ?",
+        (name, handicap, target_club, new_default_fee, new_fee_exempt, id)
     )
 
     now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')

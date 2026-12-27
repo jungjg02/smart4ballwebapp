@@ -61,6 +61,10 @@ function recalculateCurrentInningRun(player) {
             if (item.type === 'cushion') {
                 continue;
             }
+            if (item.type === 'adjust') {
+                // 점수 보정(취소·정정)은 득점이 아니므로 연속득점에 넣지 않는다.
+                continue;
+            }
             if (item.type === 'cushion_foul') {
                 currentRun = 0;
                 continue;
@@ -79,6 +83,8 @@ function recalculateHighRun(player) {
     for (let item of player.history) {
         if (typeof item === 'object' && item.type === 'turn_end') { currentRun = 0; continue; }
         if (typeof item === 'object' && item.type === 'cushion') continue;
+        // 점수 보정(취소·정정)은 득점이 아니므로 하이런에 넣지 않는다.
+        if (typeof item === 'object' && item.type === 'adjust') continue;
         if (typeof item === 'object' && item.type === 'cushion_foul') { currentRun = 0; continue; }
         let pts = (typeof item === 'object') ? item.val : item;
         if (pts > 0) {

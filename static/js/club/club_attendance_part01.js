@@ -89,7 +89,7 @@ function getClubAttendanceState(clubName) {
             dailyMeetingReviews: {},
             dailySponsorships: {},
             defaultFee: clubObj?.default_fee !== undefined ? Number(clubObj.default_fee) : 10000,
-            memberFees: {}, memberCustomFees: {}, dailyRecords: {}, dailyDetails: {},
+            memberFees: {}, memberCustomFees: {}, memberFeeExemptions: {}, dailyRecords: {}, dailyDetails: {},
             monthlyPlayerCounts: {}, monthlyPlannedCounts: {},
             dailyHeadcount: 0, dailyAttendedCount: 0, dailyPlannedCount: 0,
             dailyFeeTotal: 0, dailyTransferTotal: 0, dailyCashTotal: 0, dailyPaidCount: 0,
@@ -102,8 +102,30 @@ function getClubAttendanceState(clubName) {
     return clubAttendanceStateMap[clubName];
 }
 
+function getMemberFeeExempt(clubName, playerName) {
+    const st = getClubAttendanceState(clubName);
+    if (st.memberFeeExemptions && Object.prototype.hasOwnProperty.call(st.memberFeeExemptions, playerName)) {
+        return Boolean(st.memberFeeExemptions[playerName]);
+    }
+    const pObj = (cachedPlayers || []).find(p => p.club === clubName && p.name === playerName);
+    return Boolean(pObj && Number(pObj.fee_exempt || 0));
+}
+
+function getMemberAttendanceDue(clubName, playerName, info) {
+    // 출석 1건의 미납 부과 금액. 면제 회원은 본인분이 없고 동반자분만
+    // 동호회 기본 회비로 부과되며, 옛 기록의 0원은 동반자분 기본 부과로 본다.
+    const st = getClubAttendanceState(clubName);
+    const plusCnt = Math.max(0, Number(info?.plus_count || 0));
+    const headcount = 1 + plusCnt;
+    const exempt = Boolean(info?.fee_exempt) || getMemberFeeExempt(clubName, playerName);
+    let amt = Number(info?.fee_amount ?? (exempt ? Number(st.defaultFee ?? 10000) * plusCnt : getMemberEffectiveFee(clubName, playerName) * headcount));
+    if (exempt && amt === 0 && plusCnt > 0) amt = Number(st.defaultFee ?? 10000) * plusCnt;
+    return amt;
+}
+
 function getMemberEffectiveFee(clubName, playerName) {
     const st = getClubAttendanceState(clubName);
+    if (getMemberFeeExempt(clubName, playerName)) return 0;
     const pObj = (cachedPlayers || []).find(p => p.club === clubName && p.name === playerName);
     if (pObj) {
         if (st.memberFees?.[playerName] !== undefined && st.memberFees[playerName] !== null) return Number(st.memberFees[playerName]);
@@ -216,6 +238,7 @@ function fetchClubAttendance(clubName, targetDate = null, targetMonth = null, is
                 defaultFee: data.default_fee !== undefined ? Number(data.default_fee) : 10000,
                 memberFees: data.member_fees || {},
                 memberCustomFees: data.member_custom_fees || {},
+                memberFeeExemptions: data.member_fee_exemptions || {},
                 dailyRecords: data.daily_records || {},
                 dailyDetails: data.daily_details || {},
                 monthlyPlayerCounts: data.monthly_player_counts || {},
@@ -242,6 +265,9 @@ function fetchClubAttendance(clubName, targetDate = null, targetMonth = null, is
             (cachedPlayers || []).forEach(p => {
                 if (p.club === clubName && data.member_custom_fees && Object.prototype.hasOwnProperty.call(data.member_custom_fees, p.name)) {
                     p.default_fee = data.member_custom_fees[p.name];
+                }
+                if (p.club === clubName && data.member_fee_exemptions && Object.prototype.hasOwnProperty.call(data.member_fee_exemptions, p.name)) {
+                    p.fee_exempt = data.member_fee_exemptions[p.name] ? 1 : 0;
                 }
             });
             renderClubAttendanceSection(clubName);

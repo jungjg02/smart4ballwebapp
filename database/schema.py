@@ -84,19 +84,28 @@ def create_schema(cursor):
             club TEXT DEFAULT '소속없음',
             is_playing INTEGER DEFAULT 0,
             is_active INTEGER DEFAULT 1,
-            default_fee INTEGER DEFAULT NULL
+            default_fee INTEGER DEFAULT NULL,
+            fee_exempt INTEGER DEFAULT 0
         )
     ''')
     _safe_add_columns(cursor, 'players', [
         ("is_playing", "INTEGER DEFAULT 0"),
         ("is_active", "INTEGER DEFAULT 1"),
         ("default_fee", "INTEGER DEFAULT NULL"),
+        ("fee_exempt", "INTEGER DEFAULT 0"),
         ("country", "TEXT DEFAULT 'KR'"),
         ("flag_emoji", "TEXT DEFAULT ''"),
         ("nickname", "TEXT DEFAULT ''"),
         ("is_temporary", "INTEGER DEFAULT 0"),
         ("is_representative", "INTEGER DEFAULT 0"),
     ])
+    # 회비면제는 금액 0원이 아니라 별도 체크 상태(fee_exempt)로 저장한다.
+    # 기존 개인 회비 0원 회원은 면제 체크로 이관하고 개인 금액은 비운다.
+    # (이후 개인 금액 0 입력은 API에서 면제 체크로 변환되므로 재실행해도 안전하다.)
+    cursor.execute(
+        "UPDATE players SET fee_exempt = 1, default_fee = NULL "
+        "WHERE default_fee IS NOT NULL AND default_fee = 0"
+    )
 
     # 5. 당구대 사용자 ID 테이블
     cursor.execute('''

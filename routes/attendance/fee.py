@@ -40,6 +40,8 @@ from .helpers import (  # noqa: F401
     _get_club_default_fee,
     _get_player_fee,
     _get_club_member_fees_map,
+    _get_player_fee_info,
+    _calc_attendance_fee,
     _find_attendance_row,
 )
 
@@ -79,7 +81,10 @@ def update_club_attendance_fee():
 
     row = _find_attendance_row(conn, club_name, attendance_date, player_name, explicit_pid=explicit_pid)
     resolved_pid = (row['player_id'] if row and row['player_id'] is not None else resolve_player_id(conn, player_name, club_name=club_name, explicit_id=explicit_pid))
-    unit_fee = _get_player_fee(conn, club_name, row['player_name'] if row else player_name, default_fee, player_id=resolved_pid) if is_regular else 0
+    unit_fee, fee_exempt, _custom_fee = (
+        _get_player_fee_info(conn, club_name, row['player_name'] if row else player_name, default_fee, player_id=resolved_pid)
+        if is_regular else (0, False, None)
+    )
 
     if not row:
         default_status = 'planned' if attendance_date > today_str else 'attended'
@@ -132,11 +137,18 @@ def update_club_attendance_fee():
             except (ValueError, TypeError):
                 new_amt = cur_amt if cur_amt > 0 else unit_fee * (1 + new_plus)
         elif plus_changed:
-            prev_headcount = 1 + cur_plus
-            derived_unit = int(round(cur_amt / prev_headcount)) if (cur_amt > 0 and prev_headcount > 0) else unit_fee
-            new_amt = derived_unit * (1 + new_plus)
+            if fee_exempt:
+                # 본인분은 면제, 동반자분만 동호회 기본 회비로 부과
+                new_amt = int(default_fee) * new_plus
+            else:
+                prev_headcount = 1 + cur_plus
+                derived_unit = int(round(cur_amt / prev_headcount)) if (cur_amt > 0 and prev_headcount > 0) else unit_fee
+                new_amt = derived_unit * (1 + new_plus)
         else:
             new_amt = cur_amt if cur_amt >= 0 else unit_fee * (1 + new_plus)
+            if fee_exempt and new_amt == 0 and new_plus > 0:
+                # 옛 계산으로 0원이 남은 동반 기록은 동반자분 기본 부과로 본다
+                new_amt = int(default_fee) * new_plus
 
         if new_paid == 1:
             new_paid_date = (str(req['paid_date']).strip() or today_str) if ('paid_date' in req and req['paid_date'] is not None) else (cur_paid_date or today_str)
@@ -163,6 +175,7 @@ def update_club_attendance_fee():
         "plus_count": new_plus,
         "fee_paid": bool(new_paid),
         "fee_amount": new_amt,
+        "fee_exempt": bool(fee_exempt),
         "payment_method": new_method,
         "paid_date": new_paid_date,
         "bank_name": new_bank,
@@ -214,7 +227,16 @@ def bulk_update_club_attendance_fee():
         for ar in att_rows:
             cur_amt = int(ar['fee_amount'] or 0)
             plus_cnt = max(0, int(ar['plus_count'] or 0))
-            p_default = _get_player_fee(conn, club_name, ar['player_name'], default_fee, player_id=ar['player_id']) * (1 + plus_cnt)
+            _unit, ar_exempt, _custom = _get_player_fee_info(
+                conn, club_name, ar['player_name'], default_fee, player_id=ar['player_id']
+            )
+            if ar_exempt and plus_cnt == 0 and cur_amt == 0:
+                # 면제 회원은 본인분 납부 대상이 아니므로 일괄 납부에서 제외
+                continue
+            p_default = _calc_attendance_fee(
+                conn, club_name, ar['player_name'], default_fee,
+                player_id=ar['player_id'], plus_count=plus_cnt
+            )
             final_amt = cur_amt if cur_amt > 0 else p_default
             final_paid_date = bulk_paid_date or ar['paid_date'] or today_str
             final_bank = bulk_bank_name if bulk_bank_name else (ar['bank_name'] if target_method == 'transfer' else '')
@@ -257,14 +279,7 @@ def update_club_default_fee():
     _ensure_attendance_and_fee_schema(conn)
     conn.execute("UPDATE clubs SET default_fee = ? WHERE name = ?", (default_fee, club_name))
 
-    if attendance_date and _get_meeting_type_for_date(conn, club_name, attendance_date):
-        custom_rows = conn.execute(
-            "SELECT id, name FROM players WHERE club = ? AND default_fee IS NOT NULL",
-            (club_name,)
-        ).fetchall()
-        custom_ids = {int(r['id']) for r in custom_rows}
-        custom_names = {str(r['name']).strip() for r in custom_rows}
-
+    if attendance_date and _get_fee_collect_for_date(conn, club_name, attendance_date):
         att_rows = conn.execute('''
             SELECT id, player_id, player_name, COALESCE(plus_count, 0) AS plus_count
             FROM club_attendance
@@ -272,13 +287,21 @@ def update_club_default_fee():
         ''', (club_name, attendance_date)).fetchall()
 
         for ar in att_rows:
-            is_custom = (ar['player_id'] is not None and int(ar['player_id']) in custom_ids) or (ar['player_name'] in custom_names)
-            if not is_custom:
-                plus_cnt = max(0, int(ar['plus_count'] or 0))
-                conn.execute(
-                    "UPDATE club_attendance SET fee_amount = ? WHERE id = ?",
-                    (default_fee * (1 + plus_cnt), ar['id'])
-                )
+            plus_cnt = max(0, int(ar['plus_count'] or 0))
+            _unit, ar_exempt, ar_custom = _get_player_fee_info(
+                conn, club_name, ar['player_name'], default_fee, player_id=ar['player_id']
+            )
+            if ar_exempt:
+                # 면제는 기본 회비가 바뀌어도 유지, 동반자분만 새 기본 회비로 재계산
+                new_amt = int(default_fee) * plus_cnt
+            elif ar_custom is not None:
+                continue
+            else:
+                new_amt = int(default_fee) * (1 + plus_cnt)
+            conn.execute(
+                "UPDATE club_attendance SET fee_amount = ? WHERE id = ?",
+                (new_amt, ar['id'])
+            )
 
     conn.commit()
     conn.close()
@@ -293,12 +316,22 @@ def update_club_default_fee():
 @club_bp.route('/api/clubs/member_fees', methods=['POST'])
 @club_or_admin_required
 def update_club_member_fees():
-    """동호회 소속 회원들의 개인별 1인 기본 회비를 단건 또는 일괄 저장하는 API"""
+    """동호회 소속 회원들의 개인별 1인 기본 회비와 회비면제 체크를 저장하는 API.
+
+    입력 형식:
+    - fees: {이름: 금액|null} (기존 형식. 금액 0은 면제 체크로 변환)
+    - fees: {이름: {"default_fee": 금액|null, "fee_exempt": true|false}}
+    - exemptions: {이름: true|false}, exemptions_by_id: {회원번호: true|false}
+    - 단건: player_name + default_fee (+ fee_exempt)
+    면제는 금액과 별도 상태로 서버에 저장되어 기기 간 동일하게 표시된다.
+    """
     req = request.get_json(force=True)
     ctx = get_request_auth_context()
     club_name = (req.get('club_name') or '').strip()
     attendance_date = (req.get('attendance_date') or '').strip()
     fees_map = req.get('fees')
+    exemptions_map = req.get('exemptions') if isinstance(req.get('exemptions'), dict) else {}
+    exemptions_by_id = req.get('exemptions_by_id') if isinstance(req.get('exemptions_by_id'), dict) else {}
 
     if not club_name:
         return jsonify({"status": "error", "message": "동호회명이 필요합니다."}), 400
@@ -306,59 +339,127 @@ def update_club_member_fees():
         return jsonify({"status": "error", "message": "본인 소속 동호회 회원의 회비만 설정할 수 있습니다."}), 403
 
     if fees_map is None and req.get('player_name'):
-        fees_map = {req.get('player_name').strip(): req.get('default_fee')}
-
+        single = {"default_fee": req.get('default_fee')}
+        if 'fee_exempt' in req:
+            single["fee_exempt"] = bool(req.get('fee_exempt'))
+        fees_map = {req.get('player_name').strip(): single}
+    if fees_map is None:
+        fees_map = {}
     if not isinstance(fees_map, dict):
         return jsonify({"status": "error", "message": "저장할 회원 회비 데이터가 올바르지 않습니다."}), 400
+    if not fees_map and not exemptions_map and not exemptions_by_id:
+        return jsonify({"status": "error", "message": "저장할 회원 회비 데이터가 올바르지 않습니다."}), 400
 
-    conn = get_db_connection()
-    _ensure_attendance_and_fee_schema(conn)
-    club_default_fee = _get_club_default_fee(conn, club_name)
-    is_regular_date = bool(attendance_date and _get_meeting_type_for_date(conn, club_name, attendance_date))
+    # 이름 기준 통합 입력으로 정규화: {이름: {"fee": 금액|None|미지정, "exempt": bool|None}}
+    entries = {}
 
-    updated_count = 0
+    def _entry(name):
+        return entries.setdefault(name, {"fee": "__unset__", "exempt": None, "player_id": None})
+
     for p_name, raw_val in fees_map.items():
         clean_name = (p_name or '').strip()
         if not clean_name:
             continue
-
-        if raw_val is None or str(raw_val).strip() == '':
-            db_fee = None
-            effective_unit_fee = club_default_fee
+        ent = _entry(clean_name)
+        if isinstance(raw_val, dict):
+            if 'default_fee' in raw_val:
+                ent["fee"] = raw_val.get('default_fee')
+            if 'fee_exempt' in raw_val and raw_val.get('fee_exempt') is not None:
+                ent["exempt"] = bool(raw_val.get('fee_exempt'))
         else:
-            try:
-                db_fee = max(0, int(raw_val))
-                effective_unit_fee = db_fee
-            except (ValueError, TypeError):
-                continue
+            ent["fee"] = raw_val
+    for p_name, raw_exempt in exemptions_map.items():
+        clean_name = (p_name or '').strip()
+        if clean_name:
+            _entry(clean_name)["exempt"] = bool(raw_exempt)
 
-        target_pid = resolve_player_id(conn, clean_name, club_name=club_name, allow_history_lookup=True)
+    conn = get_db_connection()
+    _ensure_attendance_and_fee_schema(conn)
+    club_default_fee = _get_club_default_fee(conn, club_name)
+    is_collect_date = bool(attendance_date and _get_fee_collect_for_date(conn, club_name, attendance_date))
+
+    for raw_pid, raw_exempt in exemptions_by_id.items():
+        try:
+            pid = int(raw_pid)
+        except (TypeError, ValueError):
+            continue
+        prow = conn.execute(
+            "SELECT id, name, club FROM players WHERE id = ?", (pid,)
+        ).fetchone()
+        if not prow:
+            continue
+        if (prow['club'] or '').strip() != club_name and ctx['role'] != 'admin':
+            continue
+        ent = _entry(str(prow['name']).strip())
+        ent["exempt"] = bool(raw_exempt)
+        ent["player_id"] = pid
+
+    updated_count = 0
+    for clean_name, ent in entries.items():
+        target_pid = ent.get("player_id") or resolve_player_id(
+            conn, clean_name, club_name=club_name, allow_history_lookup=True
+        )
+        cur_row = None
         if target_pid is not None:
-            cur = conn.execute(
-                "UPDATE players SET default_fee = ? WHERE id = ? AND club = ?",
-                (db_fee, target_pid, club_name)
-            )
-            if cur.rowcount == 0 and ctx['role'] == 'admin':
-                conn.execute("UPDATE players SET default_fee = ? WHERE id = ?", (db_fee, target_pid))
-        else:
-            cur = conn.execute(
-                "UPDATE players SET default_fee = ? WHERE club = ? AND name = ?",
-                (db_fee, club_name, clean_name)
-            )
-            if cur.rowcount == 0 and ctx['role'] == 'admin':
-                same_name_cnt = conn.execute("SELECT COUNT(*) FROM players WHERE name = ?", (clean_name,)).fetchone()[0]
-                if same_name_cnt == 1:
-                    conn.execute("UPDATE players SET default_fee = ? WHERE name = ?", (db_fee, clean_name))
+            cur_row = conn.execute(
+                "SELECT id, club, default_fee, COALESCE(fee_exempt, 0) AS fee_exempt FROM players WHERE id = ?",
+                (target_pid,)
+            ).fetchone()
+        if cur_row is None:
+            cur_row = conn.execute(
+                "SELECT id, club, default_fee, COALESCE(fee_exempt, 0) AS fee_exempt FROM players WHERE club = ? AND name = ?",
+                (club_name, clean_name)
+            ).fetchone()
+            if cur_row is not None:
+                target_pid = int(cur_row['id'])
+        if cur_row is None:
+            continue
+        if (cur_row['club'] or '').strip() != club_name and ctx['role'] != 'admin':
+            continue
 
+        db_fee = cur_row['default_fee']
+        db_fee = int(db_fee) if db_fee is not None else None
+        exempt = bool(int(cur_row['fee_exempt'] or 0))
+
+        if ent["fee"] != "__unset__":
+            raw_val = ent["fee"]
+            if raw_val is None or str(raw_val).strip() == '':
+                db_fee = None
+            else:
+                try:
+                    parsed_fee = max(0, int(raw_val))
+                except (ValueError, TypeError):
+                    continue
+                if parsed_fee == 0 and ent["exempt"] is None:
+                    # 기존 0원 입력은 금액이 아니라 면제 체크로 이관
+                    exempt = True
+                    db_fee = None
+                else:
+                    db_fee = parsed_fee
+        if ent["exempt"] is not None:
+            exempt = bool(ent["exempt"])
+            if exempt and db_fee == 0:
+                db_fee = None
+
+        conn.execute(
+            "UPDATE players SET default_fee = ?, fee_exempt = ? WHERE id = ?",
+            (db_fee, 1 if exempt else 0, int(cur_row['id']))
+        )
         updated_count += 1
 
-        if is_regular_date:
-            att_row = _find_attendance_row(conn, club_name, attendance_date, clean_name, explicit_pid=target_pid)
-            if att_row:
+        if is_collect_date:
+            att_row = _find_attendance_row(conn, club_name, attendance_date, clean_name, explicit_pid=int(cur_row['id']))
+            if att_row and not att_row['fee_paid']:
                 plus_cnt = max(0, int(att_row['plus_count'] or 0))
+                if exempt:
+                    new_amt = int(club_default_fee) * plus_cnt
+                elif db_fee is not None:
+                    new_amt = int(db_fee) * (1 + plus_cnt)
+                else:
+                    new_amt = int(club_default_fee) * (1 + plus_cnt)
                 conn.execute(
                     "UPDATE club_attendance SET fee_amount = ? WHERE id = ?",
-                    (effective_unit_fee * (1 + plus_cnt), att_row['id'])
+                    (new_amt, att_row['id'])
                 )
 
     conn.commit()

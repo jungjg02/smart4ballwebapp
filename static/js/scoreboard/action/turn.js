@@ -33,6 +33,9 @@ function _hasPlayerActedInCurrentTurn(player) {
 // 경기 시작 직후(1이닝 최초 공격 전) 아직 아무도 득점·파울·턴 교대를 수행하지 않은 상태인지 판별
 function isOpeningTurnUnplayed() {
     if (!sbState || !Array.isArray(sbState.players) || sbState.players.length === 0) return false;
+    // [▶ 시작] 버튼으로 시작한 경기는 흰공이 이미 터치된 상태로 본다.
+    // 초구 무득점 시 노란공을 바로 터치해 턴을 넘길 수 있어야 한다.
+    if (sbState.openingTouchDone) return false;
     if ((parseInt(sbState.inning, 10) || 1) !== 1) return false;
     if (Array.isArray(sbState.inningHistoryStack) && sbState.inningHistoryStack.length > 0) return false;
     return sbState.players.every(p =>

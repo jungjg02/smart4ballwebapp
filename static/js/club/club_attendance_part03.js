@@ -84,10 +84,11 @@ function renderClubAttendanceSection(clubName) {
         else { attendedCnt++; if (isToday) isBusyNow ? playingCnt++ : waitingCnt++; }
         const headcnt = 1 + Math.max(0, Number(info.plus_count || 0));
         totalHeadcount += headcnt;
-        const amt = feeCollectDay ? Number(info.fee_amount ?? effFee * headcnt) : 0;
+        const amt = feeCollectDay ? getMemberAttendanceDue(clubName, curName, info) : 0;
         if (effectiveFeeOn) {
             if (info.fee_paid) { paidList.push(p); paidSum += amt; info.payment_method === 'transfer' ? (transferSum += amt) : (info.payment_method === 'sponsor' ? (sponsorSum += amt) : (cashSum += amt)); }
-            else { unpaidList.push(p); unpaidSum += amt; }
+            else if (amt > 0) { unpaidList.push(p); unpaidSum += amt; }
+            // 면제 회원 본인분(부과 0원)은 납부도 미납도 아니다
         }
     });
 
@@ -114,7 +115,9 @@ function renderClubAttendanceSection(clubName) {
                 else if (isPlanned) { bg = '#231736'; border = '#a855f7'; statusTag = '<span class="att-badge" style="background:#a855f7; color:#fff;">📅 예정</span>'; }
                 else { bg = '#162738'; border = '#38bdf8'; statusTag = `<span class="att-badge" style="background:${isToday ? '#38bdf8' : '#0ea5e9'}; color:${isToday ? '#000' : '#fff'};">${isToday ? '출석·대기' : '출석완료'}</span>`; }
             }
-            const feeTag = (effectiveFeeOn && isChecked) ? (!info.fee_paid ? '<span class="att-badge" style="background:rgba(255,82,82,0.18); color:#ff8a80; border:1px solid #ff5252;">미납</span>'
+            const chipExempt = getMemberFeeExempt(clubName, p.name);
+            const chipDue = getMemberAttendanceDue(clubName, p.name, info);
+            const feeTag = (effectiveFeeOn && isChecked) ? (!info.fee_paid ? (chipDue > 0 ? '<span class="att-badge" style="background:rgba(255,82,82,0.18); color:#ff8a80; border:1px solid #ff5252;">미납</span>' : '<span class="att-badge" style="background:rgba(56,189,248,0.18); color:#38bdf8; border:1px solid #38bdf8;">면제</span>')
                 : (info.payment_method === 'transfer' ? `<span class="att-badge" style="background:rgba(56,189,248,0.22); color:#38bdf8; border:1px solid #38bdf8;">이체${info.bank_name ? `(${info.bank_name.replace('은행', '')})` : ''}</span>`
                 : (info.payment_method === 'sponsor' ? '<span class="att-badge" style="background:rgba(251,191,36,0.2); color:#fde047; border:1px solid #f59e0b;">🎁물품후원</span>'
                 : '<span class="att-badge" style="background:rgba(0,230,118,0.2); color:#00e676; border:1px solid #00e676;">현금</span>'))) : '';
@@ -132,7 +135,7 @@ function renderClubAttendanceSection(clubName) {
                         ${isChecked && plusCnt > 0 ? `<span class="att-badge" style="background:#312e81; color:#c7d2fe; border:1px solid #6366f1;">+${plusCnt}</span>` : ''}
                     </div>
                     <div style="display:flex; align-items:center; gap:3px; flex-shrink:0;">
-                        ${effectiveFeeOn && customFee !== null ? `<span style="font-size:0.68em; color:${Number(customFee) === 0 ? '#38bdf8' : '#ffeb3b'};">${Number(customFee) === 0 ? '면제' : (Number(customFee) % 10000 === 0 ? `${Number(customFee) / 10000}만` : `${(Number(customFee) / 1000).toFixed(0)}천`)}</span>` : ''}
+                        ${effectiveFeeOn && chipExempt ? '<span style="font-size:0.68em; color:#38bdf8;">면제</span>' : (effectiveFeeOn && customFee !== null ? `<span style="font-size:0.68em; color:#ffeb3b;">${Number(customFee) % 10000 === 0 ? `${Number(customFee) / 10000}만` : `${(Number(customFee) / 1000).toFixed(0)}천`}</span>` : '')}
                         ${attOn ? `<span style="font-size:0.71em; color:#94a3b8;">월${st.monthlyPlayerCounts[p.name] || 0}회</span>` : ''}
                         ${feeTag}${statusTag}
                     </div>
@@ -173,7 +176,8 @@ function renderClubAttendanceSection(clubName) {
                 const isBusy = isToday && attOn && !isPlanned && Boolean(p.is_playing || activeNames.has(p.name) || activeNames.has(curName) || (p.id != null && activePids.has(Number(p.id))));
                 const plusCnt = Math.max(0, Number(info.plus_count || 0)), headcount = 1 + plusCnt;
                 const isPaid = Boolean(info.fee_paid), isTransfer = isPaid && info.payment_method === 'transfer', isSponsor = isPaid && info.payment_method === 'sponsor', isCash = isPaid && info.payment_method !== 'transfer' && info.payment_method !== 'sponsor';
-                const feeAmt = Number(info.fee_amount ?? effFee * headcount), feeInputId = `feeAmtInput_${clubId}_${activeTab}_${idx}`;
+                const rowExempt = Boolean(info.fee_exempt) || getMemberFeeExempt(clubName, curName);
+                const feeAmt = getMemberAttendanceDue(clubName, curName, info), feeInputId = `feeAmtInput_${clubId}_${activeTab}_${idx}`;
 
                 const monthCnt = st.monthlyPlayerCounts[curName] ?? st.monthlyPlayerCounts[p.name] ?? 0;
                 const dayPlayedCnt = (p.id != null && playedCountByPid[Number(p.id)] !== undefined)
@@ -199,7 +203,7 @@ function renderClubAttendanceSection(clubName) {
                             </select>
                             <small style="color:#94a3b8;">(${p.handicap})</small>
                             ${p.isExternal ? `<span class="att-badge" style="background:rgba(168,85,247,0.22); color:#d8b4fe; border:1px solid #a855f7;">외부·${escapeHtmlAttr(p.club || '소속없음')}</span>` : ''}
-                            ${effectiveFeeOn && !p.isExternal && customFee !== null ? `<span style="font-size:0.73em; color:${Number(customFee) === 0 ? '#38bdf8' : '#ffeb3b'};">[개인1인:${formatWon(customFee)}]</span>` : ''}
+                            ${effectiveFeeOn && rowExempt ? '<span class="att-badge" style="background:rgba(56,189,248,0.18); color:#38bdf8; border:1px solid #38bdf8;">회비면제</span>' : (effectiveFeeOn && !p.isExternal && customFee !== null ? `<span style="font-size:0.73em; color:#ffeb3b;">[개인1인:${formatWon(customFee)}]</span>` : '')}
                             ${detailBadge}
                             ${attOn ? `<span style="color:#64748b; font-size:0.75em;">· 당일 ${dayPlayedCnt}게임 · 월${monthCnt}회</span>` : ''}
                         </div>
@@ -211,11 +215,11 @@ function renderClubAttendanceSection(clubName) {
                                            style="width:66px; background:transparent; border:none; color:${isPaid ? (isTransfer ? '#38bdf8' : '#00e676') : '#ffeb3b'}; font-weight:bold; font-size:0.84em; text-align:right; padding:2px;">
                                     <span style="font-size:0.78em; color:#888;">원</span>
                                 </div>
-                                ${!p.isExternal ? `<button type="button" onclick="saveMemberDefaultFeeFromRow('${safeClubJs}', '${escapeJsStr(p.name)}', '${feeInputId}', '${escapeJsStr(curName)}')" class="att-btn-sm" style="background:#1e293b; color:#cbd5e1; border:1px solid #334155; font-size:0.72em;">💾기본</button>` : ''}
+                                ${!p.isExternal && !rowExempt ? `<button type="button" onclick="saveMemberDefaultFeeFromRow('${safeClubJs}', '${escapeJsStr(p.name)}', '${feeInputId}', '${escapeJsStr(curName)}')" class="att-btn-sm" style="background:#1e293b; color:#cbd5e1; border:1px solid #334155; font-size:0.72em;">💾기본</button>` : ''}
                                 <button type="button" onclick="openPaymentDetailModal('${safeClubJs}', '${escapeJsStr(p.name)}', 'transfer', '${feeInputId}')" class="att-btn-sm" style="${isTransfer ? 'background:#0284c7; color:#fff; border:1px solid #38bdf8;' : 'background:#161b22; color:#7dd3fc; border:1px solid #2d3748; opacity:0.78;'}">🏦이체</button>
                                 <button type="button" onclick="openPaymentDetailModal('${safeClubJs}', '${escapeJsStr(p.name)}', 'cash', '${feeInputId}')" class="att-btn-sm" style="${isCash ? 'background:#00e676; color:#000; border:1px solid #00e676;' : 'background:#161b22; color:#86efac; border:1px solid #2d3748; opacity:0.78;'}">💵현금</button>
                                 <button type="button" onclick="openPaymentDetailModal('${safeClubJs}', '${escapeJsStr(p.name)}', 'sponsor', '${feeInputId}')" class="att-btn-sm" style="${isSponsor ? 'background:#f59e0b; color:#000; border:1px solid #fbbf24;' : 'background:#161b22; color:#fde047; border:1px solid #2d3748; opacity:0.78;'}">🎁물품후원</button>
-                                ${!isPaid ? '<span style="color:#ff8a80; font-size:0.74em; font-weight:bold;">미납</span>' : ''}
+                                ${!isPaid && feeAmt > 0 ? '<span style="color:#ff8a80; font-size:0.74em; font-weight:bold;">미납</span>' : ''}
                             ` : ''}
                             ${p.isExternal ? `<button type="button" onclick="toggleClubAttendance('${safeClubJs}', '${escapeJsStr(p.name)}', ${pidArg})" class="att-btn-sm" style="background:#451a1a; color:#fca5a5; border:1px solid #7f1d1d;">✕</button>` : ''}
                         </div>
@@ -375,7 +379,7 @@ function renderClubAttendanceSection(clubName) {
 Object.assign(window, {
     isThirdSaturdayOfMonth, isThirdWeekOfMonth: isThirdSaturdayOfMonth,
     getDateRegularMeetingFlag, getDateMeetingNote,
-    getClubAttendanceState, getMemberEffectiveFee, getMemberCustomFee, getClubAttendanceSet,
+    getClubAttendanceState, getMemberEffectiveFee, getMemberCustomFee, getMemberFeeExempt, getMemberAttendanceDue, getClubAttendanceSet,
     postAttendanceAction, fetchClubAttendance, toggleClubMeetingType,
     saveClubMeetingNote, clearClubMeetingNote,
     setAttendanceFeeTab, selectAttendanceDate,

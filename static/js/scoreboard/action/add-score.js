@@ -225,6 +225,8 @@ function _revertSinglePlayerLastShot(cur) {
             const restorePlayer = (typeof lastAction.deductedFrom === 'number' && sbState.players[lastAction.deductedFrom])
                 ? sbState.players[lastAction.deductedFrom] : cur;
             restorePlayer.cushionsMade = (restorePlayer.cushionsMade || 0) + 1;
+        } else if (lastAction.type === 'adjust') {
+            cur.score -= (Number(lastAction.val) || 0);
         } else if (lastAction.type === 'foul') {
             let deltaVal = (lastAction.val !== undefined) ? lastAction.val : -1;
             cur.score -= deltaVal;
@@ -283,7 +285,26 @@ function undoScore() {
         }
     }
 
-    if (!cur || !cur.history || !cur.history.length) return;
+    // 오입력 후 턴이 이미 넘어간 경우: 현재 선수가 아직 아무것도 하지 않았으면
+    // 턴교체 스냅샷을 되돌려 직전 선수의 마지막 득점까지 한 번에 취소한다.
+    // (턴취소 후 점수취소를 또 눌러야 하이런이 내려가던 문제 방지)
+    while (cur && !_hasPlayerActedInCurrentTurn(cur)
+        && sbState.inningHistoryStack && sbState.inningHistoryStack.length > 0) {
+        const topSnap = sbState.inningHistoryStack[sbState.inningHistoryStack.length - 1];
+        if (!topSnap || topSnap.isRankConfirmSnapshot) break;
+        const restored = sbState.inningHistoryStack.pop();
+        sbState.turn = restored.turn;
+        sbState.inning = restored.inning;
+        sbState.players = restored.players;
+        sbState.matchFinished = false;
+        sbState.limitReached = false;
+        cur = sbState.players[sbState.turn - 1];
+    }
+
+    if (!cur || !cur.history || !cur.history.length) {
+        if (typeof updateScoreboardUI === 'function') updateScoreboardUI();
+        return;
+    }
 
     let lastItem = cur.history[cur.history.length - 1];
     if (typeof lastItem === 'object' && lastItem !== null && lastItem.type === 'turn_end') {

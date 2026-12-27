@@ -40,6 +40,8 @@ from .helpers import (  # noqa: F401
     _get_club_default_fee,
     _get_player_fee,
     _get_club_member_fees_map,
+    _get_club_member_exemptions_map,
+    _calc_attendance_fee,
     _find_attendance_row,
     _save_receipt_file,
     _remove_receipt_file,
@@ -89,6 +91,11 @@ def get_club_attendance(club_name):
         _get_club_member_fees_map(conn, club_name, default_fee)
         if is_manager_view
         else ({}, {})
+    )
+    member_fee_exemptions = (
+        _get_club_member_exemptions_map(conn, club_name)
+        if is_manager_view
+        else {}
     )
 
     # 현재 등록 선수 고유번호 -> 현재 이름·소속 매핑
@@ -207,7 +214,16 @@ def get_club_attendance(club_name):
             else:
                 member_fees.setdefault(p_name, default_fee)
                 member_custom_fees.setdefault(p_name, None)
+            fee_exempt = bool(member_fee_exemptions.get(cur_name, member_fee_exemptions.get(p_name, False)))
+            if cur_name in member_fee_exemptions:
+                member_fee_exemptions.setdefault(p_name, member_fee_exemptions[cur_name])
+            # 과거 기록: 면제 회원은 본인분이 미납이 아니며, 동반자분은
+            # 동호회 기본 회비로 부과되는 것이 기본값이다. 옛 계산으로
+            # 금액이 0원으로 남은 동반 기록은 동반자분만 미납 금액으로 본다.
+            if fee_exempt and not paid and amt == 0 and plus_cnt > 0:
+                amt = int(default_fee) * plus_cnt
         else:
+            fee_exempt = False
             paid = False
             amt = 0
             method = ''
@@ -222,6 +238,7 @@ def get_club_attendance(club_name):
             "plus_count": plus_cnt,
             "fee_paid": paid,
             "fee_amount": amt,
+            "fee_exempt": fee_exempt,
             "payment_method": method,
             "paid_date": paid_dt,
             "bank_name": bank_nm,
@@ -329,6 +346,7 @@ def get_club_attendance(club_name):
         "default_fee": default_fee if is_manager_view else 0,
         "member_fees": member_fees if is_manager_view else {},
         "member_custom_fees": member_custom_fees if is_manager_view else {},
+        "member_fee_exemptions": member_fee_exemptions if is_manager_view else {},
         "month": target_month,
         "date": target_date,
         "attendees": attendees,
@@ -469,7 +487,7 @@ def toggle_club_meeting_type():
         for ar in att_rows:
             if not ar['fee_paid']:
                 plus_cnt = max(0, int(ar['plus_count'] or 0))
-                p_fee = _get_player_fee(conn, club_name, ar['player_name'], default_fee, player_id=ar['player_id']) * (1 + plus_cnt)
+                p_fee = _calc_attendance_fee(conn, club_name, ar['player_name'], default_fee, player_id=ar['player_id'], plus_count=plus_cnt)
                 conn.execute("UPDATE club_attendance SET fee_amount = ? WHERE id = ?", (p_fee, ar['id']))
 
     conn.commit()
@@ -526,7 +544,7 @@ def toggle_club_fee_collect():
         for ar in att_rows:
             if not ar['fee_paid']:
                 plus_cnt = max(0, int(ar['plus_count'] or 0))
-                p_fee = _get_player_fee(conn, club_name, ar['player_name'], default_fee, player_id=ar['player_id']) * (1 + plus_cnt)
+                p_fee = _calc_attendance_fee(conn, club_name, ar['player_name'], default_fee, player_id=ar['player_id'], plus_count=plus_cnt)
                 conn.execute("UPDATE club_attendance SET fee_amount = ? WHERE id = ?", (p_fee, ar['id']))
 
     conn.commit()
