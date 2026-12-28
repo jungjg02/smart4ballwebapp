@@ -21,9 +21,13 @@
   td.v{text-align:right;font-weight:bold;color:#ffdf33}
   .note{color:#aaa;font-size:.88em}
   a{color:#38bdf8}
+  a.home-btn{display:inline-block;background:#37474f;color:#fff;text-decoration:none;font-weight:bold;
+    padding:9px 16px;border-radius:8px;margin-bottom:12px}
+  a.home-btn:hover,a.home-btn:focus{background:#455a64;outline:2px solid #00e676}
 </style>
 </head>
 <body>
+<a class="home-btn" href="/">🏠 홈으로</a>
 <h1>🏆 명예의 전당 · {{ club_name }}</h1>
 <div class="tabs" id="tabs">
   <button data-period="day">오늘</button>
