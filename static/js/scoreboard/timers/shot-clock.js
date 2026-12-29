@@ -83,7 +83,8 @@ function getEffectiveShotClockLimit() {
 
 function updateShotClockExtensionButtonUI() {
     const extBtn = document.getElementById('btnShotClockExtend');
-    if (!extBtn) return;
+    const corrBtn = document.getElementById('btnShotClockExtendCorrect');
+    if (!extBtn && !corrBtn) return;
 
     const customCfg = (typeof getActiveCustomRuleConfig === 'function')
         ? getActiveCustomRuleConfig()
@@ -102,12 +103,92 @@ function updateShotClockExtensionButtonUI() {
 
     const shotClockOn = (typeof getEffectiveShotClockLimit === 'function') ? getEffectiveShotClockLimit() > 0 : true;
     if (extSettings.enabled && shotClockOn && curPlayer && !(curPlayer.rank > 0)) {
-        extBtn.style.display = 'inline-block';
-        extBtn.innerText = `+연장 ${'●'.repeat(remExt)}${'○'.repeat(maxExt - remExt)}`;
-        extBtn.disabled = (remExt <= 0);
-        extBtn.style.opacity = (remExt > 0) ? '1' : '0.45';
+        if (extBtn) {
+            extBtn.style.display = 'inline-block';
+            extBtn.innerText = `+연장 ${'●'.repeat(remExt)}${'○'.repeat(maxExt - remExt)}`;
+            extBtn.disabled = (remExt <= 0);
+            extBtn.style.opacity = (remExt > 0) ? '1' : '0.45';
+        }
+        if (corrBtn) {
+            // 연장 횟수 정정: 이미 쓴 횟수가 있을 때만 활성화 (2026-12-29)
+            corrBtn.style.display = 'inline-block';
+            corrBtn.disabled = (remExt >= maxExt);
+            corrBtn.style.opacity = (remExt < maxExt) ? '1' : '0.45';
+        }
     } else {
-        extBtn.style.display = 'none';
+        if (extBtn) extBtn.style.display = 'none';
+        if (corrBtn) corrBtn.style.display = 'none';
+    }
+}
+
+// 연장 횟수 정정: 실수로 누른 연장의 횟수를 하나 되돌리고, 그 연장으로 추가됐던 시간만큼 남은 샷클락에서 차감한다 (0 아래로는 내려가지 않음, 2026-12-29)
+function correctShotClockExtension() {
+    if (typeof getEffectiveShotClockLimit === 'function' && getEffectiveShotClockLimit() <= 0) return;
+    if (typeof isGamePaused !== 'undefined' && isGamePaused) {
+        if (typeof showInlineScoreboardNotice === 'function') {
+            showInlineScoreboardNotice('⚠️ 일시정지 중에는 연장 횟수를 정정할 수 없습니다.', 2000);
+        }
+        return;
+    }
+    if (typeof ensureMatchStarted === 'function' && !ensureMatchStarted()) return;
+    if (typeof sbState !== 'undefined' && sbState && sbState.matchFinished) return;
+
+    const curPlayer = (typeof sbState !== 'undefined' && sbState && Array.isArray(sbState.players))
+        ? sbState.players[sbState.turn - 1]
+        : null;
+    if (!curPlayer || curPlayer.rank > 0) return;
+
+    const customCfg = (typeof getActiveCustomRuleConfig === 'function')
+        ? getActiveCustomRuleConfig()
+        : ((typeof sbState !== 'undefined' && sbState) ? sbState.customRuleConfig : null);
+    const extSettings = (typeof normalizeShotClockExtensionConfig === 'function')
+        ? normalizeShotClockExtensionConfig(customCfg)
+        : { enabled: !customCfg || customCfg.shot_clock_ext_enabled !== false, count: 2 };
+    if (!extSettings.enabled) return;
+
+    const remExt = parseInt(curPlayer.timeExtensionsRemaining, 10) || 0;
+    if (remExt >= extSettings.count) {
+        if (typeof showInlineScoreboardNotice === 'function') {
+            showInlineScoreboardNotice('⚠️ 정정할 연장 사용 기록이 없습니다.', 2000);
+        }
+        return;
+    }
+
+    curPlayer.timeExtensionsRemaining = remExt + 1;
+
+    // 그 연장으로 추가됐던 시간만큼 차감 (연장 사용 시 선수별 스택에 기록, 없으면 현재 제한시간 기준)
+    const addedStack = Array.isArray(curPlayer.timeExtensionAddedStack) ? curPlayer.timeExtensionAddedStack : [];
+    let deductSec = parseInt(addedStack.pop(), 10);
+    if (!deductSec || deductSec <= 0) deductSec = getEffectiveShotClockLimit();
+    curPlayer.timeExtensionAddedStack = addedStack;
+    const beforeSec = Math.max(0, parseInt(currentShotClock, 10) || 0);
+    currentShotClock = Math.max(0, beforeSec - deductSec);
+    const actualDeductSec = beforeSec - currentShotClock;
+    shotClockRingTotal = Math.max(getEffectiveShotClockLimit() || 0, currentShotClock);
+    shotClockWarned10 = currentShotClock <= 10;
+    shotClockWarned5 = currentShotClock <= 5;
+    shotClockExpiredWarned = currentShotClock <= 0;
+
+    const display = document.getElementById('shotClockDisplay');
+    if (display) {
+        display.innerText = `${currentShotClock}초`;
+        display.style.color = currentShotClock <= 10 ? '#f44336' : 'var(--accent)';
+    }
+    updateShotClockRing(false);
+    if (currentShotClock <= 0) {
+        // 차감으로 0초가 되면 만료 상태로 타이머 정지 (정정 동작이라 만료 음성은 내지 않음)
+        stopShotClock();
+    } else if (!shotClockInterval && !isGamePaused && !window.isSimulationMode) {
+        startShotClockCountdown(customCfg);
+    }
+
+    updateShotClockExtensionButtonUI();
+    if (typeof recordAction === 'function') {
+        recordAction(`${curPlayer.name} 제한시간 연장 횟수 정정 (-${actualDeductSec}초, 잔여 ${curPlayer.timeExtensionsRemaining}회)`);
+    }
+    if (typeof saveSession === 'function') saveSession();
+    if (typeof showInlineScoreboardNotice === 'function') {
+        showInlineScoreboardNotice(`↩ ${curPlayer.name} 연장 횟수 정정 (-${actualDeductSec}초, 잔여 ${curPlayer.timeExtensionsRemaining}회)`, 2000);
     }
 }
 
@@ -235,6 +316,8 @@ function extendShotClock() {
     const addSec = getEffectiveShotClockLimit();
     if (!addSec || addSec <= 0) return;
     curPlayer.timeExtensionsRemaining = remExt - 1;
+    if (!Array.isArray(curPlayer.timeExtensionAddedStack)) curPlayer.timeExtensionAddedStack = [];
+    curPlayer.timeExtensionAddedStack.push(addSec);
     currentShotClock = (parseInt(currentShotClock, 10) || 0) + addSec;
     shotClockRingTotal = Math.max(shotClockRingTotal || 0, currentShotClock);
     shotClockWarned10 = false;
@@ -346,6 +429,7 @@ window.getEffectiveShotClockLimit = getEffectiveShotClockLimit;
 window.updateShotClockRing = updateShotClockRing;
 window.updateShotClockExtensionButtonUI = updateShotClockExtensionButtonUI;
 window.extendShotClock = extendShotClock;
+window.correctShotClockExtension = correctShotClockExtension;
 window.stopShotClock = stopShotClock;
 window.resetShotClock = resetShotClock;
 window.changeSbTimer = changeSbTimer;
