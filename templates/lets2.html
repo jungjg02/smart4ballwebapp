@@ -44,6 +44,7 @@
   <p class="note">이미지가 있으면 이미지를, 없으면 이니셜 배지를 점수판·TV·방송 오버레이에 표시합니다.</p>
   <label class="chk"><input type="checkbox" id="showFlag" checked onchange="saveDisplayFlags()"> 태극기 표시</label>
   <label class="chk"><input type="checkbox" id="showMark" checked onchange="saveDisplayFlags()"> 동호회 마크 표시</label>
+  <label class="chk"><input type="checkbox" id="showMuniFlag" checked onchange="saveDisplayFlags()"> 지자체 깃발 표시</label>
   <p class="note">서버에 저장돼 TV·폰 등 모든 기기에 같이 적용됩니다.</p>
 </div>
 
@@ -104,7 +105,7 @@
 </div>
 
 <script>
-let PLAYERS=[], COUNTRIES=[], MARK={};
+let PLAYERS=[];let MUNIS=[], COUNTRIES=[], MARK={};
 function esc(s){return String(s==null?'':s).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function authHeaders(){
   const h={'Content-Type':'application/json'};
@@ -131,7 +132,8 @@ window.lets2Chosung=chosung; window.lets2MatchSearch=matchSearch;
 async function loadClubs(){
   const sel=document.getElementById('clubSel');
   try{const d=await api('/api/clubs');const clubs=Array.isArray(d)?d:(d.clubs||[]);
-    sel.innerHTML=clubs.map(c=>`<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');}catch(e){}
+    sel.innerHTML=clubs.map(c=>`<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('')
+      +'<option value="소속없음">소속없음</option>';}catch(e){}
   const saved=localStorage.getItem('extras_club');
   if(saved&&[...sel.options].some(o=>o.value===saved))sel.value=saved;
   sel.addEventListener('change',()=>{localStorage.setItem('extras_club',club());loadAll();});
@@ -147,32 +149,40 @@ async function loadRecent(){
 }
 async function loadProfiles(){
   const d=await api('/api/lets2/profiles/'+encodeURIComponent(club()));
-  PLAYERS=d.players;COUNTRIES=d.countries;MARK=d.club_mark||{};
+  PLAYERS=d.players;COUNTRIES=d.countries;MARK=d.club_mark||{};MUNIS=d.municipalities||[];
   document.getElementById('markText').value=MARK.mark_text||'';
   document.getElementById('showFlag').checked=MARK.show_flag!==false;
   document.getElementById('showMark').checked=MARK.show_mark!==false;
+  document.getElementById('showMuniFlag').checked=MARK.show_muni_flag!==false;
+  const noClub=club()==='소속없음';
+  ['markText','markFile','showFlag','showMark','showMuniFlag'].forEach(id=>{document.getElementById(id).disabled=noClub;});
   renderMark();renderPlayers();
 }
 function renderMark(){
   document.getElementById('markPreview').innerHTML=MARK.mark_image?
     `<img src="${MARK.mark_image}" alt="마크" style="height:48px;border-radius:8px">`:
-    `<span style="background:#14532d;color:#fff;padding:6px 14px;border-radius:999px;font-weight:900">${esc(MARK.mark_text||club().slice(0,2))}</span>`;
+    (club()==='소속없음'
+      ? '<span class="note">소속없음 선수 그룹입니다. 동호회 마크·표시 토글은 경기 동호회 설정을 따르고, 아래에서 선수별 국기·지자체를 정할 수 있습니다. 따로 고르지 않은 소속없음 선수는 국기·지자체 모두 소속없음 배지가 기본 표시됩니다.</span>'
+      : `<span style="background:#14532d;color:#fff;padding:6px 14px;border-radius:999px;font-weight:900">${esc(MARK.mark_text||club().slice(0,2))}</span>`);
 }
+function muniLabel(m){return m.code==='none'?'소속없음':(m.region+' '+m.name);}
 function renderPlayers(){
   const q=document.getElementById('playerSearch').value;
   const rows=PLAYERS.filter(p=>matchSearch(p.name,q)).map(p=>`<tr>
-    <td>${p.is_representative?'⭐ ':''}<img src="${esc(p.flag_url||'')}" alt="" style="height:1em;vertical-align:middle;border-radius:2px;"> ${esc(p.name)} (${p.handicap})</td>
-    <td><select id="ct_${p.id}">${COUNTRIES.map(c=>`<option value="${c.code}" ${c.code===p.country?'selected':''}>${c.flag} ${c.code}</option>`).join('')}</select></td>
+    <td>${p.is_representative?'⭐ ':''}<img src="${esc(p.flag_url||'')}" alt="${p.country==='NONE'?'소속없음':''}" style="height:${p.country==='NONE'?'1.4em':'1em'};vertical-align:middle;border-radius:2px;"> ${esc(p.name)} (${p.handicap})</td>
+    <td><select id="ct_${p.id}">${COUNTRIES.map(c=>`<option value="${c.code}" ${c.code===p.country?'selected':''}>${c.code==='NONE'?'소속없음':(c.flag+' '+(c.name||c.code))}</option>`).join('')}</select></td>
+    <td>${p.muni_flag_url?`<img src="${esc(p.muni_flag_url)}" alt="" style="height:1.4em;vertical-align:middle;border-radius:2px;">`:''}<input type="text" id="muni_${p.id}" list="muniList" size="14" placeholder="지자체 검색(비우면 소속없음 표시)" value="${esc(p.municipality==='none'?'소속없음':(p.municipality?(p.municipality_region+' '+p.municipality_name):''))}"></td>
     <td><input type="text" id="nick_${p.id}" value="${esc(p.nickname)}" size="10" placeholder="닉네임"></td>
     <td><label class="chk"><input type="checkbox" id="temp_${p.id}" ${p.is_temporary?'checked':''}> 임시</label>
         <label class="chk"><input type="checkbox" id="rep_${p.id}" ${p.is_representative?'checked':''}> 대표</label></td>
     <td><button type="button" onclick="savePlayer(${p.id})">저장</button></td></tr>`).join('');
   document.getElementById('playerTable').innerHTML=
-    `<table><tr><th>선수</th><th>국가</th><th>닉네임</th><th>구분</th><th></th></tr>${rows||'<tr><td colspan="5">선수 없음</td></tr>'}</table>`;
+    `<datalist id="muniList">${MUNIS.map(m=>`<option value="${esc(muniLabel(m))}">${esc(m.level)}</option>`).join('')}</datalist><table><tr><th>선수</th><th>국가</th><th>지자체</th><th>닉네임</th><th>구분</th><th></th></tr>${rows||'<tr><td colspan="6">선수 없음</td></tr>'}</table>`;
 }
 async function savePlayer(id){
   try{await api('/api/lets2/player-profile',{method:'POST',body:JSON.stringify({
     club_name:club(),player_id:id,country:document.getElementById('ct_'+id).value,
+    municipality:(MUNIS.find(m=>muniLabel(m)===document.getElementById('muni_'+id).value.trim())||{}).code||'',
     nickname:document.getElementById('nick_'+id).value,
     is_temporary:document.getElementById('temp_'+id).checked,
     is_representative:document.getElementById('rep_'+id).checked})});
@@ -194,7 +204,8 @@ async function saveMark(){
 async function saveDisplayFlags(){
   try{await api('/api/lets2/display-flags',{method:'POST',body:JSON.stringify({
     club_name:club(),show_flag:document.getElementById('showFlag').checked,
-    show_mark:document.getElementById('showMark').checked})});
+    show_mark:document.getElementById('showMark').checked,
+    show_muni_flag:document.getElementById('showMuniFlag').checked})});
   }catch(e){alert(e.message);loadProfiles();}
 }
 const TOGGLES=[['avg','에버'],['hr','하이런'],['target','목표/핸디'],['inning','이닝'],['rate','득점율'],['remaining','잔여점수'],['shotclock','샷클락']];

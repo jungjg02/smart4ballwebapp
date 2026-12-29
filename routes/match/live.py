@@ -246,7 +246,8 @@ def get_live_tables(club_name):
         profiles, mark, live_meta_for = {}, {}, None
         empty_player_mark = lambda host=None: {"mark_text": "", "mark_image": "",
             "show_flag": (host or {}).get("show_flag", True) is not False,
-            "show_mark": (host or {}).get("show_mark", True) is not False}
+            "show_mark": (host or {}).get("show_mark", True) is not False,
+            "show_muni_flag": (host or {}).get("show_muni_flag", True) is not False}
     tables = conn.execute('''
         SELECT * FROM club_live_tables
         WHERE TRIM(club_name) = ? AND status = 'playing'
@@ -261,11 +262,14 @@ def get_live_tables(club_name):
         for i in (1, 2, 3, 4):
             prof = profiles.get((d.get(f'p{i}_name') or '').strip(), {})
             d[f'p{i}_flag'] = prof.get('flag', '🇰🇷')
+            d[f'p{i}_country'] = prof.get('country', 'KR')
             d[f'p{i}_flag_url'] = prof.get('flag_url', 'https://flagcdn.com/w80/kr.png')
             d[f'p{i}_representative'] = prof.get('is_representative', False)
             # 선수 소속 동호회 마크 (소속없음·미등록은 빈 마크, 현재 동호회 마크로 대체 안 함)
             d[f'p{i}_club'] = prof.get('club', '')
             d[f'p{i}_mark'] = prof.get('mark') or empty_player_mark(mark)
+            d[f'p{i}_municipality'] = prof.get('municipality_name', '')
+            d[f'p{i}_muni_flag_url'] = prof.get('muni_flag_url', '')
         if live_meta_for:
             d.update(live_meta_for(conn, clean_club, d.get('table_no'), t))
         result.append(d)

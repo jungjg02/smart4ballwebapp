@@ -44,23 +44,19 @@
         } catch (e) { /* 표시만 생략 */ }
     }
     function markHtml(flagUrl, prof) {
-        // 마크 내용은 선수 소속 동호회 기준(prof.mark), 표시 토글은 현재 동호회 기준.
-        // 소속없음·미등록 선수는 prof.mark가 비어 있어 마크 없이 국기만 표시된다.
+        // 순서: 태극기 -> 지자체 깃발 -> 동호회 마크. 토글은 현재 동호회 기준,
+        // 마크는 선수 소속 동호회, 지자체는 선수 설정 기준. 미선택 선수는 지자체 없음.
         const showFlag = clubMark.show_flag !== false;
         const showMark = clubMark.show_mark !== false;
+        const showMuni = clubMark.show_muni_flag !== false;
         const pm = (prof && prof.mark) || {};
-        if (showMark && pm.mark_image) {
-            const flag = (showFlag && flagUrl) ? `<img src="${flagUrl}" alt="" style="height:.75em;border-radius:2px;">` : '';
-            return `<span class="lets2-markwrap" style="display:inline-flex;align-items:center;gap:4px;vertical-align:middle;margin-right:6px;line-height:0;">${flag}<img src="${pm.mark_image}" alt="" style="height:1.5em;border-radius:4px;"></span>`;
-        }
-        if (showMark && pm.mark_text) {
-            const flag = (showFlag && flagUrl) ? ` <img src="${flagUrl}" alt="" style="height:1em;border-radius:2px;vertical-align:middle;">` : '';
-            return `<span class="lets2-markwrap" style="font-size:.55em;background:#14532d;color:#fff;padding:1px 6px;border-radius:999px;vertical-align:middle;margin-right:4px;">${esc(pm.mark_text)}${flag}</span>`;
-        }
-        if (showFlag && flagUrl) {
-            return `<span class="lets2-markwrap" style="display:inline-block;vertical-align:middle;margin-right:6px;line-height:0;"><img src="${flagUrl}" alt="" style="height:1em;border-radius:2px;"></span>`;
-        }
-        return '';
+        const parts = [];
+        if (showFlag && flagUrl) parts.push(`<img src="${esc(flagUrl)}" alt="${prof && prof.country === 'NONE' ? '소속없음' : ''}" style="height:${prof && prof.country === 'NONE' ? '1.1em' : '.85em'};border-radius:2px;">`);
+        if (showMuni && prof && prof.muni_flag_url) parts.push(`<img src="${esc(prof.muni_flag_url)}" alt="${esc(prof.municipality_name || '')}" title="${esc((prof.municipality_region || '') + ' ' + (prof.municipality_name || ''))}" style="height:1.1em;border-radius:2px;">`);
+        if (showMark && pm.mark_image) parts.push(`<img src="${esc(pm.mark_image)}" alt="" style="height:1.5em;border-radius:4px;">`);
+        else if (showMark && pm.mark_text) parts.push(`<span style="font-size:.55em;background:#14532d;color:#fff;padding:1px 6px;border-radius:999px;line-height:1.6;">${esc(pm.mark_text)}</span>`);
+        if (!parts.length) return '';
+        return `<span class="lets2-markwrap" style="display:inline-flex;align-items:center;gap:4px;vertical-align:middle;margin-right:6px;line-height:0;">${parts.join('')}</span>`;
     }
     let decorating = false;
     function decorate() {
@@ -80,7 +76,7 @@
             const p = players[idx];
             const prof = (p && profiles[p.name]) || {};
             const pm = prof.mark || {};
-            const doneKey = (p && p.name) + nameMode + '|' + profilesLoadedClub + '|' + (prof.club || '') + '|' + (pm.mark_image || '').length + '|' + (pm.mark_text || '') + '|' + (clubMark.show_flag !== false) + '|' + (clubMark.show_mark !== false);
+            const doneKey = (p && p.name) + nameMode + '|' + profilesLoadedClub + '|' + (prof.club || '') + '|' + (pm.mark_image || '').length + '|' + (pm.mark_text || '') + '|' + (prof.municipality || '') + '|' + (prof.country || '') + '|' + (clubMark.show_flag !== false) + '|' + (clubMark.show_mark !== false) + '|' + (clubMark.show_muni_flag !== false);
             if (!p || el.dataset.lets2Done === doneKey) return;
             let label = p.name;
             if (nameMode === 'nickname' && prof.nickname) label = prof.nickname;

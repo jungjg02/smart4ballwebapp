@@ -91,18 +91,17 @@ async function refresh(){
     const left = t.players.slice(0,half), right = t.players.slice(half);
     const mark = t.club_mark || {};
     const markFlagHtml = p => {
-      // 마크는 선수 소속 동호회 기준(p.mark), 토글은 경기 동호회 기준.
-      // 소속없음·미등록 선수는 p.mark가 비어 마크 없이 국기만 표시된다.
+      // 순서: 태극기 -> 지자체 깃발 -> 동호회 마크, 나란히 배치.
       const pm = p.mark || {};
       const showFlag = (pm.show_flag !== undefined ? pm.show_flag : mark.show_flag) !== false;
       const showMark = (pm.show_mark !== undefined ? pm.show_mark : mark.show_mark) !== false;
-      if (showMark && pm.mark_image)
-        return `<span style="display:inline-flex;align-items:center;gap:4px;vertical-align:middle;margin-right:6px;line-height:0;">${showFlag ? `<img src="${esc(p.flag_url||'https://flagcdn.com/w80/kr.png')}" alt="" style="height:16px;border-radius:2px;">` : ''}<img src="${pm.mark_image}" alt="" style="height:30px;border-radius:4px;"></span>`;
-      if (showMark && pm.mark_text)
-        return `<span style="font-size:13px;background:#14532d;padding:1px 7px;border-radius:999px;margin-right:5px;">${esc(pm.mark_text)}${showFlag ? ` <img src="${esc(p.flag_url||'https://flagcdn.com/w80/kr.png')}" alt="" style="height:12px;border-radius:2px;vertical-align:middle;">` : ''}</span>`;
-      if (showFlag)
-        return `<img src="${esc(p.flag_url||'https://flagcdn.com/w80/kr.png')}" alt="" style="height:20px;vertical-align:middle;margin-right:6px;border-radius:2px;">`;
-      return '';
+      const showMuni = (pm.show_muni_flag !== undefined ? pm.show_muni_flag : mark.show_muni_flag) !== false;
+      const parts = [];
+      if (showFlag) parts.push(`<img src="${esc(p.flag_url||'https://flagcdn.com/w80/kr.png')}" alt="${p.country==='NONE'?'소속없음':''}" style="height:${p.country==='NONE'?'22px':'16px'};border-radius:2px;">`);
+      if (showMuni && p.muni_flag_url) parts.push(`<img src="${esc(p.muni_flag_url)}" alt="${esc(p.municipality||'')}" style="height:22px;border-radius:2px;">`);
+      if (showMark && pm.mark_image) parts.push(`<img src="${esc(pm.mark_image)}" alt="" style="height:30px;border-radius:4px;">`);
+      else if (showMark && pm.mark_text) parts.push(`<span style="font-size:13px;background:#14532d;padding:1px 7px;border-radius:999px;">${esc(pm.mark_text)}</span>`);
+      return parts.length ? `<span style="display:inline-flex;align-items:center;gap:4px;vertical-align:middle;margin-right:6px;line-height:0;">${parts.join('')}</span>` : '';
     };
     const avgText = p => (p.avg === undefined || p.avg === null || p.avg === '') ? '0.000' : Number(p.avg).toFixed(3);
     const plHtml = p => `<div class="pl${p.attacking?' atk':''}"><div class="nm">${markFlagHtml(p)}${p.is_representative?'⭐':''}${esc(p.name)}</div>` +

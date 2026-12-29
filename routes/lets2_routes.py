@@ -10,6 +10,7 @@
 """
 
 import json
+import os
 import re
 from datetime import datetime
 
@@ -43,6 +44,8 @@ FLAGS = {
 
 
 def _scope_error(club_name):
+    if (club_name or '').strip() in ('', '소속없음'):
+        return None  # 소속없음 그룹은 어느 동호회 관리자든 선수 국기·지자체를 정할 수 있다
     ctx = get_request_auth_context()
     if ctx.get('valid') and ctx.get('role') == 'club_admin' and not is_authorized_for_club(club_name):
         return jsonify({"status": "error", "message": "타 동호회 정보에는 접근할 수 없습니다."}), 403
@@ -58,9 +61,11 @@ def _ensure(conn):
     adds = {
         'players': [('country', "TEXT DEFAULT 'KR'"), ('flag_emoji', "TEXT DEFAULT ''"),
                     ('nickname', "TEXT DEFAULT ''"), ('is_temporary', 'INTEGER DEFAULT 0'),
-                    ('is_representative', 'INTEGER DEFAULT 0')],
+                    ('is_representative', 'INTEGER DEFAULT 0'),
+                    ('municipality', "TEXT DEFAULT ''"), ('country_explicit', 'INTEGER DEFAULT 0')],
         'clubs': [('mark_text', "TEXT DEFAULT ''"), ('mark_image', "TEXT DEFAULT ''"),
-                          ('show_flag', 'INTEGER DEFAULT 1'), ('show_mark', 'INTEGER DEFAULT 1')],
+                          ('show_flag', 'INTEGER DEFAULT 1'), ('show_mark', 'INTEGER DEFAULT 1'),
+                          ('show_muni_flag', 'INTEGER DEFAULT 1')],
         'club_live_tables': [('match_title', "TEXT DEFAULT ''"), ('match_host', "TEXT DEFAULT ''"),
                              ('match_place', "TEXT DEFAULT ''"), ('ball_combo', "TEXT DEFAULT ''"),
                              ('cue_ball', "TEXT DEFAULT ''"), ('extra_inning_rule', 'INTEGER DEFAULT 0')],
@@ -86,6 +91,11 @@ def _ensure(conn):
 
 def _flag(row):
     try:
+        if (row['country'] or '').strip().upper() == 'NONE':
+            return '소속없음'
+    except Exception:
+        pass
+    try:
         fe = (row['flag_emoji'] or '').strip()
     except Exception:
         fe = ''
@@ -97,9 +107,91 @@ def _flag(row):
         return '🇰🇷'
 
 
+_MUNI_CACHE = None
+
+
+def municipalities():
+    global _MUNI_CACHE
+    if _MUNI_CACHE is None:
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            'data', 'municipalities.json')
+        try:
+            with open(path, encoding='utf-8') as f:
+                _MUNI_CACHE = json.load(f)
+        except Exception:
+            _MUNI_CACHE = []
+    return _MUNI_CACHE
+
+
+def muni_info(code):
+    code = (code or '').strip()
+    for m in municipalities():
+        if m.get('code') == code:
+            return m
+    return None
+
+
 def flag_url(country):
     code=(country or 'KR').strip().lower()
+    if code == 'none':
+        return '/static/img/muni/none.svg'
     return f'https://flagcdn.com/w80/{code}.png'
+
+
+NONE_BADGE_URL = '/static/img/muni/none.svg'
+
+
+def _is_no_club(club):
+    return (club or '').strip() in ('', '소속없음')
+
+
+def _row_get(row, key, default=''):
+    try:
+        return row[key]
+    except Exception:
+        return default
+
+
+def _effective_country(row):
+    """표시용 국가. 소속없음 선수는 따로 고르지 않았으면 소속없음(NONE)이 기본이고,
+    화면에서 대한민국 등을 직접 골라 저장하면(country_explicit=1) 그 값이 우선한다.
+    동호회 소속 선수는 기존 기본값 태극기(KR) 유지."""
+    country = (_row_get(row, 'country') or '').strip().upper()
+    if country == 'NONE':
+        return 'NONE'
+    if _is_no_club(_row_get(row, 'club')) and not _row_get(row, 'country_explicit', 0) \
+            and country in ('', 'KR'):
+        return 'NONE'
+    return country or 'KR'
+
+
+def _effective_muni(row):
+    """표시용 지자체. 비어 있으면 소속없음 배지가 기본 표시된다
+    (소속없음 선수·동호회 선수 공통). 직접 고른 지자체가 우선한다."""
+    code = (_row_get(row, 'municipality') or '').strip()
+    info = muni_info(code) if code else None
+    if info:
+        return code, info
+    return 'none', muni_info('none') or {'name': '소속없음', 'region': '', 'flag': NONE_BADGE_URL}
+
+
+def _profile_dict(r, marks, host_mark):
+    country = _effective_country(r)
+    muni_code, muni = _effective_muni(r)
+    return {
+        "id": r['id'], "name": r['name'], "handicap": r['handicap'],
+        "club": (r['club'] or '').strip(),
+        "mark": player_club_mark(r['club'], marks, host_mark),
+        "country": country,
+        "flag": '소속없음' if country == 'NONE' else _flag(r),
+        "flag_url": flag_url(country),
+        "nickname": r['nickname'] or '', "is_temporary": bool(r['is_temporary']),
+        "is_representative": bool(r['is_representative']),
+        "municipality": muni_code,
+        "municipality_name": muni.get('name', ''),
+        "municipality_region": muni.get('region', ''),
+        "muni_flag_url": muni.get('flag', ''),
+    }
 
 
 def _mark_from_row(row):
@@ -109,13 +201,15 @@ def _mark_from_row(row):
         "mark_image": (row['mark_image'] or '').strip() if row else '',
         "show_flag": True if not row or row['show_flag'] is None else bool(row['show_flag']),
         "show_mark": True if not row or row['show_mark'] is None else bool(row['show_mark']),
+        "show_muni_flag": True if not row or 'show_muni_flag' not in row.keys()
+        or row['show_muni_flag'] is None else bool(row['show_muni_flag']),
     }
 
 
 def club_mark(conn, club_name):
     """경기(현재) 동호회 마크. 동호회명 옆 표시·설정 화면용 (기존 동작 유지)."""
     _ensure(conn)
-    row = conn.execute("SELECT mark_text, mark_image, show_flag, show_mark FROM clubs WHERE name = ?", (club_name,)).fetchone()
+    row = conn.execute("SELECT mark_text, mark_image, show_flag, show_mark, show_muni_flag FROM clubs WHERE name = ?", (club_name,)).fetchone()
     mark = _mark_from_row(row)
     if not mark["mark_text"]:
         mark["mark_text"] = (club_name or '')[:2]
@@ -126,7 +220,7 @@ def all_club_marks(conn):
     """동호회명 -> 마크 dict. 선수 소속 동호회 마크 조회용 (폴백 텍스트 없음)."""
     _ensure(conn)
     rows = conn.execute(
-        "SELECT name, mark_text, mark_image, show_flag, show_mark FROM clubs").fetchall()
+        "SELECT name, mark_text, mark_image, show_flag, show_mark, show_muni_flag FROM clubs").fetchall()
     return {(r['name'] or '').strip(): _mark_from_row(r) for r in rows}
 
 
@@ -135,7 +229,8 @@ def empty_player_mark(host_mark=None):
     host = host_mark or {}
     return {"mark_text": "", "mark_image": "",
             "show_flag": host.get("show_flag", True) is not False,
-            "show_mark": host.get("show_mark", True) is not False}
+            "show_mark": host.get("show_mark", True) is not False,
+            "show_muni_flag": host.get("show_muni_flag", True) is not False}
 
 
 def player_club_mark(player_club, marks, host_mark=None):
@@ -154,7 +249,8 @@ def player_club_mark(player_club, marks, host_mark=None):
     host = host_mark or {}
     return {"mark_text": own["mark_text"], "mark_image": own["mark_image"],
             "show_flag": host.get("show_flag", True) is not False,
-            "show_mark": host.get("show_mark", True) is not False}
+            "show_mark": host.get("show_mark", True) is not False,
+            "show_muni_flag": host.get("show_muni_flag", True) is not False}
 
 
 def player_profile_map(conn, club_name):
@@ -168,20 +264,13 @@ def player_profile_map(conn, club_name):
     marks = all_club_marks(conn)
     host_mark = club_mark(conn, club_name)
     rows = conn.execute(
-        "SELECT id, name, handicap, club, country, flag_emoji, nickname, is_temporary, is_representative "
+        "SELECT id, name, handicap, club, country, flag_emoji, nickname, is_temporary, is_representative, municipality, country_explicit "
         "FROM players ORDER BY COALESCE(is_active,1) ASC, "
         "CASE WHEN TRIM(COALESCE(club,'')) = ? THEN 1 ELSE 0 END ASC",
         ((club_name or '').strip(),)).fetchall()
     out = {}
     for r in rows:
-        out[r['name']] = {
-            "id": r['id'], "name": r['name'], "handicap": r['handicap'],
-            "club": (r['club'] or '').strip(),
-            "mark": player_club_mark(r['club'], marks, host_mark),
-            "country": r['country'] or 'KR', "flag": _flag(r), "flag_url": flag_url(r['country']),
-            "nickname": r['nickname'] or '', "is_temporary": bool(r['is_temporary']),
-            "is_representative": bool(r['is_representative']),
-        }
+        out[r['name']] = _profile_dict(r, marks, host_mark)
     return out
 
 
@@ -200,25 +289,23 @@ def profiles(club_name):
         _ensure(conn)
         conn.commit()
         rows = conn.execute(
-            "SELECT id, name, handicap, club, country, flag_emoji, nickname, is_temporary, is_representative "
-            "FROM players WHERE club = ? AND COALESCE(is_active,1)=1 "
-            "ORDER BY is_representative DESC, name ASC", (club_name,)).fetchall()
+            "SELECT id, name, handicap, club, country, flag_emoji, nickname, is_temporary, is_representative, municipality, country_explicit "
+            "FROM players WHERE (club = ? OR (? = '소속없음' AND TRIM(COALESCE(club,'')) = '')) "
+            "AND COALESCE(is_active,1)=1 "
+            "ORDER BY is_representative DESC, name ASC", (club_name, club_name)).fetchall()
         mark = club_mark(conn, club_name)
         marks = all_club_marks(conn)
-        players = [{
-            "id": r['id'], "name": r['name'], "handicap": r['handicap'],
-            "club": (r['club'] or '').strip(),
-            "mark": player_club_mark(r['club'], marks, mark),
-            "country": r['country'] or 'KR', "flag": _flag(r), "flag_url": flag_url(r['country']), "nickname": r['nickname'] or '',
-            "is_temporary": bool(r['is_temporary']), "is_representative": bool(r['is_representative']),
-        } for r in rows]
+        players = [_profile_dict(r, marks, mark) for r in rows]
         # 게임화면에서 타 동호회 소속 선수도 소속 마크를 찾을 수 있게 전 선수 프로필 동봉
         player_profiles = list(player_profile_map(conn, club_name).values())
     finally:
         conn.close()
     return jsonify({"status": "ok", "club_name": club_name, "players": players,
                     "player_profiles": player_profiles, "club_mark": mark,
-                    "countries": [{"code": k, "flag": v} for k, v in FLAGS.items()]})
+                    "countries": [{"code": "NONE", "flag": "", "name": "소속없음"}] +
+                                 [{"code": k, "flag": v, "name": "대한민국" if k == "KR" else k}
+                                  for k, v in FLAGS.items()],
+                    "municipalities": municipalities()})
 
 
 @lets2_bp.route('/api/lets2/player-profile', methods=['POST'])
@@ -233,23 +320,30 @@ def save_player_profile():
     err = _scope_error(club)
     if err:
         return err
-    country = (req.get('country') or 'KR').strip().upper()[:2]
-    flag = (req.get('flag_emoji') or FLAGS.get(country, '')).strip()[:8]
+    country = (req.get('country') or 'KR').strip().upper()
+    if country != 'NONE':
+        country = country[:2]
+        if country not in FLAGS:
+            return jsonify({"status": "error", "message": "알 수 없는 국가입니다."}), 400
+    muni = (req.get('municipality') or '').strip()
+    if muni and not muni_info(muni):
+        return jsonify({"status": "error", "message": "알 수 없는 지자체입니다."}), 400
+    flag = '' if country == 'NONE' else (req.get('flag_emoji') or FLAGS.get(country, '')).strip()[:8]
     conn = get_db_connection()
     try:
         _ensure(conn)
         if pid:
             cur = conn.execute(
-                "UPDATE players SET country=?, flag_emoji=?, nickname=?, is_temporary=?, is_representative=? "
-                "WHERE id=? AND club=?",
+                "UPDATE players SET country=?, flag_emoji=?, nickname=?, is_temporary=?, is_representative=?, municipality=?, country_explicit=1 "
+                "WHERE id=? AND (club=? OR (? = '소속없음' AND TRIM(COALESCE(club,'')) = ''))",
                 (country, flag, (req.get('nickname') or '').strip()[:30],
-                 1 if req.get('is_temporary') else 0, 1 if req.get('is_representative') else 0, pid, club))
+                 1 if req.get('is_temporary') else 0, 1 if req.get('is_representative') else 0, muni, pid, club, club))
         else:
             cur = conn.execute(
-                "UPDATE players SET country=?, flag_emoji=?, nickname=?, is_temporary=?, is_representative=? "
-                "WHERE name=? AND club=?",
+                "UPDATE players SET country=?, flag_emoji=?, nickname=?, is_temporary=?, is_representative=?, municipality=?, country_explicit=1 "
+                "WHERE name=? AND (club=? OR (? = '소속없음' AND TRIM(COALESCE(club,'')) = ''))",
                 (country, flag, (req.get('nickname') or '').strip()[:30],
-                 1 if req.get('is_temporary') else 0, 1 if req.get('is_representative') else 0, name, club))
+                 1 if req.get('is_temporary') else 0, 1 if req.get('is_representative') else 0, muni, name, club, club))
         if cur.rowcount == 0:
             return jsonify({"status": "error", "message": "선수를 찾지 못했습니다."}), 404
         conn.commit()
@@ -298,9 +392,15 @@ def save_display_flags():
     conn = get_db_connection()
     try:
         _ensure(conn)
-        cur = conn.execute("UPDATE clubs SET show_flag=?, show_mark=? WHERE name=?",
-                           (1 if req.get('show_flag', True) else 0,
-                            1 if req.get('show_mark', True) else 0, club))
+        cur_row = conn.execute(
+            "SELECT show_flag, show_mark, show_muni_flag FROM clubs WHERE name=?", (club,)).fetchone()
+        def _pick(key, col):
+            if key in req:
+                return 1 if req.get(key) else 0
+            return int(cur_row[col]) if cur_row and cur_row[col] is not None else 1
+        cur = conn.execute("UPDATE clubs SET show_flag=?, show_mark=?, show_muni_flag=? WHERE name=?",
+                           (_pick('show_flag', 'show_flag'), _pick('show_mark', 'show_mark'),
+                            _pick('show_muni_flag', 'show_muni_flag'), club))
         if cur.rowcount == 0:
             return jsonify({"status": "error", "message": "동호회를 찾지 못했습니다."}), 404
         conn.commit()

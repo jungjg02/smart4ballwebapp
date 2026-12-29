@@ -208,7 +208,8 @@ def extras_live(club_name):
             profiles, mark, live_meta_for = {}, {"mark_text": club_name[:2], "mark_image": ""}, None
             empty_player_mark = lambda host=None: {"mark_text": "", "mark_image": "",
                 "show_flag": (host or {}).get("show_flag", True) is not False,
-                "show_mark": (host or {}).get("show_mark", True) is not False}
+                "show_mark": (host or {}).get("show_mark", True) is not False,
+                "show_muni_flag": (host or {}).get("show_muni_flag", True) is not False}
         rows = conn.execute(
             "SELECT * FROM club_live_tables WHERE club_name = ? AND status = 'playing' "
             "ORDER BY table_no ASC",
@@ -235,11 +236,14 @@ def extras_live(club_name):
                 prof = profiles.get(name, {})
                 players.append({
                     "name": name,
+                    "country": prof.get('country', 'KR'),
                     "flag": prof.get('flag', '🇰🇷'), "flag_url": prof.get('flag_url', 'https://flagcdn.com/w80/kr.png'),
                     "nickname": prof.get('nickname', ''),
                     "is_representative": prof.get('is_representative', False),
                     "club": prof.get('club', ''),
                     "mark": prof.get('mark') or empty_player_mark(mark),
+                    "municipality": prof.get('municipality_name', ''),
+                    "muni_flag_url": prof.get('muni_flag_url', ''),
                     "score": int(r[f'p{i}_score'] or 0),
                     "target": int(r[f'p{i}_target'] or 0),
                     "avg": f"{float(r[f'p{i}_avg'] or 0):.3f}",

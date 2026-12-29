@@ -1,0 +1,1710 @@
+[
+ {
+  "code": "none",
+  "name": "소속없음",
+  "region": "",
+  "level": "소속없음",
+  "flag": "/static/img/muni/none.svg"
+ },
+ {
+  "code": "m001",
+  "name": "서울특별시",
+  "region": "서울특별시",
+  "level": "광역",
+  "flag": "/static/img/muni/m001.svg"
+ },
+ {
+  "code": "m002",
+  "name": "종로구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m002.svg"
+ },
+ {
+  "code": "m003",
+  "name": "중구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m003.svg"
+ },
+ {
+  "code": "m004",
+  "name": "용산구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m004.svg"
+ },
+ {
+  "code": "m005",
+  "name": "성동구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m005.svg"
+ },
+ {
+  "code": "m006",
+  "name": "광진구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m006.svg"
+ },
+ {
+  "code": "m007",
+  "name": "동대문구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m007.svg"
+ },
+ {
+  "code": "m008",
+  "name": "중랑구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m008.svg"
+ },
+ {
+  "code": "m009",
+  "name": "성북구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m009.svg"
+ },
+ {
+  "code": "m010",
+  "name": "강북구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m010.svg"
+ },
+ {
+  "code": "m011",
+  "name": "도봉구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m011.svg"
+ },
+ {
+  "code": "m012",
+  "name": "노원구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m012.svg"
+ },
+ {
+  "code": "m013",
+  "name": "은평구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m013.svg"
+ },
+ {
+  "code": "m014",
+  "name": "서대문구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m014.svg"
+ },
+ {
+  "code": "m015",
+  "name": "마포구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m015.svg"
+ },
+ {
+  "code": "m016",
+  "name": "양천구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m016.svg"
+ },
+ {
+  "code": "m017",
+  "name": "강서구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m017.svg"
+ },
+ {
+  "code": "m018",
+  "name": "구로구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m018.svg"
+ },
+ {
+  "code": "m019",
+  "name": "금천구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m019.svg"
+ },
+ {
+  "code": "m020",
+  "name": "영등포구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m020.svg"
+ },
+ {
+  "code": "m021",
+  "name": "동작구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m021.svg"
+ },
+ {
+  "code": "m022",
+  "name": "관악구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m022.svg"
+ },
+ {
+  "code": "m023",
+  "name": "서초구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m023.svg"
+ },
+ {
+  "code": "m024",
+  "name": "강남구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m024.svg"
+ },
+ {
+  "code": "m025",
+  "name": "송파구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m025.svg"
+ },
+ {
+  "code": "m026",
+  "name": "강동구",
+  "region": "서울특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m026.svg"
+ },
+ {
+  "code": "m027",
+  "name": "부산광역시",
+  "region": "부산광역시",
+  "level": "광역",
+  "flag": "/static/img/muni/m027.svg"
+ },
+ {
+  "code": "m028",
+  "name": "중구",
+  "region": "부산광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m028.svg"
+ },
+ {
+  "code": "m029",
+  "name": "서구",
+  "region": "부산광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m029.svg"
+ },
+ {
+  "code": "m030",
+  "name": "동구",
+  "region": "부산광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m030.svg"
+ },
+ {
+  "code": "m031",
+  "name": "영도구",
+  "region": "부산광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m031.svg"
+ },
+ {
+  "code": "m032",
+  "name": "부산진구",
+  "region": "부산광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m032.svg"
+ },
+ {
+  "code": "m033",
+  "name": "동래구",
+  "region": "부산광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m033.svg"
+ },
+ {
+  "code": "m034",
+  "name": "남구",
+  "region": "부산광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m034.svg"
+ },
+ {
+  "code": "m035",
+  "name": "북구",
+  "region": "부산광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m035.svg"
+ },
+ {
+  "code": "m036",
+  "name": "해운대구",
+  "region": "부산광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m036.svg"
+ },
+ {
+  "code": "m037",
+  "name": "사하구",
+  "region": "부산광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m037.svg"
+ },
+ {
+  "code": "m038",
+  "name": "금정구",
+  "region": "부산광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m038.svg"
+ },
+ {
+  "code": "m039",
+  "name": "강서구",
+  "region": "부산광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m039.svg"
+ },
+ {
+  "code": "m040",
+  "name": "연제구",
+  "region": "부산광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m040.svg"
+ },
+ {
+  "code": "m041",
+  "name": "수영구",
+  "region": "부산광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m041.svg"
+ },
+ {
+  "code": "m042",
+  "name": "사상구",
+  "region": "부산광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m042.svg"
+ },
+ {
+  "code": "m043",
+  "name": "기장군",
+  "region": "부산광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m043.svg"
+ },
+ {
+  "code": "m044",
+  "name": "대구광역시",
+  "region": "대구광역시",
+  "level": "광역",
+  "flag": "/static/img/muni/m044.svg"
+ },
+ {
+  "code": "m045",
+  "name": "중구",
+  "region": "대구광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m045.svg"
+ },
+ {
+  "code": "m046",
+  "name": "동구",
+  "region": "대구광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m046.svg"
+ },
+ {
+  "code": "m047",
+  "name": "서구",
+  "region": "대구광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m047.svg"
+ },
+ {
+  "code": "m048",
+  "name": "남구",
+  "region": "대구광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m048.svg"
+ },
+ {
+  "code": "m049",
+  "name": "북구",
+  "region": "대구광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m049.svg"
+ },
+ {
+  "code": "m050",
+  "name": "수성구",
+  "region": "대구광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m050.svg"
+ },
+ {
+  "code": "m051",
+  "name": "달서구",
+  "region": "대구광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m051.svg"
+ },
+ {
+  "code": "m052",
+  "name": "달성군",
+  "region": "대구광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m052.svg"
+ },
+ {
+  "code": "m053",
+  "name": "군위군",
+  "region": "대구광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m053.svg"
+ },
+ {
+  "code": "m054",
+  "name": "인천광역시",
+  "region": "인천광역시",
+  "level": "광역",
+  "flag": "/static/img/muni/m054.svg"
+ },
+ {
+  "code": "m055",
+  "name": "제물포구",
+  "region": "인천광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m055.svg"
+ },
+ {
+  "code": "m056",
+  "name": "영종구",
+  "region": "인천광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m056.svg"
+ },
+ {
+  "code": "m057",
+  "name": "미추홀구",
+  "region": "인천광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m057.svg"
+ },
+ {
+  "code": "m058",
+  "name": "연수구",
+  "region": "인천광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m058.svg"
+ },
+ {
+  "code": "m059",
+  "name": "남동구",
+  "region": "인천광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m059.svg"
+ },
+ {
+  "code": "m060",
+  "name": "부평구",
+  "region": "인천광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m060.svg"
+ },
+ {
+  "code": "m061",
+  "name": "계양구",
+  "region": "인천광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m061.svg"
+ },
+ {
+  "code": "m062",
+  "name": "서해구",
+  "region": "인천광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m062.svg"
+ },
+ {
+  "code": "m063",
+  "name": "검단구",
+  "region": "인천광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m063.svg"
+ },
+ {
+  "code": "m064",
+  "name": "강화군",
+  "region": "인천광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m064.svg"
+ },
+ {
+  "code": "m065",
+  "name": "옹진군",
+  "region": "인천광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m065.svg"
+ },
+ {
+  "code": "m066",
+  "name": "전남광주통합특별시",
+  "region": "전남광주통합특별시",
+  "level": "광역",
+  "flag": "/static/img/muni/m066.svg"
+ },
+ {
+  "code": "m067",
+  "name": "동구",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m067.svg"
+ },
+ {
+  "code": "m068",
+  "name": "서구",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m068.svg"
+ },
+ {
+  "code": "m069",
+  "name": "남구",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m069.svg"
+ },
+ {
+  "code": "m070",
+  "name": "북구",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m070.svg"
+ },
+ {
+  "code": "m071",
+  "name": "광산구",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m071.svg"
+ },
+ {
+  "code": "m072",
+  "name": "목포시",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m072.svg"
+ },
+ {
+  "code": "m073",
+  "name": "여수시",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m073.svg"
+ },
+ {
+  "code": "m074",
+  "name": "순천시",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m074.svg"
+ },
+ {
+  "code": "m075",
+  "name": "나주시",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m075.svg"
+ },
+ {
+  "code": "m076",
+  "name": "광양시",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m076.svg"
+ },
+ {
+  "code": "m077",
+  "name": "담양군",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m077.svg"
+ },
+ {
+  "code": "m078",
+  "name": "곡성군",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m078.svg"
+ },
+ {
+  "code": "m079",
+  "name": "구례군",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m079.svg"
+ },
+ {
+  "code": "m080",
+  "name": "고흥군",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m080.svg"
+ },
+ {
+  "code": "m081",
+  "name": "보성군",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m081.svg"
+ },
+ {
+  "code": "m082",
+  "name": "화순군",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m082.svg"
+ },
+ {
+  "code": "m083",
+  "name": "장흥군",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m083.svg"
+ },
+ {
+  "code": "m084",
+  "name": "강진군",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m084.svg"
+ },
+ {
+  "code": "m085",
+  "name": "해남군",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m085.svg"
+ },
+ {
+  "code": "m086",
+  "name": "영암군",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m086.svg"
+ },
+ {
+  "code": "m087",
+  "name": "무안군",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m087.svg"
+ },
+ {
+  "code": "m088",
+  "name": "함평군",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m088.svg"
+ },
+ {
+  "code": "m089",
+  "name": "영광군",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m089.svg"
+ },
+ {
+  "code": "m090",
+  "name": "장성군",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m090.svg"
+ },
+ {
+  "code": "m091",
+  "name": "완도군",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m091.svg"
+ },
+ {
+  "code": "m092",
+  "name": "진도군",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m092.svg"
+ },
+ {
+  "code": "m093",
+  "name": "신안군",
+  "region": "전남광주통합특별시",
+  "level": "기초",
+  "flag": "/static/img/muni/m093.svg"
+ },
+ {
+  "code": "m094",
+  "name": "대전광역시",
+  "region": "대전광역시",
+  "level": "광역",
+  "flag": "/static/img/muni/m094.svg"
+ },
+ {
+  "code": "m095",
+  "name": "동구",
+  "region": "대전광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m095.svg"
+ },
+ {
+  "code": "m096",
+  "name": "중구",
+  "region": "대전광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m096.svg"
+ },
+ {
+  "code": "m097",
+  "name": "서구",
+  "region": "대전광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m097.svg"
+ },
+ {
+  "code": "m098",
+  "name": "유성구",
+  "region": "대전광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m098.svg"
+ },
+ {
+  "code": "m099",
+  "name": "대덕구",
+  "region": "대전광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m099.svg"
+ },
+ {
+  "code": "m100",
+  "name": "울산광역시",
+  "region": "울산광역시",
+  "level": "광역",
+  "flag": "/static/img/muni/m100.svg"
+ },
+ {
+  "code": "m101",
+  "name": "중구",
+  "region": "울산광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m101.svg"
+ },
+ {
+  "code": "m102",
+  "name": "남구",
+  "region": "울산광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m102.svg"
+ },
+ {
+  "code": "m103",
+  "name": "동구",
+  "region": "울산광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m103.svg"
+ },
+ {
+  "code": "m104",
+  "name": "북구",
+  "region": "울산광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m104.svg"
+ },
+ {
+  "code": "m105",
+  "name": "울주군",
+  "region": "울산광역시",
+  "level": "기초",
+  "flag": "/static/img/muni/m105.svg"
+ },
+ {
+  "code": "m106",
+  "name": "세종특별자치시",
+  "region": "세종특별자치시",
+  "level": "광역",
+  "flag": "/static/img/muni/m106.svg"
+ },
+ {
+  "code": "m107",
+  "name": "경기도",
+  "region": "경기도",
+  "level": "광역",
+  "flag": "/static/img/muni/m107.svg"
+ },
+ {
+  "code": "m108",
+  "name": "수원시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m108.svg"
+ },
+ {
+  "code": "m109",
+  "name": "성남시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m109.svg"
+ },
+ {
+  "code": "m110",
+  "name": "의정부시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m110.svg"
+ },
+ {
+  "code": "m111",
+  "name": "안양시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m111.svg"
+ },
+ {
+  "code": "m112",
+  "name": "부천시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m112.svg"
+ },
+ {
+  "code": "m113",
+  "name": "광명시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m113.svg"
+ },
+ {
+  "code": "m114",
+  "name": "평택시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m114.svg"
+ },
+ {
+  "code": "m115",
+  "name": "동두천시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m115.svg"
+ },
+ {
+  "code": "m116",
+  "name": "안산시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m116.svg"
+ },
+ {
+  "code": "m117",
+  "name": "고양시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m117.svg"
+ },
+ {
+  "code": "m118",
+  "name": "과천시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m118.svg"
+ },
+ {
+  "code": "m119",
+  "name": "구리시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m119.svg"
+ },
+ {
+  "code": "m120",
+  "name": "남양주시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m120.svg"
+ },
+ {
+  "code": "m121",
+  "name": "오산시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m121.svg"
+ },
+ {
+  "code": "m122",
+  "name": "시흥시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m122.svg"
+ },
+ {
+  "code": "m123",
+  "name": "군포시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m123.svg"
+ },
+ {
+  "code": "m124",
+  "name": "의왕시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m124.svg"
+ },
+ {
+  "code": "m125",
+  "name": "하남시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m125.svg"
+ },
+ {
+  "code": "m126",
+  "name": "용인시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m126.svg"
+ },
+ {
+  "code": "m127",
+  "name": "파주시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m127.svg"
+ },
+ {
+  "code": "m128",
+  "name": "이천시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m128.svg"
+ },
+ {
+  "code": "m129",
+  "name": "안성시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m129.svg"
+ },
+ {
+  "code": "m130",
+  "name": "김포시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m130.svg"
+ },
+ {
+  "code": "m131",
+  "name": "화성시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m131.svg"
+ },
+ {
+  "code": "m132",
+  "name": "광주시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m132.svg"
+ },
+ {
+  "code": "m133",
+  "name": "양주시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m133.svg"
+ },
+ {
+  "code": "m134",
+  "name": "포천시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m134.svg"
+ },
+ {
+  "code": "m135",
+  "name": "여주시",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m135.svg"
+ },
+ {
+  "code": "m136",
+  "name": "연천군",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m136.svg"
+ },
+ {
+  "code": "m137",
+  "name": "가평군",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m137.svg"
+ },
+ {
+  "code": "m138",
+  "name": "양평군",
+  "region": "경기도",
+  "level": "기초",
+  "flag": "/static/img/muni/m138.svg"
+ },
+ {
+  "code": "m139",
+  "name": "강원특별자치도",
+  "region": "강원특별자치도",
+  "level": "광역",
+  "flag": "/static/img/muni/m139.svg"
+ },
+ {
+  "code": "m140",
+  "name": "춘천시",
+  "region": "강원특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m140.svg"
+ },
+ {
+  "code": "m141",
+  "name": "원주시",
+  "region": "강원특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m141.svg"
+ },
+ {
+  "code": "m142",
+  "name": "강릉시",
+  "region": "강원특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m142.svg"
+ },
+ {
+  "code": "m143",
+  "name": "동해시",
+  "region": "강원특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m143.svg"
+ },
+ {
+  "code": "m144",
+  "name": "태백시",
+  "region": "강원특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m144.svg"
+ },
+ {
+  "code": "m145",
+  "name": "속초시",
+  "region": "강원특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m145.svg"
+ },
+ {
+  "code": "m146",
+  "name": "삼척시",
+  "region": "강원특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m146.svg"
+ },
+ {
+  "code": "m147",
+  "name": "홍천군",
+  "region": "강원특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m147.svg"
+ },
+ {
+  "code": "m148",
+  "name": "횡성군",
+  "region": "강원특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m148.svg"
+ },
+ {
+  "code": "m149",
+  "name": "영월군",
+  "region": "강원특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m149.svg"
+ },
+ {
+  "code": "m150",
+  "name": "평창군",
+  "region": "강원특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m150.svg"
+ },
+ {
+  "code": "m151",
+  "name": "정선군",
+  "region": "강원특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m151.svg"
+ },
+ {
+  "code": "m152",
+  "name": "철원군",
+  "region": "강원특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m152.svg"
+ },
+ {
+  "code": "m153",
+  "name": "화천군",
+  "region": "강원특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m153.svg"
+ },
+ {
+  "code": "m154",
+  "name": "양구군",
+  "region": "강원특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m154.svg"
+ },
+ {
+  "code": "m155",
+  "name": "인제군",
+  "region": "강원특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m155.svg"
+ },
+ {
+  "code": "m156",
+  "name": "고성군",
+  "region": "강원특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m156.svg"
+ },
+ {
+  "code": "m157",
+  "name": "양양군",
+  "region": "강원특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m157.svg"
+ },
+ {
+  "code": "m158",
+  "name": "충청북도",
+  "region": "충청북도",
+  "level": "광역",
+  "flag": "/static/img/muni/m158.svg"
+ },
+ {
+  "code": "m159",
+  "name": "청주시",
+  "region": "충청북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m159.svg"
+ },
+ {
+  "code": "m160",
+  "name": "충주시",
+  "region": "충청북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m160.svg"
+ },
+ {
+  "code": "m161",
+  "name": "제천시",
+  "region": "충청북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m161.svg"
+ },
+ {
+  "code": "m162",
+  "name": "보은군",
+  "region": "충청북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m162.svg"
+ },
+ {
+  "code": "m163",
+  "name": "옥천군",
+  "region": "충청북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m163.svg"
+ },
+ {
+  "code": "m164",
+  "name": "영동군",
+  "region": "충청북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m164.svg"
+ },
+ {
+  "code": "m165",
+  "name": "증평군",
+  "region": "충청북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m165.svg"
+ },
+ {
+  "code": "m166",
+  "name": "진천군",
+  "region": "충청북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m166.svg"
+ },
+ {
+  "code": "m167",
+  "name": "괴산군",
+  "region": "충청북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m167.svg"
+ },
+ {
+  "code": "m168",
+  "name": "음성군",
+  "region": "충청북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m168.svg"
+ },
+ {
+  "code": "m169",
+  "name": "단양군",
+  "region": "충청북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m169.svg"
+ },
+ {
+  "code": "m170",
+  "name": "충청남도",
+  "region": "충청남도",
+  "level": "광역",
+  "flag": "/static/img/muni/m170.svg"
+ },
+ {
+  "code": "m171",
+  "name": "천안시",
+  "region": "충청남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m171.svg"
+ },
+ {
+  "code": "m172",
+  "name": "공주시",
+  "region": "충청남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m172.svg"
+ },
+ {
+  "code": "m173",
+  "name": "보령시",
+  "region": "충청남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m173.svg"
+ },
+ {
+  "code": "m174",
+  "name": "아산시",
+  "region": "충청남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m174.svg"
+ },
+ {
+  "code": "m175",
+  "name": "서산시",
+  "region": "충청남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m175.svg"
+ },
+ {
+  "code": "m176",
+  "name": "논산시",
+  "region": "충청남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m176.svg"
+ },
+ {
+  "code": "m177",
+  "name": "계룡시",
+  "region": "충청남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m177.svg"
+ },
+ {
+  "code": "m178",
+  "name": "당진시",
+  "region": "충청남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m178.svg"
+ },
+ {
+  "code": "m179",
+  "name": "금산군",
+  "region": "충청남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m179.svg"
+ },
+ {
+  "code": "m180",
+  "name": "부여군",
+  "region": "충청남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m180.svg"
+ },
+ {
+  "code": "m181",
+  "name": "서천군",
+  "region": "충청남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m181.svg"
+ },
+ {
+  "code": "m182",
+  "name": "청양군",
+  "region": "충청남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m182.svg"
+ },
+ {
+  "code": "m183",
+  "name": "홍성군",
+  "region": "충청남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m183.svg"
+ },
+ {
+  "code": "m184",
+  "name": "예산군",
+  "region": "충청남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m184.svg"
+ },
+ {
+  "code": "m185",
+  "name": "태안군",
+  "region": "충청남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m185.svg"
+ },
+ {
+  "code": "m186",
+  "name": "전북특별자치도",
+  "region": "전북특별자치도",
+  "level": "광역",
+  "flag": "/static/img/muni/m186.svg"
+ },
+ {
+  "code": "m187",
+  "name": "전주시",
+  "region": "전북특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m187.svg"
+ },
+ {
+  "code": "m188",
+  "name": "군산시",
+  "region": "전북특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m188.svg"
+ },
+ {
+  "code": "m189",
+  "name": "익산시",
+  "region": "전북특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m189.svg"
+ },
+ {
+  "code": "m190",
+  "name": "정읍시",
+  "region": "전북특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m190.svg"
+ },
+ {
+  "code": "m191",
+  "name": "남원시",
+  "region": "전북특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m191.svg"
+ },
+ {
+  "code": "m192",
+  "name": "김제시",
+  "region": "전북특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m192.svg"
+ },
+ {
+  "code": "m193",
+  "name": "완주군",
+  "region": "전북특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m193.svg"
+ },
+ {
+  "code": "m194",
+  "name": "진안군",
+  "region": "전북특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m194.svg"
+ },
+ {
+  "code": "m195",
+  "name": "무주군",
+  "region": "전북특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m195.svg"
+ },
+ {
+  "code": "m196",
+  "name": "장수군",
+  "region": "전북특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m196.svg"
+ },
+ {
+  "code": "m197",
+  "name": "임실군",
+  "region": "전북특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m197.svg"
+ },
+ {
+  "code": "m198",
+  "name": "순창군",
+  "region": "전북특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m198.svg"
+ },
+ {
+  "code": "m199",
+  "name": "고창군",
+  "region": "전북특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m199.svg"
+ },
+ {
+  "code": "m200",
+  "name": "부안군",
+  "region": "전북특별자치도",
+  "level": "기초",
+  "flag": "/static/img/muni/m200.svg"
+ },
+ {
+  "code": "m201",
+  "name": "경상북도",
+  "region": "경상북도",
+  "level": "광역",
+  "flag": "/static/img/muni/m201.svg"
+ },
+ {
+  "code": "m202",
+  "name": "포항시",
+  "region": "경상북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m202.svg"
+ },
+ {
+  "code": "m203",
+  "name": "경주시",
+  "region": "경상북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m203.svg"
+ },
+ {
+  "code": "m204",
+  "name": "김천시",
+  "region": "경상북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m204.svg"
+ },
+ {
+  "code": "m205",
+  "name": "안동시",
+  "region": "경상북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m205.svg"
+ },
+ {
+  "code": "m206",
+  "name": "구미시",
+  "region": "경상북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m206.svg"
+ },
+ {
+  "code": "m207",
+  "name": "영주시",
+  "region": "경상북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m207.svg"
+ },
+ {
+  "code": "m208",
+  "name": "영천시",
+  "region": "경상북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m208.svg"
+ },
+ {
+  "code": "m209",
+  "name": "상주시",
+  "region": "경상북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m209.svg"
+ },
+ {
+  "code": "m210",
+  "name": "문경시",
+  "region": "경상북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m210.svg"
+ },
+ {
+  "code": "m211",
+  "name": "경산시",
+  "region": "경상북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m211.svg"
+ },
+ {
+  "code": "m212",
+  "name": "의성군",
+  "region": "경상북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m212.svg"
+ },
+ {
+  "code": "m213",
+  "name": "청송군",
+  "region": "경상북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m213.svg"
+ },
+ {
+  "code": "m214",
+  "name": "영양군",
+  "region": "경상북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m214.svg"
+ },
+ {
+  "code": "m215",
+  "name": "영덕군",
+  "region": "경상북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m215.svg"
+ },
+ {
+  "code": "m216",
+  "name": "청도군",
+  "region": "경상북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m216.svg"
+ },
+ {
+  "code": "m217",
+  "name": "고령군",
+  "region": "경상북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m217.svg"
+ },
+ {
+  "code": "m218",
+  "name": "성주군",
+  "region": "경상북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m218.svg"
+ },
+ {
+  "code": "m219",
+  "name": "칠곡군",
+  "region": "경상북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m219.svg"
+ },
+ {
+  "code": "m220",
+  "name": "예천군",
+  "region": "경상북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m220.svg"
+ },
+ {
+  "code": "m221",
+  "name": "봉화군",
+  "region": "경상북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m221.svg"
+ },
+ {
+  "code": "m222",
+  "name": "울진군",
+  "region": "경상북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m222.svg"
+ },
+ {
+  "code": "m223",
+  "name": "울릉군",
+  "region": "경상북도",
+  "level": "기초",
+  "flag": "/static/img/muni/m223.svg"
+ },
+ {
+  "code": "m224",
+  "name": "경상남도",
+  "region": "경상남도",
+  "level": "광역",
+  "flag": "/static/img/muni/m224.svg"
+ },
+ {
+  "code": "m225",
+  "name": "창원시",
+  "region": "경상남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m225.svg"
+ },
+ {
+  "code": "m226",
+  "name": "진주시",
+  "region": "경상남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m226.svg"
+ },
+ {
+  "code": "m227",
+  "name": "통영시",
+  "region": "경상남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m227.svg"
+ },
+ {
+  "code": "m228",
+  "name": "사천시",
+  "region": "경상남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m228.svg"
+ },
+ {
+  "code": "m229",
+  "name": "김해시",
+  "region": "경상남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m229.svg"
+ },
+ {
+  "code": "m230",
+  "name": "밀양시",
+  "region": "경상남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m230.svg"
+ },
+ {
+  "code": "m231",
+  "name": "거제시",
+  "region": "경상남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m231.svg"
+ },
+ {
+  "code": "m232",
+  "name": "양산시",
+  "region": "경상남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m232.svg"
+ },
+ {
+  "code": "m233",
+  "name": "의령군",
+  "region": "경상남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m233.svg"
+ },
+ {
+  "code": "m234",
+  "name": "함안군",
+  "region": "경상남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m234.svg"
+ },
+ {
+  "code": "m235",
+  "name": "창녕군",
+  "region": "경상남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m235.svg"
+ },
+ {
+  "code": "m236",
+  "name": "고성군",
+  "region": "경상남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m236.svg"
+ },
+ {
+  "code": "m237",
+  "name": "남해군",
+  "region": "경상남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m237.svg"
+ },
+ {
+  "code": "m238",
+  "name": "하동군",
+  "region": "경상남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m238.svg"
+ },
+ {
+  "code": "m239",
+  "name": "산청군",
+  "region": "경상남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m239.svg"
+ },
+ {
+  "code": "m240",
+  "name": "함양군",
+  "region": "경상남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m240.svg"
+ },
+ {
+  "code": "m241",
+  "name": "거창군",
+  "region": "경상남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m241.svg"
+ },
+ {
+  "code": "m242",
+  "name": "합천군",
+  "region": "경상남도",
+  "level": "기초",
+  "flag": "/static/img/muni/m242.svg"
+ },
+ {
+  "code": "m243",
+  "name": "제주특별자치도",
+  "region": "제주특별자치도",
+  "level": "광역",
+  "flag": "/static/img/muni/m243.svg"
+ }
+]
