@@ -30,6 +30,15 @@
     background:rgba(10,14,20,.88); color:#fff; text-decoration:none; font-weight:bold;
     padding:9px 16px; border-radius:8px; border:2px solid #00e676; transition:opacity .2s; }
   #homeBtn:hover, #homeBtn:focus { opacity:1; outline:none; }
+  /* 두 줄 점수판 (?lines=2): 선수마다 한 줄, 이닝 줄이 가운데 */
+  #bar.two-line { flex-direction:column; min-width:560px; }
+  #bar.two-line .pl { display:flex; align-items:center; gap:18px; padding:6px 22px; text-align:left; }
+  #bar.two-line .pl .nm { flex:1; font-size:24px; }
+  #bar.two-line .pl .sc { font-size:40px; min-width:84px; text-align:right; }
+  #bar.two-line .pl .tg { font-size:16px; min-width:190px; text-align:right; }
+  #bar.two-line .mid { flex-direction:row; gap:12px; padding:4px 16px;
+    border-left:none; border-right:none; border-top:1px solid #335; border-bottom:1px solid #335; }
+  #bar.two-line .mid .inn { font-size:24px; }
 </style>
 </head>
 <body>
@@ -44,6 +53,11 @@
 const CLUB = {{ club_name|tojson }};
 const params = new URLSearchParams(location.search);
 const tableNo = params.get('table');
+// 타이틀 줄·한 줄/두 줄 (2026-12-29): ?title=0 숨기기(기본 보이기), ?lines=2 두 줄(기본 한 줄),
+// ?titleText=문구 로 타이틀 직접 지정. 기본값은 기존 모습 그대로다.
+const showTitle = params.get('title') !== '0';
+const twoLines = params.get('lines') === '2';
+const titleTextParam = (params.get('titleText') || '').trim();
 // 방송 화면 자르기(px): ?crop=상,우,하,좌 또는 ?cropTop=&cropRight=&cropBottom=&cropLeft=
 // 예) ?table=1&crop=0,40,20,40  (2026-12-21)
 (function applyCrop(){
@@ -70,7 +84,8 @@ async function refresh(){
     if (tableNo) tables = tables.filter(t => String(t.table_no) === String(tableNo));
     const bar = document.getElementById('bar');
     const empty = document.getElementById('empty');
-    if (!tables.length){ bar.style.display='none'; empty.style.display='block'; return; }
+    if (!tables.length){ bar.style.display='none'; empty.style.display='block';
+      document.getElementById('meta').style.display='none'; return; }
     const t = tables[0];
     const half = Math.ceil(t.players.length/2);
     const left = t.players.slice(0,half), right = t.players.slice(half);
@@ -89,18 +104,26 @@ async function refresh(){
         return `<img src="${esc(p.flag_url||'https://flagcdn.com/w80/kr.png')}" alt="" style="height:20px;vertical-align:middle;margin-right:6px;border-radius:2px;">`;
       return '';
     };
+    const avgText = p => (p.avg === undefined || p.avg === null || p.avg === '') ? '0.000' : Number(p.avg).toFixed(3);
     const plHtml = p => `<div class="pl${p.attacking?' atk':''}"><div class="nm">${markFlagHtml(p)}${p.is_representative?'⭐':''}${esc(p.name)}</div>` +
-      `<div class="sc">${p.score}</div><div class="tg">${window.I18N?I18N.t('target'):'목표'} ${p.target||'-'} · HR ${p.hr}</div></div>`;
+      `<div class="sc">${p.score}</div><div class="tg">${window.I18N?I18N.t('target'):'목표'} ${p.target||'-'} · HR ${p.hr} · 에버 ${avgText(p)}</div></div>`;
+    bar.classList.toggle('two-line', twoLines);
+    bar.style.display='flex';
     bar.innerHTML = left.map(plHtml).join('') +
       `<div class="mid"><div class="inn">${t.inning}</div><div class="lbl">이닝 · ${esc(t.table_no)}번대</div></div>` +
       right.map(plHtml).join('');
+    // 타이틀 줄: 직접 지정 문구 > 경기명·주관·장소 > 상단 문구(서버 저장) 순으로 연동
     const metaParts = [t.match_title, t.match_host, t.match_place].filter(Boolean);
     const metaEl = document.getElementById('meta');
-    if (metaParts.length) {
-      metaEl.textContent = metaParts.join(' · ') + (t.ball_combo ? ' · 공 ' + t.ball_combo : '');
+    const titleText = titleTextParam
+      || (metaParts.length ? metaParts.join(' · ') + (t.ball_combo ? ' · 공 ' + t.ball_combo : '') : '')
+      || (t.banner_text || '');
+    if (showTitle && titleText) {
+      metaEl.textContent = titleText;
       metaEl.style.display = 'block';
+      metaEl.style.bottom = twoLines ? (24 + bar.offsetHeight + 12) + 'px' : '150px';
     } else metaEl.style.display = 'none';
-    bar.style.display='flex'; empty.style.display='none';
+    empty.style.display='none';
   }catch(e){ /* 다음 주기에 재시도 */ }
 }
 refresh();

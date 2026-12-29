@@ -106,8 +106,8 @@ function addScore(pts) {
                 if (isTeamGame) {
                     tPlayers[0].finishing = false; tPlayers[1].finishing = false;
                     tPlayers[0].cushionStartInning = 0; tPlayers[1].cushionStartInning = 0;
-                    let tScore = tPlayers[0].score + tPlayers[1].score;
-                    if (enforceFloorZero && tScore - 1 < 0) foulDelta = -tScore;
+                    // 0점 하한선 ON: 팀 합계가 남아 있어도 개인 점수는 0 아래로 내려가지 않는다 (2026-12-29)
+                    if (enforceFloorZero && cur.score - 1 < 0) foulDelta = -cur.score;
                     cur.score += foulDelta;
                 } else {
                     cur.finishing = false; cur.cushionStartInning = 0;
@@ -130,12 +130,9 @@ function addScore(pts) {
 
     let actualPts = pts;
     if (pts < 0 && enforceFloorZero) {
-        if (isTeamGame) {
-            let tScore = tPlayers[0].score + tPlayers[1].score;
-            if (tScore + pts < 0) actualPts = -tScore;
-        } else if (cur.score + pts < 0) {
-            actualPts = -cur.score;
-        }
+        // 팀전 포함 개인 점수 기준 0점 하한선: 개인 점수가 음수가 되지 않고
+        // 기록(history) 합과 점수가 항상 일치한다 (2026-12-29)
+        if (cur.score + pts < 0) actualPts = -cur.score;
     }
 
     cur.score += actualPts;
@@ -245,7 +242,8 @@ function _revertSinglePlayerLastShot(cur) {
         }
     } else if (typeof lastAction === 'number') {
         cur.score -= lastAction;
-        if (enforceFloorZero && cur.score < 0) cur.score = 0;
+        // 취소 시 인위적 0 클램프를 하면 기록 합과 점수가 어긋난다.
+        // 득점 시점에 개인 0점 하한선을 적용하므로 클램프 없이 되돌린다 (2026-12-29)
         if (isTeamGame) {
             let tTarget = tPlayers[0].target + tPlayers[1].target;
             let tScore = tPlayers[0].score + tPlayers[1].score;

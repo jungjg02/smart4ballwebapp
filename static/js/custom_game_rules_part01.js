@@ -73,7 +73,7 @@ function collectCustomRuleFormValues(ruleId) {
 
     const showRemaining = getCgrSegmentValue('show_remaining', 'true') === 'true';
     const showPlayerTime = getCgrSegmentValue('show_player_time', 'false') === 'true';
-    const showScoringRate = getCgrSegmentValue('show_scoring_rate', 'false') === 'true';
+    const showScoringRate = getCgrSegmentValue('show_scoring_rate', 'true') === 'true';
 
     const matchTimeLimitEnabled = getCgrSegmentValue('match_time_limit_enabled', 'false') === 'true';
     const matchTimeMinutes = Math.max(1, Math.min(300, parseInt(document.getElementById('cgrMatchTimeMinutesInput')?.value, 10) || 40));

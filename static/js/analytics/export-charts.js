@@ -174,7 +174,7 @@ function generateTrendSvg(trendData, overallAvg = 0) {
         const yPos = height - padB - ratio * chartH;
         return `
             <line x1="${padL}" y1="${yPos.toFixed(1)}" x2="${width - padR}" y2="${yPos.toFixed(1)}" stroke="#333" stroke-dasharray="3,3" />
-            <text x="${padL - 6}" y="${(yPos + 4).toFixed(1)}" fill="#777" font-size="9" text-anchor="end">${val.toFixed(2)}</text>
+            <text x="${padL - 6}" y="${(yPos + 4).toFixed(1)}" fill="#777" font-size="9" text-anchor="end">${val.toFixed(3)}</text>
         `;
     }).join('');
 
@@ -183,7 +183,7 @@ function generateTrendSvg(trendData, overallAvg = 0) {
         const yOverall = height - padB - ((baseOverall - minVal) / (maxVal - minVal)) * chartH;
         overallRefLine = `
             <line x1="${padL}" y1="${yOverall.toFixed(1)}" x2="${width - padR}" y2="${yOverall.toFixed(1)}" stroke="#00e676" stroke-width="1.2" stroke-dasharray="5,4" opacity="0.7" />
-            <text x="${width - padR + 4}" y="${(yOverall + 3).toFixed(1)}" fill="#00e676" font-size="8.5" font-weight="bold" text-anchor="start">통산 ${baseOverall.toFixed(2)}</text>
+            <text x="${width - padR + 4}" y="${(yOverall + 3).toFixed(1)}" fill="#00e676" font-size="8.5" font-weight="bold" text-anchor="start">통산 ${baseOverall.toFixed(3)}</text>
         `;
     }
 
@@ -203,7 +203,7 @@ function generateTrendSvg(trendData, overallAvg = 0) {
         );
         const durTip = p.durSec > 0 ? ` · ${formatAnalyticsDuration(p.durSec)}` : '';
         const labelSvg = showLabel
-            ? `<text x="${p.x.toFixed(1)}" y="${(p.y - 7).toFixed(1)}" fill="#eee" font-size="9" font-weight="bold" text-anchor="middle">${p.avg.toFixed(2)}</text>`
+            ? `<text x="${p.x.toFixed(1)}" y="${(p.y - 7).toFixed(1)}" fill="#eee" font-size="9" font-weight="bold" text-anchor="middle">${p.avg.toFixed(3)}</text>`
             : '';
 
         return `
@@ -268,7 +268,7 @@ function generateInningPatternSvg(pattern) {
         const bH = (item.avg / maxVal) * chartH;
         const y = yBase - bH;
         elems.push(`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW}" height="${bH.toFixed(1)}" rx="4" fill="${item.color}" />`);
-        elems.push(`<text x="${(x + barW / 2).toFixed(1)}" y="${(y - 5).toFixed(1)}" fill="#fff" font-size="10" font-weight="bold" text-anchor="middle">${item.avg.toFixed(2)}</text>`);
+        elems.push(`<text x="${(x + barW / 2).toFixed(1)}" y="${(y - 5).toFixed(1)}" fill="#fff" font-size="10" font-weight="bold" text-anchor="middle">${item.avg.toFixed(3)}</text>`);
         elems.push(`<text x="${(x + barW / 2).toFixed(1)}" y="${(yBase + 16).toFixed(1)}" fill="#aaa" font-size="9" text-anchor="middle">${item.label}</text>`);
     });
 

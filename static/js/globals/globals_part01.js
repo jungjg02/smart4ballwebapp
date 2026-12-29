@@ -123,7 +123,7 @@ function getDefaultCustomRuleTemplate() {
         n_ball_target: 100,
         show_remaining: true,
         show_player_time: false,
-        show_scoring_rate: false,
+        show_scoring_rate: true,
         match_time_limit_enabled: false,
         match_time_minutes: 40,
         shot_clock_enabled: true,
@@ -158,7 +158,7 @@ function normalizeShotClockExtensionConfig(cfg) {
     const src = (cfg && typeof cfg === 'object') ? cfg : {};
     const enabled = src.shot_clock_ext_enabled !== false;
     let count = parseInt(src.time_ext_count, 10);
-    if (isNaN(count)) count = 2;
+    if (isNaN(count) || count === 0) count = 2; // 기존 0회 저장값도 기본 2회로 (2026-12-29)
     count = Math.max(1, Math.min(3, count));
     return { enabled, count };
 }

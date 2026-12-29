@@ -2,6 +2,43 @@
 // [분할] 원본: static/js/scoreboard_engine_core.js (L134–L372) — 로직 변경 없음, 함수 단위 이동만 수행.
 // 그룹: turn advance + pro clock control
 
+// 시간 제한과 이닝 제한이 동시에 걸렸는지 확인 (2026-12-29)
+// 둘 다 걸렸으면 제한을 무시하고 계속 진행할지(턴 넘기기) 확인창으로 묻는다.
+// 한쪽만 걸린 경우는 기존 동작(자동 판정 종료)을 그대로 유지한다.
+function bothMatchLimitsReached() {
+    const inningLimit = parseInt(sbState.inningLimit, 10) || 0;
+    // 무제한 이닝(0)도 100이닝 안전 상한을 이닝 제한으로 본다:
+    // 시간 제한과 겹치면 확인창 없이 자동 종료되지 않는다 (2026-12-29)
+    const effectiveInningLimit = inningLimit > 0 ? inningLimit : 100;
+    if (sbState.inning < effectiveInningLimit) return false;
+    const timeLimitSec = (typeof getActiveMatchTimeLimitSec === 'function') ? getActiveMatchTimeLimitSec() : 0;
+    return timeLimitSec > 0 && proMatchElapsedSeconds >= timeLimitSec;
+}
+// 계속진행 선택은 무기한이 아니라 20이닝 단위 연장이다. 연장 구간이 끝나면
+// (시간 제한은 이미 지난 상태이므로) 다시 묻고, 취소하면 점수 판정 종료한다.
+// 안전 상한 없이 무한히 이어지는 경로를 없애기 위함 (2026-12-29)
+const BOTH_LIMITS_EXTEND_INNINGS = 20;
+function bothLimitsCurrentlyIgnored() {
+    return Boolean(sbState.bothLimitsIgnored)
+        && sbState.inning < (parseInt(sbState.bothLimitsIgnoredUntilInning, 10) || 0);
+}
+function confirmContinueDespiteBothLimits() {
+    if (bothLimitsCurrentlyIgnored()) return true;
+    if (!bothMatchLimitsReached()) return false;
+    const ok = (typeof confirm === 'function')
+        ? confirm('경기 시간 제한과 이닝 제한이 모두 도달했습니다.\n제한을 무시하고 ' + BOTH_LIMITS_EXTEND_INNINGS + '이닝 더 계속 진행하시겠습니까?\n[확인] 계속 진행(턴 넘기기) · [취소] 점수로 판정 종료')
+        : false;
+    if (ok) {
+        sbState.bothLimitsIgnored = true;
+        sbState.bothLimitsIgnoredUntilInning = sbState.inning + BOTH_LIMITS_EXTEND_INNINGS;
+        recordAction('시간·이닝 제한 동시 도달 - 제한 무시하고 ' + BOTH_LIMITS_EXTEND_INNINGS + '이닝 계속 진행 선택');
+    }
+    return ok;
+}
+window.bothMatchLimitsReached = bothMatchLimitsReached;
+window.bothLimitsCurrentlyIgnored = bothLimitsCurrentlyIgnored;
+window.confirmContinueDespiteBothLimits = confirmContinueDespiteBothLimits;
+
 // 현재 턴에서 순위 미확정(rank === 0)인 다음 선수를 찾아 턴/이닝을 진행하는 공통 헬퍼
 function advanceTurnToNextActivePlayer() {
     const totalCount = sbState.players.length;
@@ -30,7 +67,7 @@ function advanceTurnToNextActivePlayer() {
         const limit = parseInt(sbState.inningLimit, 10) || 0;
         // 기본 무제한(0)이어도 수동 종료 외 경로를 보장하는 안전 상한(100이닝).
         const effectiveLimit = limit > 0 ? limit : 100;
-        if (sbState.inning >= effectiveLimit) {
+        if (sbState.inning >= effectiveLimit && !confirmContinueDespiteBothLimits()) {
             assignRemainingRanksByPercentage();
             sbState.matchFinished = true;
             sbState.limitReached = true;
@@ -100,6 +137,7 @@ function enforceMultiPlayerBallOrder() {
 
 function handleMatchTimeLimitReached() {
     if (sbState.matchFinished) return;
+    if (confirmContinueDespiteBothLimits()) return;
     stopProMatchClock();
     if (typeof stopShotClock === 'function') stopShotClock();
 
@@ -158,7 +196,7 @@ function startProMatchClock() {
             }
         }
 
-        if (timeLimitSec > 0 && proMatchElapsedSeconds >= timeLimitSec) {
+        if (timeLimitSec > 0 && proMatchElapsedSeconds >= timeLimitSec && !bothLimitsCurrentlyIgnored()) {
             handleMatchTimeLimitReached();
         }
     }, 1000);

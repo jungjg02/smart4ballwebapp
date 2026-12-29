@@ -39,6 +39,16 @@
   </div>
   <p class="note">방송 오버레이는 OBS 브라우저 소스에 위 주소를 넣으면 투명 배경 한 줄 점수판으로 표시됩니다.
   특정 당구대만 보이려면 주소 뒤에 <b>?table=1</b> 처럼 붙이세요. 2초마다 자동 갱신됩니다.</p>
+  <div style="margin-top:8px">
+    <label><input type="checkbox" id="ovTitle" checked> 타이틀 줄 보이기</label>
+    <label style="margin-left:12px">점수판
+      <select id="ovLines"><option value="1">한 줄</option><option value="2">두 줄</option></select>
+    </label>
+    <label style="margin-left:12px">타이틀 문구(비우면 경기명·상단 문구 연동):
+      <input type="text" id="ovTitleText" size="24" placeholder="예: 광주당구모임 정기모임"></label>
+    <button type="button" onclick="buildOverlayUrl()">오버레이 주소 만들기</button>
+    <p class="note" id="ovUrl"></p>
+  </div>
 </div>
 <div class="card">
   <h3 style="margin-top:0">점수판 배경색 · 상단 문구</h3>
@@ -364,6 +374,18 @@ async function saveCheer(){
     const d = await r.json();
     document.getElementById('cheerPreview').textContent = d.sentence || '표시할 응원 문구가 없습니다.';
   }catch(e){ document.getElementById('cheerPreview').textContent = '불러오지 못했습니다.'; }
+}
+function buildOverlayUrl(){
+  const club = document.getElementById('clubSel').value;
+  const q = new URLSearchParams();
+  if (!document.getElementById('ovTitle').checked) q.set('title', '0');
+  if (document.getElementById('ovLines').value === '2') q.set('lines', '2');
+  const tt = document.getElementById('ovTitleText').value.trim();
+  if (tt) q.set('titleText', tt);
+  const qs = q.toString();
+  const url = location.origin + '/overlay/' + encodeURIComponent(club) + (qs ? '?' + qs : '');
+  document.getElementById('lnkOverlay').href = url;
+  document.getElementById('ovUrl').innerHTML = '<b>' + esc(url) + '</b> (위 방송 오버레이 버튼 주소도 이 주소로 바뀌었습니다)';
 }
 function buildCropUrl(){
   const club = document.getElementById('clubSel').value;

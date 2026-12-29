@@ -214,6 +214,17 @@ def extras_live(club_name):
             "ORDER BY table_no ASC",
             (club_name,),
         ).fetchall()
+        banner_text = ""
+        try:
+            _banner_ensure(conn)
+            brow = conn.execute(
+                "SELECT banner_text FROM clubs WHERE name = ?", (club_name,)
+            ).fetchone()
+            if brow:
+                banner_text = (brow["banner_text"] or "").strip()
+            conn.commit()
+        except Exception:
+            banner_text = ""
         tables = []
         for r in rows:
             players = []
@@ -231,7 +242,7 @@ def extras_live(club_name):
                     "mark": prof.get('mark') or empty_player_mark(mark),
                     "score": int(r[f'p{i}_score'] or 0),
                     "target": int(r[f'p{i}_target'] or 0),
-                    "avg": r[f'p{i}_avg'],
+                    "avg": f"{float(r[f'p{i}_avg'] or 0):.3f}",
                     "hr": int(r[f'p{i}_hr'] or 0),
                     "attacking": int(r['turn'] or 1) == i,
                 })
@@ -243,6 +254,7 @@ def extras_live(club_name):
                 "game_rule": r['game_rule'] or '',
                 "players": players,
                 "club_mark": mark,
+                "banner_text": banner_text,
                 **meta,
             })
     finally:

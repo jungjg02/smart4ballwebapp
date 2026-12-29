@@ -100,7 +100,8 @@ function updateShotClockExtensionButtonUI() {
         ? Math.max(0, Math.min(maxExt, parseInt(curPlayer.timeExtensionsRemaining, 10) || 0))
         : 0;
 
-    if (extSettings.enabled && curPlayer && !(curPlayer.rank > 0)) {
+    const shotClockOn = (typeof getEffectiveShotClockLimit === 'function') ? getEffectiveShotClockLimit() > 0 : true;
+    if (extSettings.enabled && shotClockOn && curPlayer && !(curPlayer.rank > 0)) {
         extBtn.style.display = 'inline-block';
         extBtn.innerText = `+연장 ${'●'.repeat(remExt)}${'○'.repeat(maxExt - remExt)}`;
         extBtn.disabled = (remExt <= 0);
@@ -196,6 +197,15 @@ function startShotClockCountdown(customCfg) {
 }
 
 function extendShotClock() {
+    // 샷클락 미사용 경기에서는 연장 자체를 차단한다 (버튼 숨김과 이중 방어, 2026-12-29)
+    if (typeof getEffectiveShotClockLimit === 'function' && getEffectiveShotClockLimit() <= 0) return;
+    // 일시정지 중 연장은 횟수만 차감되고 재개 시 사라지므로 차단한다 (2026-12-29)
+    if (typeof isGamePaused !== 'undefined' && isGamePaused) {
+        if (typeof showInlineScoreboardNotice === 'function') {
+            showInlineScoreboardNotice('⚠️ 일시정지 중에는 제한시간을 연장할 수 없습니다.', 2000);
+        }
+        return;
+    }
     if (typeof ensureMatchStarted === 'function' && !ensureMatchStarted()) return;
     if (typeof sbState !== 'undefined' && sbState && sbState.matchFinished) return;
 
@@ -222,7 +232,8 @@ function extendShotClock() {
         : { enabled: !customCfg || customCfg.shot_clock_ext_enabled !== false, count: 2 };
     if (!extSettings.enabled) return;
 
-    const addSec = getEffectiveShotClockLimit() || 40;
+    const addSec = getEffectiveShotClockLimit();
+    if (!addSec || addSec <= 0) return;
     curPlayer.timeExtensionsRemaining = remExt - 1;
     currentShotClock = (parseInt(currentShotClock, 10) || 0) + addSec;
     shotClockRingTotal = Math.max(shotClockRingTotal || 0, currentShotClock);
