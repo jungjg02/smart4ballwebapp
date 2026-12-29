@@ -60,12 +60,14 @@ def _validate_actor_scope(req_payload, target_club_name, target_table_no=None):
             "message": "당구대 태블릿 인증 세션이 만료되었습니다. 다시 로그인해주세요."
         }), 401
 
-    if t_ctx['club_name'] and _normalize_club_name(t_ctx['club_name']) != _normalize_club_name(target_club_name):
+    if not t_ctx['club_name'] or _normalize_club_name(t_ctx['club_name']) != _normalize_club_name(target_club_name):
         return jsonify({
             "status": "error",
             "message": "본인 소속 동호회의 당구대 및 경기 기록만 처리할 수 있습니다."
         }), 403
 
+    if target_table_no is not None and t_ctx['table_no'] is None:
+        return jsonify({"status": "error", "message": "배정된 당구대가 없는 태블릿 계정은 테이블을 제어할 수 없습니다."}), 403
     if target_table_no is not None and t_ctx['table_no'] is not None:
         if int(t_ctx['table_no']) != int(target_table_no):
             return jsonify({

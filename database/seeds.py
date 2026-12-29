@@ -18,8 +18,11 @@ def seed_initial_data(cursor):
         # 남긴다. 로그인 후 반드시 변경할 것. (기존 DB에는 영향 없음)
         initial_pwd = secrets.token_urlsafe(12)
         initial_pwd_hash = generate_password_hash(initial_pwd)
-        cursor.execute("INSERT OR IGNORE INTO admins (admin_id, password) VALUES ('admin', ?)", (initial_pwd_hash,))
-        cursor.execute("INSERT OR IGNORE INTO admins (admin_id, password) VALUES ('jungjg', ?)", (initial_pwd_hash,))
+        # must_change_password=1: 로그인 응답에 변경 필요 신호를 싣기 위함.
+        # 두 계정이 같은 초기 비밀번호를 공유하므로, 한쪽만 변경하면 다른
+        # 쪽은 여전히 초기 비밀번호 상태로 남는다 (플래그도 계정별로 유지).
+        cursor.execute("INSERT OR IGNORE INTO admins (admin_id, password, must_change_password) VALUES ('admin', ?, 1)", (initial_pwd_hash,))
+        cursor.execute("INSERT OR IGNORE INTO admins (admin_id, password, must_change_password) VALUES ('jungjg', ?, 1)", (initial_pwd_hash,))
         try:
             _init_pw_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'initial_admin_password.txt')
             with open(_init_pw_path, 'w', encoding='utf-8') as _f:

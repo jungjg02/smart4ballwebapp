@@ -63,6 +63,16 @@ _scheduler_lock_fp = None
 _last_scheduler_lock_attempt_ts = 0.0
 _SCHEDULER_RETRY_INTERVAL_SEC = 60.0
 
+# ZIP 복원 폭탄(zip bomb) 방지 상한. 정상 통합 백업(소스+DB+영수증 등,
+# 현재 수십 MB 수준)보다 넉넉하게 잡아 정상 복원은 막지 않으면서
+# 비정상적으로 부풀어 오르는 아카이브는 추출 전에 거부한다.
+_MAX_RESTORE_ZIP_ENTRIES = 20000                 # 아카이브 항목(파일+폴더) 수
+_MAX_RESTORE_ZIP_TOTAL_BYTES = 1024 * 1024 * 1024        # 전체 압축 해제 크기 1GB
+_MAX_RESTORE_ZIP_FILE_BYTES = 256 * 1024 * 1024          # 파일 1개 압축 해제 크기 256MB
+_MAX_RESTORE_ZIP_RATIO = 200                     # 압축 해제/압축 비율 상한
+_RATIO_CHECK_MIN_FILE_BYTES = 1024 * 1024        # 비율 검사는 1MB 이상 파일부터
+_RATIO_CHECK_MIN_TOTAL_BYTES = 10 * 1024 * 1024  # 전체 비율 검사는 합계 10MB부터
+
 _DB_LOCK_TAG = hashlib.md5(os.path.abspath(DB_PATH).encode('utf-8')).hexdigest()[:12]
 _SCHEDULER_LOCK_PATH = os.path.join(tempfile.gettempdir(), f"smart_4ball_sched_{_DB_LOCK_TAG}.lock")
 _BACKUP_EXEC_LOCK_PATH = os.path.join(tempfile.gettempdir(), f"smart_4ball_bkp_exec_{_DB_LOCK_TAG}.lock")
@@ -439,6 +449,81 @@ def _ensure_backup_scheduler_started():
 # 2. 통합 ZIP 및 단일 SQLite DB 안전 복원 엔진
 # =========================================================================
 
+def _validate_restore_zip_members(members, extract_dir):
+    """추출 전에 ZIP 항목 전체를 검증하고 [(member, norm_rel, dest_path), ...]를 반환합니다.
+
+    경로 탈출(../·절대경로·드라이브 문자), 심볼릭 링크, 중복 항목, 암호화 항목과
+    zip bomb 상한(항목 수·전체/개별 압축 해제 크기·압축 비율)을 한 번에 검사합니다.
+    하나라도 어긋나면 아무것도 추출/복원하지 않고 ValueError를 냅니다.
+    """
+    if len(members) > _MAX_RESTORE_ZIP_ENTRIES:
+        raise ValueError(
+            f"백업 ZIP 항목이 너무 많습니다. (최대 {_MAX_RESTORE_ZIP_ENTRIES}개)"
+        )
+
+    extract_dir_abs = os.path.abspath(extract_dir)
+    validated = []
+    seen_rel_paths = set()
+    total_uncompressed = 0
+    total_compressed = 0
+
+    for member in members:
+        if member.flag_bits & 0x1:
+            raise ValueError("암호화된 항목이 포함된 백업 ZIP은 복원할 수 없습니다.")
+        # Unix 심볼릭 링크 항목은 링크 대상 경로를 파일 내용으로 위장할 수 있어 거부
+        unix_mode = (member.external_attr >> 16) & 0xFFFF
+        if unix_mode and (unix_mode & 0o170000) == 0o120000:
+            raise ValueError(f"심볼릭 링크가 포함된 백업 파일입니다: {member.filename}")
+
+        norm_rel = os.path.normpath(member.filename.replace('\\', '/')).replace('\\', '/')
+        if member.is_dir():
+            continue
+        if (
+            not norm_rel or norm_rel in ('.', '..')
+            or norm_rel.startswith('../') or norm_rel.startswith('/')
+            or ':' in norm_rel or '..' in norm_rel.split('/')
+        ):
+            raise ValueError(f"허용되지 않는 경로가 포함된 백업 파일입니다: {member.filename}")
+        if norm_rel in seen_rel_paths:
+            raise ValueError(f"중복된 항목이 포함된 백업 파일입니다: {member.filename}")
+        seen_rel_paths.add(norm_rel)
+
+        dest_path = os.path.abspath(os.path.join(extract_dir_abs, norm_rel))
+        if not dest_path.startswith(extract_dir_abs + os.sep):
+            raise ValueError("잘못된 압축 경로 구조입니다.")
+
+        if member.file_size < 0 or member.compress_size < 0:
+            raise ValueError("잘못된 압축 경로 구조입니다.")
+        if member.file_size > _MAX_RESTORE_ZIP_FILE_BYTES:
+            raise ValueError(
+                f"백업 ZIP 안 파일이 너무 큽니다: {member.filename} "
+                f"(파일당 최대 {_MAX_RESTORE_ZIP_FILE_BYTES // (1024 * 1024)}MB)"
+            )
+        total_uncompressed += member.file_size
+        total_compressed += member.compress_size
+        if total_uncompressed > _MAX_RESTORE_ZIP_TOTAL_BYTES:
+            raise ValueError(
+                "백업 ZIP 압축 해제 크기가 너무 큽니다. "
+                f"(최대 {_MAX_RESTORE_ZIP_TOTAL_BYTES // (1024 * 1024)}MB)"
+            )
+        if (
+            member.file_size >= _RATIO_CHECK_MIN_FILE_BYTES
+            and member.file_size > max(member.compress_size, 1) * _MAX_RESTORE_ZIP_RATIO
+        ):
+            raise ValueError(
+                f"압축 비율이 비정상적으로 높은 항목이 포함된 백업 파일입니다: {member.filename}"
+            )
+        validated.append((member, norm_rel, dest_path))
+
+    if (
+        total_uncompressed >= _RATIO_CHECK_MIN_TOTAL_BYTES
+        and total_uncompressed > max(total_compressed, 1) * _MAX_RESTORE_ZIP_RATIO
+    ):
+        raise ValueError("압축 비율이 비정상적으로 높은 백업 ZIP입니다.")
+
+    return validated
+
+
 def _extract_zip_backup_to_system(zip_filepath):
     """검증된 통합 백업 ZIP 파일에서 DB와 소스코드를 안전하게 복원합니다."""
     project_root_abs = os.path.abspath(_get_project_root_dir())
@@ -451,18 +536,27 @@ def _extract_zip_backup_to_system(zip_filepath):
         os.makedirs(extract_dir, exist_ok=True)
 
         with zipfile.ZipFile(zip_filepath, 'r') as zf:
-            for member in zf.infolist():
-                if member.is_dir():
-                    continue
-                norm_rel = os.path.normpath(member.filename).replace('\\', '/')
-                if norm_rel.startswith('../') or norm_rel.startswith('/') or ':' in norm_rel:
-                    raise ValueError(f"허용되지 않는 경로가 포함된 백업 파일입니다: {member.filename}")
-                dest_path = os.path.abspath(os.path.join(extract_dir, norm_rel))
-                if not dest_path.startswith(os.path.abspath(extract_dir) + os.sep):
-                    raise ValueError("잘못된 압축 경로 구조입니다.")
+            # 헤더 기준 사전 검증 후, 실제 추출 바이트 수도 다시 세어
+            # 헤더가 거짓인 아카이브도 상한을 넘겨 쓰지 못하게 한다.
+            validated = _validate_restore_zip_members(zf.infolist(), extract_dir)
+            extracted_total = 0
+            for member, _norm_rel, dest_path in validated:
                 os.makedirs(os.path.dirname(dest_path), exist_ok=True)
+                extracted_file = 0
                 with zf.open(member) as src_f, open(dest_path, 'wb') as dst_f:
-                    shutil.copyfileobj(src_f, dst_f)
+                    while True:
+                        chunk = src_f.read(64 * 1024)
+                        if not chunk:
+                            break
+                        extracted_file += len(chunk)
+                        extracted_total += len(chunk)
+                        if extracted_file > _MAX_RESTORE_ZIP_FILE_BYTES:
+                            raise ValueError(
+                                f"백업 ZIP 안 파일이 너무 큽니다: {member.filename}"
+                            )
+                        if extracted_total > _MAX_RESTORE_ZIP_TOTAL_BYTES:
+                            raise ValueError("백업 ZIP 압축 해제 크기가 너무 큽니다.")
+                        dst_f.write(chunk)
 
         extracted_db = os.path.join(extract_dir, 'billiards.db')
         db_restored = False

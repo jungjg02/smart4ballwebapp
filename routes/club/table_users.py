@@ -28,7 +28,14 @@ except ImportError:
 
 @club_bp.route('/api/table_users', methods=['GET'])
 def get_table_users():
-    """당구대 계정 목록 및 실시간 경기 진행/로그인 상태 조회"""
+    """당구대 계정 목록 및 실시간 경기 진행/로그인 상태 조회.
+
+    응답 최소화: 계정 식별 정보(id·user_id)와 로그인 상태(is_logged_in)는
+    시스템 관리자, 또는 본인 동호회 범위인 동호회 운영자에게만 내려준다.
+    비로그인·태블릿 요청에는 점수판 시작에 필요한 동호회·테이블·룰·쿠션
+    설정과 경기 진행 여부만 내려준다(로그인 ID 열거 방지).
+    비밀번호·세션 토큰은 어느 경우에도 포함하지 않는다.
+    """
     ctx = get_request_auth_context()
     conn = get_db_connection()
 
@@ -68,6 +75,14 @@ def get_table_users():
         d = dict(u)
         d['is_logged_in'] = bool(d['is_logged_in'])
         d['is_playing'] = bool(d['is_playing'])
+        # 관리자 전체, 동호회 운영자는 본인 동호회 행만 식별 정보 포함
+        row_privileged = bool(ctx['valid'] and (
+            ctx['role'] == 'admin'
+            or (ctx['role'] == 'club_admin' and ctx['club_name']
+                and d.get('club_name') == ctx['club_name'])))
+        if not row_privileged:
+            for sensitive in ('id', 'user_id', 'is_logged_in'):
+                d.pop(sensitive, None)
         result.append(d)
 
     return jsonify(result)
@@ -94,6 +109,8 @@ def add_table_user():
         if 'free' in cushion_cfg:
             free_count = cushion_cfg['free']
 
+    if password and len(password) < 8:
+        return jsonify({"status": "error", "message": "비밀번호는 8자 이상이어야 합니다."}), 400
     if not user_id or not password or not club_name or table_no is None:
         return jsonify({"status": "error", "message": "모든 필드를 입력해주세요."}), 400
 
@@ -148,6 +165,8 @@ def update_table_user(user_id):
         conn.close()
         return jsonify({"status": "error", "message": "본인 소속 동호회의 당구대 계정만 수정할 수 있습니다."}), 403
 
+    if password and len(password) < 8:
+        return jsonify({"status": "error", "message": "비밀번호는 8자 이상이어야 합니다."}), 400
     if password:
         pwd_hash = generate_password_hash(password)
         conn.execute('''

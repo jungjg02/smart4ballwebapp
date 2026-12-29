@@ -5,6 +5,8 @@ import os
 import json
 import time
 import secrets
+import logging
+from urllib.parse import urlparse
 from datetime import datetime, timedelta, timezone
 
 # 도커/OS 시간대와 무관하게 파이썬 프로세스 전체를 한국 표준시(KST, UTC+9)로 고정
@@ -16,11 +18,17 @@ else:
 if hasattr(time, 'tzset'):
     time.tzset()
 
-from flask import Flask, render_template, request, jsonify, Response
+from flask import Flask, render_template, request, jsonify, Response, session
+from werkzeug.exceptions import HTTPException
 from database import init_db, get_db_connection
 
 # 도메인별 분할 라우트 Blueprint 임포트
 from routes.auth_routes import auth_bp, admin_required
+from routes.auth.tokens import (
+    get_request_auth_context,
+    log_security_event,
+    _is_trusted_proxy,
+)
 from routes.club_routes import club_bp
 from routes.player_routes import player_bp
 from routes.match_routes import match_bp
@@ -42,6 +50,40 @@ from services.version_service import (
 
 app = Flask(__name__)
 app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 0
+
+
+def _env_bool(name, default=False):
+    raw = (os.environ.get(name) or '').strip().lower()
+    if not raw:
+        return default
+    return raw in ('1', 'true', 'yes', 'on')
+
+
+def _max_content_length_bytes():
+    # 통합 백업(.zip: 소스+DB+영수증)은 현재 수십 MB 수준이라 64MB는
+    # 복원을 막을 수 있어 기본 128MB로 잡는다. 영수증 스캔(12MB)·이미지
+    # 업로드 상한보다도 넉넉하다. 환경변수 MAX_CONTENT_LENGTH_MB로 조정.
+    try:
+        mb = int((os.environ.get('MAX_CONTENT_LENGTH_MB') or '128').strip())
+    except ValueError:
+        mb = 128
+    return max(1, mb) * 1024 * 1024
+
+
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE='Lax',
+    # 기본은 False: 앱이 HTTP 8723으로 직접 서빙되는 환경에서 Secure를
+    # 켜면 브라우저가 세션 쿠키를 버려 로그인이 깨진다. 모든 접속이
+    # HTTPS 리버스 프록시를 거치는 것이 확정된 뒤에만 환경변수
+    # SESSION_COOKIE_SECURE=1 로 켤 것.
+    SESSION_COOKIE_SECURE=_env_bool('SESSION_COOKIE_SECURE', False),
+    MAX_CONTENT_LENGTH=_max_content_length_bytes(),
+    # 예외를 클라이언트로 전파하지 않는다. 상세 스택은 서버 로그에만 남기고
+    # 응답은 아래 에러 핸들러의 일반 문구로 나간다 (디버그 모드는
+    # FLASK_ENV=development일 때만 __main__에서 켜진다).
+    PROPAGATE_EXCEPTIONS=False,
+)
 
 # 서버 재시작마다 자동 갱신되는 정적 리소스 버전 토큰 (Edge/Chrome 구버전 JS/CSS 캐시 방지 · KST 기준)
 APP_VERSION = datetime.now(timezone(timedelta(hours=9))).strftime('%Y%m%d_%H%M%S')
@@ -95,6 +137,188 @@ def _resolve_persistent_secret_key():
 app.secret_key = _resolve_persistent_secret_key()
 
 
+# =========================================================================
+# CSRF / CORS / 에러 노출 / 보안 로깅
+# =========================================================================
+# 인증 방식과 CSRF 근거:
+# - 주 인증은 Authorization: Bearer / X-Admin-Token / X-Table-Token 같은
+#   커스텀 헤더다. 브라우저가 자동으로 붙이는 자격증명이 아니므로 고전적
+#   CSRF(피해자 브라우저가 쿠키만으로 위조 요청 전송)가 성립하지 않고,
+#   교차 출처에서 이런 헤더를 붙이려면 CORS 프리플라이트를 통과해야 한다.
+# - 다만 로그인 시 Flask 세션 쿠키에도 토큰이 실리는 경로가 있어, 쿠키
+#   인증 요청은 SameSite=Lax에 더해 아래 Origin/Referer/Fetch-Metadata
+#   검사를 적용한다. 별도 CSRF 토큰을 도입하면 태블릿·TV·오버레이 등
+#   기존 클라이언트 전체를 바꿔야 하므로, 출처 검사로 같은 목적을 달성한다.
+# - 상태 변경 요청(POST/PUT/PATCH/DELETE)에 Origin이 있으면 동일 출처이거나
+#   환경변수 CORS_ALLOWED_ORIGINS(쉼표 구분, 예: https://example.com)에
+#   등록된 출처만 허용한다. 비브라우저 클라이언트(진단 도구 등)는 보통
+#   Origin을 보내지 않으며 헤더 인증으로 그대로 동작한다.
+# - CORS 응답 헤더는 와일드카드(*)를 쓰지 않고 허용된 출처를 그대로
+#   반사한다. 허용 목록에 없는 교차 출처 프리플라이트는 403으로 막는다.
+
+_STATE_CHANGING_METHODS = frozenset({'POST', 'PUT', 'PATCH', 'DELETE'})
+_GENERIC_ERROR_MESSAGES = {
+    400: '요청 형식이 올바르지 않습니다.',
+    401: '인증이 필요합니다. 다시 로그인해주세요.',
+    403: '요청이 허용되지 않았습니다.',
+    404: '요청한 항목을 찾을 수 없습니다.',
+    405: '허용되지 않은 요청 방식입니다.',
+    413: '업로드 파일이 너무 큽니다.',
+    429: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.',
+    500: '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.',
+}
+
+
+def _configure_security_logging():
+    """보안 이벤트 로거(4ball.security)를 표준 에러로 한 줄씩 남깁니다.
+
+    비밀번호·토큰은 log_security_event 단계에서 제거된다. 이미 핸들러가
+    붙어 있으면(재시작·테스트 재import) 중복으로 붙이지 않는다.
+    """
+    logger = logging.getLogger('4ball.security')
+    if not logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter(
+            '%(asctime)s %(levelname)s %(name)s %(message)s'
+        ))
+        logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+
+
+_configure_security_logging()
+
+
+def _allowed_cors_origins():
+    raw = (os.environ.get('CORS_ALLOWED_ORIGINS') or '').strip()
+    return {part.strip().rstrip('/') for part in raw.split(',') if part.strip()}
+
+
+def _request_hosts():
+    """동일 출처 판정에 쓸 호스트 목록 (프록시 뒤 외부 호스트 포함).
+
+    리버스 프록시가 Host를 내부 주소로 바꿔 전달하는 환경에서는 Origin의
+    외부 호스트와 request.host가 달라 정상 요청이 막힐 수 있다. 신뢰
+    프록시(사설/루프백 또는 TRUSTED_PROXY_IPS)에서 온 경우에만
+    X-Forwarded-Host 첫 값을 동일 출처 호스트로 인정한다.
+    """
+    hosts = {(request.host or '').strip().lower()}
+    forwarded_host = (request.headers.get('X-Forwarded-Host') or '').strip()
+    if forwarded_host and _is_trusted_proxy(request.remote_addr):
+        hosts.add(forwarded_host.split(',')[0].strip().lower())
+    return {h for h in hosts if h}
+
+
+def _origin_is_allowed(origin):
+    origin = (origin or '').strip().rstrip('/')
+    if not origin:
+        return False
+    if origin in _allowed_cors_origins():
+        return True
+    try:
+        netloc = (urlparse(origin).netloc or '').strip().lower()
+    except ValueError:
+        return False
+    return bool(netloc and netloc in _request_hosts())
+
+
+def _has_header_auth():
+    auth_header = (request.headers.get('Authorization') or '').strip()
+    return bool(
+        auth_header.lower().startswith('bearer ')
+        or (request.headers.get('X-Admin-Token') or '').strip()
+        or (request.headers.get('X-Table-Token') or '').strip()
+    )
+
+
+def _has_cookie_auth():
+    return bool(session.get('admin_token') or session.get('user_id') or session.get('role'))
+
+
+def _forbidden_response():
+    if (request.path or '').startswith('/api/'):
+        return jsonify({
+            'status': 'error',
+            'message': _GENERIC_ERROR_MESSAGES[403],
+        }), 403
+    return Response(_GENERIC_ERROR_MESSAGES[403], status=403, mimetype='text/plain; charset=utf-8')
+
+
+@app.before_request
+def csrf_and_cors_guard():
+    """교차 출처 상태 변경 요청(CSRF)과 허용되지 않은 CORS를 차단합니다."""
+    origin = (request.headers.get('Origin') or '').strip()
+
+    if request.method == 'OPTIONS':
+        # 프리플라이트: 허용 출처만 응답하고(헤더는 after_request가 붙임),
+        # 그 외 교차 출처는 명시적으로 거부한다.
+        if origin and not _origin_is_allowed(origin):
+            log_security_event('cors_blocked', origin_host=urlparse(origin).netloc)
+            return _forbidden_response()
+        if origin:
+            return Response('', status=204)
+        return None
+
+    if request.method not in _STATE_CHANGING_METHODS:
+        return None
+
+    if origin:
+        if not _origin_is_allowed(origin):
+            log_security_event(
+                'csrf_blocked', origin_host=urlparse(origin).netloc,
+                header_auth=_has_header_auth(), cookie_auth=_has_cookie_auth(),
+            )
+            return _forbidden_response()
+        return None
+
+    # Origin이 없는 경우: 쿠키 인증 요청에 한해 Referer와
+    # Sec-Fetch-Site로 교차 출처 여부를 보조 판정한다. 헤더 인증 요청은
+    # 브라우저가 자동으로 자격증명을 붙이지 않으므로 그대로 통과시킨다.
+    if _has_cookie_auth() and not _has_header_auth():
+        referer = (request.headers.get('Referer') or '').strip()
+        if referer:
+            referer_origin = '{0.scheme}://{0.netloc}'.format(urlparse(referer))
+            if not _origin_is_allowed(referer_origin):
+                log_security_event(
+                    'csrf_blocked', referer_host=urlparse(referer).netloc,
+                    cookie_auth=True,
+                )
+                return _forbidden_response()
+        if (request.headers.get('Sec-Fetch-Site') or '').strip().lower() == 'cross-site':
+            log_security_event('csrf_blocked', fetch_site='cross-site', cookie_auth=True)
+            return _forbidden_response()
+    return None
+
+
+def _generic_error_response(status):
+    message = _GENERIC_ERROR_MESSAGES.get(status, _GENERIC_ERROR_MESSAGES[500])
+    if (request.path or '').startswith('/api/'):
+        return jsonify({'status': 'error', 'message': message}), status
+    return Response(message, status=status, mimetype='text/plain; charset=utf-8')
+
+
+@app.errorhandler(400)
+@app.errorhandler(401)
+@app.errorhandler(403)
+@app.errorhandler(404)
+@app.errorhandler(405)
+@app.errorhandler(413)
+@app.errorhandler(429)
+def handle_http_error(error):
+    """HTTP 오류를 내부 정보 없이 일반 문구로 응답합니다."""
+    return _generic_error_response(getattr(error, 'code', 500) or 500)
+
+
+@app.errorhandler(Exception)
+def handle_unexpected_error(error):
+    """예상 못 한 예외: 스택·SQL·경로는 서버 로그에만, 응답은 일반 문구로."""
+    if isinstance(error, HTTPException):
+        return _generic_error_response(error.code or 500)
+    app.logger.exception('처리되지 않은 서버 오류: %s %s', request.method, request.path)
+    log_security_event('server_error', error_type=type(error).__name__)
+    return _generic_error_response(500)
+
+
 @app.context_processor
 def inject_app_version():
     """모든 HTML 템플릿에 정적 파일 캐시 토큰(app_version)과 자동 관리 버전(app_release_version)을 자동 주입합니다."""
@@ -106,7 +330,76 @@ def inject_app_version():
 
 @app.after_request
 def add_no_cache_headers(response):
-    """Edge·Chrome 브라우저가 구버전 JS/CSS, PWA 워커 및 API 응답을 디스크 캐시에서 재사용하지 않도록 방지합니다."""
+    """보안 헤더를 모든 응답에 붙이고, 구버전 JS/CSS·API 응답 캐시 재사용을 방지합니다.
+
+    함께 처리하는 것:
+    - CORS: 허용된 출처(동일 출처 또는 CORS_ALLOWED_ORIGINS)만 반사하고
+      와일드카드는 쓰지 않는다.
+    - 에러 노출: 5xx JSON 응답의 message/error를 일반 문구로 교체해
+      예외 문자열(SQL·파일 경로 등)이 클라이언트로 새지 않게 한다.
+    - 보안 로깅: 403 거부와 관리자·운영자의 상태 변경 작업을 기록한다.
+    """
+    origin = (request.headers.get('Origin') or '').strip()
+    if origin and _origin_is_allowed(origin):
+        response.headers['Access-Control-Allow-Origin'] = origin.rstrip('/')
+        response.headers['Vary'] = 'Origin'
+        response.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS'
+        response.headers['Access-Control-Allow-Headers'] = (
+            'Authorization, Content-Type, X-Admin-Token, X-Table-User, X-Table-Token'
+        )
+        response.headers['Access-Control-Max-Age'] = '600'
+
+    if response.status_code >= 500 and response.mimetype == 'application/json':
+        try:
+            payload = response.get_json(silent=True)
+        except Exception:
+            payload = None
+        if isinstance(payload, dict) and ('message' in payload or 'error' in payload):
+            generic = _GENERIC_ERROR_MESSAGES[500]
+            if 'message' in payload:
+                payload['message'] = generic
+            if 'error' in payload:
+                payload['error'] = generic
+            response.set_data(json.dumps(payload, ensure_ascii=False))
+            log_security_event('server_error_response', status=response.status_code)
+
+    if response.status_code == 403 and (request.path or '').startswith('/api/'):
+        log_security_event('http_forbidden', status=403)
+    elif (
+        request.method in _STATE_CHANGING_METHODS
+        and response.status_code < 400
+        and (request.path or '').startswith('/api/')
+        and request.path not in (
+            '/api/system/login', '/api/system/logout', '/api/system/check_session',
+            '/api/clubs/verify', '/api/clubs/verify_password',
+            '/api/clubs/live/update', '/api/live_tables/update',
+            '/api/clubs/match/save', '/api/clubs/matches',
+            '/api/analytics/head_to_head',
+        )
+    ):
+        # 관리자·동호회 운영자의 상태 변경 작업을 감사 로그로 남긴다.
+        # 점수판 라이브 갱신처럼 초 단위로 반복되는 경로는 제외한다.
+        try:
+            ctx = get_request_auth_context()
+        except Exception:
+            ctx = {'valid': False}
+        if ctx.get('valid') and ctx.get('role') in ('admin', 'club_admin'):
+            log_security_event(
+                'admin_action', user_id=ctx.get('user_id'), role=ctx.get('role'),
+                club_name=ctx.get('club_name'), status=response.status_code,
+            )
+
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    # TV 모니터/방송 오버레이는 최상위 페이지(OBS 브라우저 소스 포함)로
+    # 열리므로 SAMEORIGIN으로 충분하고, 외부 사이트 iframe 삽입은 막는다.
+    response.headers['X-Frame-Options'] = 'SAMEORIGIN'
+    response.headers['Referrer-Policy'] = 'same-origin'
+    # 인라인 스크립트/스타일을 대량 사용하는 기존 화면을 깨지 않도록
+    # script-src/style-src는 제한하지 않고, 클릭재킹·base 태그 주입·
+    # 플러그인 객체만 막는 최소 CSP를 적용한다.
+    response.headers['Content-Security-Policy'] = (
+        "frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
+    )
     path = request.path or ''
     if (
         path.startswith('/static/')

@@ -10,13 +10,20 @@ def create_schema(cursor):
     """시스템 운영에 필요한 모든 테이블 스키마 생성, 컬럼 마이그레이션,
     트리거·인덱스 구축을 수행합니다. (원본 init_db()의 DDL 부분)"""
     # 1. 시스템 관리자 · 관리자/동호회 운영자 세션 · 로그인 브루트포스 방어 테이블
+    # must_change_password: 초기 비밀번호로 생성된 계정 표시 (로그인 시
+    # 변경 필요 신호를 보내기 위함. 로그인 자체를 막지는 않는다).
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS admins (
             admin_id TEXT PRIMARY KEY,
-            password TEXT NOT NULL
+            password TEXT NOT NULL,
+            must_change_password INTEGER DEFAULT 0
         )
     ''')
+    _safe_add_columns(cursor, 'admins', [
+        ("must_change_password", "INTEGER DEFAULT 0"),
+    ])
 
+    # token에는 평문이 아니라 해시('sha256:<hex>')가 저장된다.
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS admin_sessions (
             token TEXT PRIMARY KEY,
@@ -108,6 +115,9 @@ def create_schema(cursor):
     )
 
     # 5. 당구대 사용자 ID 테이블
+    # session_token에는 평문이 아니라 해시('sha256:<hex>', 중복 로그인 시
+    # 쉼표 구분)가 저장된다. session_token_expires_at은 UTC 문자열이며
+    # NULL은 레거시 토큰(첫 사용 시 유예 부여)을 뜻한다.
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS table_users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -117,6 +127,7 @@ def create_schema(cursor):
             table_no INTEGER NOT NULL,
             game_rule TEXT DEFAULT '2p_4ball_1cushion',
             session_token TEXT DEFAULT '',
+            session_token_expires_at TEXT DEFAULT NULL,
             c3_count INTEGER DEFAULT 1,
             free_count INTEGER DEFAULT 0
         )
@@ -124,6 +135,7 @@ def create_schema(cursor):
     _safe_add_columns(cursor, 'table_users', [
         ("game_rule", "TEXT DEFAULT '2p_4ball_1cushion'"),
         ("session_token", "TEXT DEFAULT ''"),
+        ("session_token_expires_at", "TEXT DEFAULT NULL"),
         ("c3_count", "INTEGER DEFAULT 1"),
         ("free_count", "INTEGER DEFAULT 0"),
     ])

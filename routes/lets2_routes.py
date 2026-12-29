@@ -9,6 +9,8 @@
 기존 데이터는 보존하고 새 컬럼/테이블만 멱등하게 추가한다.
 """
 
+import base64
+import binascii
 import json
 import os
 import re
@@ -23,14 +25,18 @@ try:
         club_or_admin_required,
         table_or_club_or_admin_required,
         get_request_auth_context,
+        get_table_user_auth_context,
         is_authorized_for_club,
+        _normalize_club_str,
     )
 except ImportError:  # pragma: no cover
     from auth_routes import (  # type: ignore
         club_or_admin_required,
         table_or_club_or_admin_required,
         get_request_auth_context,
+        get_table_user_auth_context,
         is_authorized_for_club,
+        _normalize_club_str,
     )
 
 lets2_bp = Blueprint('lets2_bp', __name__)
@@ -50,6 +56,52 @@ def _scope_error(club_name):
     if ctx.get('valid') and ctx.get('role') == 'club_admin' and not is_authorized_for_club(club_name):
         return jsonify({"status": "error", "message": "타 동호회 정보에는 접근할 수 없습니다."}), 403
     return None
+
+
+# 동호회 마크 이미지: 래스터 이미지 data URL만 허용한다.
+# SVG(data:image/svg+xml)는 스크립트를 품을 수 있어 차단하고, base64 문자셋과
+# 실제 파일 시그니처(magic bytes)까지 확인해 확장자 위장·속성 탈출 페이로드를 막는다.
+_MARK_IMAGE_RE = re.compile(
+    r'^data:image/(png|jpeg|gif|webp);base64,([A-Za-z0-9+/]+={0,2})$')
+_MARK_MAGIC = {
+    'png': lambda b: b.startswith(b'\x89PNG\r\n\x1a\n'),
+    'jpeg': lambda b: b.startswith(b'\xff\xd8\xff'),
+    'gif': lambda b: b.startswith((b'GIF87a', b'GIF89a')),
+    'webp': lambda b: len(b) >= 12 and b[:4] == b'RIFF' and b[8:12] == b'WEBP',
+}
+_MARK_IMAGE_MAX_LEN = 400000
+
+
+def _is_valid_mark_image(image):
+    """마크 이미지 data URL이 허용 형식(png/jpeg/gif/webp base64)인지 검증한다. 빈 값은 '마크 없음'으로 허용."""
+    if not image:
+        return True
+    if len(image) > _MARK_IMAGE_MAX_LEN:
+        return False
+    m = _MARK_IMAGE_RE.match(image)
+    if not m:
+        return False
+    payload = m.group(2)
+    if len(payload) % 4 != 0:
+        return False
+    try:
+        raw = base64.b64decode(payload, validate=True)
+    except (binascii.Error, ValueError):
+        return False
+    return bool(raw) and _MARK_MAGIC[m.group(1)](raw)
+
+
+def _safe_mark_image(value):
+    """저장된 마크 이미지를 화면에 내보내기 전 정화한다.
+
+    과거에 저장된 data URL 중 허용 형식이 아닌 것(SVG·스크립트·속성 탈출 시도)은
+    빈 값으로 떨어뜨려 어떤 템플릿에서도 실행되지 않게 한다. 정상 래스터
+    data URL과 상대 경로 마크는 그대로 통과시켜 기존 표시를 유지한다.
+    """
+    image = (value or '').strip()
+    if image.lower().startswith('data:') and not _is_valid_mark_image(image):
+        return ''
+    return image
 
 
 def _cols(conn, table):
@@ -198,7 +250,7 @@ def _mark_from_row(row):
     """clubs 행 -> 마크 dict (텍스트 폴백 없음)."""
     return {
         "mark_text": (row['mark_text'] or '').strip() if row else '',
-        "mark_image": (row['mark_image'] or '').strip() if row else '',
+        "mark_image": _safe_mark_image(row['mark_image']) if row else '',
         "show_flag": True if not row or row['show_flag'] is None else bool(row['show_flag']),
         "show_mark": True if not row or row['show_mark'] is None else bool(row['show_mark']),
         "show_muni_flag": True if not row or 'show_muni_flag' not in row.keys()
@@ -363,8 +415,9 @@ def save_club_mark():
     if err:
         return err
     image = (req.get('mark_image') or '').strip()
-    if image and (not image.startswith('data:image/') or len(image) > 400000):
-        return jsonify({"status": "error", "message": "마크 이미지는 300KB 이하 이미지여야 합니다."}), 400
+    if not _is_valid_mark_image(image):
+        return jsonify({"status": "error",
+                        "message": "마크 이미지는 300KB 이하의 PNG·JPEG·GIF·WEBP 이미지여야 합니다. (SVG는 사용할 수 없습니다)"}), 400
     conn = get_db_connection()
     try:
         _ensure(conn)
@@ -409,17 +462,47 @@ def save_display_flags():
     return jsonify({"status": "ok"})
 
 
+def _live_meta_scope_error(req, club, table_no):
+    """라이브 메타 저장 주체가 대상 동호회·테이블 범위 안인지 검증한다.
+
+    - 시스템 관리자(admin): 범위 제한 없음
+    - 동호회 운영자(club_admin): 본인 동호회만
+    - 당구대 태블릿: 본인 소속 동호회 + 본인에게 배정된 테이블만.
+      소속 동호회나 테이블 번호가 비어 있는 태블릿 계정은 범위를 특정할 수
+      없으므로 어떤 동호회·테이블도 수정할 수 없다.
+    """
+    ctx = get_request_auth_context()
+    if ctx.get('valid') and ctx.get('role') == 'admin':
+        return None
+    if ctx.get('valid') and ctx.get('role') == 'club_admin':
+        if is_authorized_for_club(club):
+            return None
+        return jsonify({"status": "error", "message": "타 동호회의 라이브 정보는 수정할 수 없습니다."}), 403
+    tctx = get_table_user_auth_context(req)
+    if not tctx.get('valid'):
+        return jsonify({"status": "error", "message": "인증 세션이 필요하거나 만료되었습니다. 다시 로그인해주세요."}), 401
+    tclub = _normalize_club_str(tctx.get('club_name'))
+    if not tclub or tclub != _normalize_club_str(club):
+        return jsonify({"status": "error", "message": "본인 소속 동호회의 당구대만 수정할 수 있습니다."}), 403
+    if tctx.get('table_no') is None or int(tctx['table_no']) != int(table_no):
+        return jsonify({"status": "error", "message": "본인에게 배정된 당구대만 수정할 수 있습니다."}), 403
+    return None
+
+
 @lets2_bp.route('/api/lets2/live-meta', methods=['POST'])
 @table_or_club_or_admin_required
 def save_live_meta():
     req = request.get_json(force=True) or {}
-    club = (req.get('club_name') or '').strip()
+    club = _normalize_club_str(req.get('club_name'))
     try:
         table_no = int(req.get('table_no'))
     except (TypeError, ValueError):
         return jsonify({"status": "error", "message": "테이블 번호가 필요합니다."}), 400
     if not club:
         return jsonify({"status": "error", "message": "동호회가 필요합니다."}), 400
+    err = _live_meta_scope_error(req, club, table_no)
+    if err:
+        return err
     meta = {
         "match_title": (req.get('match_title') or '').strip()[:80],
         "match_host": (req.get('match_host') or '').strip()[:80],

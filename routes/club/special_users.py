@@ -42,6 +42,8 @@ def add_special_user():
         purpose = 'tv_monitor'
     description = req.get('description', '').strip()
 
+    if password and len(password) < 8:
+        return jsonify({"status": "error", "message": "비밀번호는 8자 이상이어야 합니다."}), 400
     if not user_id or not password:
         return jsonify({"status": "error", "message": "아이디와 비밀번호를 모두 입력하세요."}), 400
 
@@ -82,6 +84,8 @@ def update_special_user(user_id):
         return jsonify({"status": "error", "message": "특수목적 계정을 찾을 수 없습니다."}), 404
 
     try:
+        if password and len(password) < 8:
+            return jsonify({"status": "error", "message": "비밀번호는 8자 이상이어야 합니다."}), 400
         if password:
             pwd_hash = generate_password_hash(password)
             conn.execute('''

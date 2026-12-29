@@ -15,19 +15,21 @@
 import base64
 import binascii
 import glob
+import hashlib
+import hmac
 import json
 import os
 import re
 from datetime import datetime
 
-from flask import Blueprint, jsonify, render_template, request, send_file
+from flask import Blueprint, current_app, jsonify, render_template, request, send_file
 
 from database import get_db_connection
 
 try:
-    from routes.auth_routes import get_request_auth_context, is_authorized_for_club, table_or_club_or_admin_required
+    from routes.auth_routes import get_request_auth_context, is_authorized_for_club, table_or_club_or_admin_required, _normalize_club_str
 except ImportError:  # pragma: no cover
-    from auth_routes import get_request_auth_context, is_authorized_for_club, table_or_club_or_admin_required
+    from auth_routes import get_request_auth_context, is_authorized_for_club, table_or_club_or_admin_required, _normalize_club_str
 
 extras_bp = Blueprint('extras_bp', __name__)
 
@@ -403,9 +405,33 @@ def _find_scorecard_image(club_name, history_id):
     return hits[0] if hits else None
 
 
+def _scorecard_image_token(history_id):
+    """경기번호에 묶인 추측 불가능한 서명 토큰(HMAC-SHA256, 128비트).
+
+    순차 경기번호만으로 스코어카드 이미지를 열람·열거할 수 없게 한다.
+    비밀키는 앱이 영속 보장하는 Flask secret_key를 쓴다. 비밀키가 없으면
+    빈 토큰을 돌려주고 조회는 닫힌 상태(fail-closed)로 둔다.
+    주의: 기록 페이지(/record/<번호>) 자체가 순차 공유 링크라, 그 페이지를
+    여는 사람은 서명 URL을 함께 받는다. 토큰은 이미지 직접 열거를 막는
+    장치이며 기록 공유 자체를 비공개로 만들지는 않는다.
+    """
+    try:
+        secret = current_app.secret_key
+    except Exception:
+        secret = None
+    if not secret:
+        return ''
+    if isinstance(secret, str):
+        secret = secret.encode('utf-8')
+    msg = ('scorecard-image-v1:%d' % int(history_id)).encode('utf-8')
+    return hmac.new(secret, msg, hashlib.sha256).hexdigest()[:32]
+
+
 def _scorecard_image_url(club_name, history_id):
     if _find_scorecard_image(club_name, history_id):
-        return '/api/extras/record/%d/scorecard-image' % int(history_id)
+        token = _scorecard_image_token(history_id)
+        if token:
+            return '/api/extras/record/%d/scorecard-image/%s' % (int(history_id), token)
     return ''
 
 
@@ -424,10 +450,12 @@ def upload_scorecard_image(history_id):
     if not row:
         return jsonify({"status": "error", "message": "경기 기록을 찾을 수 없습니다."}), 404
     club_name = row['club_name']
-    err = _club_scope_error(club_name)
-    if err:
-        return err
     req = request.get_json(silent=True) or {}
+    # 업로드 범위: 관리자 전체, 동호회 운영자·태블릿은 본인 소속 동호회 기록만.
+    # (타 동호회 태블릿이 먼저 이미지를 심어 두는 것을 막는다.)
+    can_upload, _role = _banner_can_edit(club_name, req)
+    if not can_upload:
+        return jsonify({"status": "error", "message": "본인 소속 동호회의 경기 기록에만 이미지를 저장할 수 있습니다."}), 403
     raw = str(req.get('image') or '')
     if raw.startswith('data:image/png;base64,'):
         raw = raw[len('data:image/png;base64,'):]
@@ -461,9 +489,14 @@ def upload_scorecard_image(history_id):
                     "image_url": _scorecard_image_url(club_name, history_id)})
 
 
-@extras_bp.route('/api/extras/record/<int:history_id>/scorecard-image', methods=['GET'])
-def get_scorecard_image(history_id):
-    """저장된 스코어카드 이미지를 보여주거나(?download=1) 내려받게 한다."""
+@extras_bp.route('/api/extras/record/<int:history_id>/scorecard-image/<token>', methods=['GET'])
+def get_scorecard_image(history_id, token):
+    """저장된 스코어카드 이미지를 보여주거나(?download=1) 내려받게 한다.
+
+    순차 경기번호만으로는 열 수 없고, 기록 응답이 발급하는 서명 토큰이
+    경로에 있어야 한다. 관리자·해당 동호회 운영자·소속 태블릿의 인증
+    요청은 토큰이 달라도 허용한다(비밀키 교체 시 운영 화면 보호).
+    """
     conn = get_db_connection()
     try:
         row = conn.execute(
@@ -473,6 +506,12 @@ def get_scorecard_image(history_id):
         conn.close()
     if not row:
         return jsonify({"status": "error", "message": "경기 기록을 찾을 수 없습니다."}), 404
+    expected = _scorecard_image_token(history_id)
+    token_ok = bool(expected) and hmac.compare_digest(str(token or ''), expected)
+    if not token_ok:
+        can_view, _role = _banner_can_edit(row['club_name'])
+        if not can_view:
+            return jsonify({"status": "error", "message": "이미지 링크가 올바르지 않습니다."}), 403
     path = _find_scorecard_image(row['club_name'], history_id)
     if not path or not os.path.isfile(path):
         return jsonify({"status": "error", "message": "저장된 스코어카드 이미지가 없습니다."}), 404
@@ -581,8 +620,10 @@ def _banner_can_edit(club_name, payload=None):
         from auth_routes import get_table_user_auth_context  # type: ignore
     tctx = get_table_user_auth_context(payload or {})
     if tctx.get('valid'):
-        tclub = (tctx.get('club_name') or '').strip()
-        if not tclub or tclub == club_name:
+        tclub = _normalize_club_str(tctx.get('club_name'))
+        # 소속 동호회가 비어 있는 태블릿 계정은 범위를 특정할 수 없으므로
+        # 어떤 동호회의 문구도 수정할 수 없다. 본인 소속 동호회만 허용한다.
+        if tclub and tclub == _normalize_club_str(club_name):
             return True, 'user'
     return False, ''
 

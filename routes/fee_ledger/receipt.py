@@ -62,6 +62,12 @@ except ImportError:
     )
 
 try:
+    # 매직 바이트 검증은 저장 경로와 같은 구현을 공유한다 (shim 재노출 목록에 없어 직접 import).
+    from routes.attendance.helpers import _validate_receipt_image_header
+except ImportError:
+    from attendance.helpers import _validate_receipt_image_header
+
+try:
     from services.receipt_vision_service import (
         get_gemini_vision_config,
         save_gemini_vision_config,
@@ -205,17 +211,30 @@ def scan_club_fee_receipt_with_ai():
     if not receipt_file or not receipt_file.filename:
         return jsonify({"status": "error", "message": "분석할 영수증 이미지 파일이 필요합니다."}), 400
 
-    img_bytes = receipt_file.read()
+    # 상한+1바이트까지만 읽어, 거대한 업로드를 통째로 메모리에 올리지 않는다.
+    img_bytes = receipt_file.read(MAX_SCAN_IMAGE_BYTES + 1)
     if not img_bytes:
         return jsonify({"status": "error", "message": "영수증 이미지 파일이 비어 있습니다."}), 400
     if len(img_bytes) > MAX_SCAN_IMAGE_BYTES:
         return jsonify({"status": "error", "message": "영수증 이미지 크기가 너무 큽니다. (최대 12MB)"}), 400
 
+    # 클라이언트가 보낸 확장자/MIME을 신뢰하지 않고 매직 바이트로 실제 형식을
+    # 판정한다. 확장자가 있으면 실제 형식과 일치해야 하며, Gemini에는 판정된
+    # MIME/대표 확장자만 넘긴다 (분석 서비스가 파일명 확장자로 MIME을 다시
+    # 추정하므로 원본 파일명을 그대로 넘기지 않는다).
+    _, upload_ext = os.path.splitext((receipt_file.filename or '').strip().lower())
+    try:
+        _kind, detected_mime, canonical_ext = _validate_receipt_image_header(
+            img_bytes[:1024], upload_ext
+        )
+    except ValueError as ve:
+        return jsonify({"status": "error", "message": str(ve)}), 400
+
     try:
         result = analyze_receipt_image_with_gemini(
             img_bytes,
-            mime_type=receipt_file.mimetype or 'image/jpeg',
-            filename=receipt_file.filename or ''
+            mime_type=detected_mime,
+            filename=f'receipt{canonical_ext}'
         )
         if not result.get('configured'):
             return jsonify({

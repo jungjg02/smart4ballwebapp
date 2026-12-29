@@ -39,13 +39,20 @@ from .tokens import (  # noqa: F401
     table_or_club_or_admin_required,
     _is_table_duplicate_login_allowed,
 )
+from .tokens import new_password_error
 
 @auth_bp.route('/api/system/admins', methods=['GET'])
 @admin_required
 def list_system_admins():
-    """등록된 최고 시스템 관리자 목록 및 초기 비밀번호('1234') 사용 여부 조회 API"""
+    """등록된 최고 시스템 관리자 목록 및 초기/기본 비밀번호 사용 여부 조회 API"""
     conn = get_db_connection()
-    rows = conn.execute("SELECT admin_id, password FROM admins ORDER BY admin_id ASC").fetchall()
+    try:
+        rows = conn.execute(
+            "SELECT admin_id, password, COALESCE(must_change_password, 0) AS must_change_password "
+            "FROM admins ORDER BY admin_id ASC"
+        ).fetchall()
+    except sqlite3.OperationalError:
+        rows = conn.execute("SELECT admin_id, password FROM admins ORDER BY admin_id ASC").fetchall()
     conn.close()
 
     admins_list = []
@@ -56,9 +63,13 @@ def list_system_admins():
             is_default = check_password_hash(pwd_val, '1234')
         else:
             is_default = (pwd_val == '1234')
+        must_change_flag = r['must_change_password'] if 'must_change_password' in r.keys() else 0
         admins_list.append({
             "admin_id": r['admin_id'],
-            "is_default_password": is_default
+            "is_default_password": is_default,
+            # 초기 비밀번호(무작위) 사용 중이거나 알려진 기본값이면 True.
+            "must_change_password": bool(must_change_flag or is_default),
+            "must_change": bool(must_change_flag or is_default)
         })
 
     return jsonify({"status": "ok", "admins": admins_list})
@@ -102,10 +113,21 @@ def update_system_admin():
     if not new_id or not new_pwd:
         return jsonify({"status": "error", "message": "관리자 ID와 비밀번호를 모두 입력하세요."}), 400
 
+    pwd_error = new_password_error(new_pwd)
+    if pwd_error:
+        return jsonify({"status": "error", "message": pwd_error}), 400
+
     new_pwd_hash = generate_password_hash(new_pwd)
 
     conn = get_db_connection()
-    conn.execute("INSERT OR REPLACE INTO admins (admin_id, password) VALUES (?, ?)", (new_id, new_pwd_hash))
+    try:
+        # 비밀번호를 변경했으므로 초기/기본 비밀번호 변경 필요 플래그를 해제한다.
+        conn.execute(
+            "INSERT OR REPLACE INTO admins (admin_id, password, must_change_password) VALUES (?, ?, 0)",
+            (new_id, new_pwd_hash)
+        )
+    except sqlite3.OperationalError:
+        conn.execute("INSERT OR REPLACE INTO admins (admin_id, password) VALUES (?, ?)", (new_id, new_pwd_hash))
     if new_id in ('admin', 'jungjg'):
         conn.execute("INSERT OR REPLACE INTO system_config (key, value) VALUES ('admin_password', ?)", (new_pwd_hash,))
     conn.commit()

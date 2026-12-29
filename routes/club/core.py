@@ -29,6 +29,23 @@ try:
 except ImportError:
     from club_attendance_helpers import _remove_receipt_file
 
+try:
+    from routes.auth.tokens import (
+        _check_login_rate_limit,
+        _record_login_failure,
+        _clear_login_failure,
+        new_password_error,
+        log_security_event,
+    )
+except ImportError:
+    from auth.tokens import (  # type: ignore
+        _check_login_rate_limit,
+        _record_login_failure,
+        _clear_login_failure,
+        new_password_error,
+        log_security_event,
+    )
+
 # =========================================================================
 # 1. 동호회(Clubs) 관리 API
 # =========================================================================
@@ -68,20 +85,39 @@ def get_clubs():
 @club_bp.route('/api/clubs/verify_password', methods=['POST'])
 @club_bp.route('/api/clubs/verify', methods=['POST'])
 def verify_club_password():
-    """동호회 접근 시 비밀번호 검증 API"""
+    """동호회 접근 시 비밀번호 검증 API (로그인과 같은 속도제한 적용)
+
+    속도제한 키는 'club:<동호회명>'으로 로그인 계정 키와 충돌하지 않게 한다.
+    연속 실패 한도/잠금 시간은 로그인 정책(5회/5분)을 그대로 재사용한다.
+    """
     req = request.get_json(force=True)
-    club_name = req.get('club_name') or req.get('name', '').strip()
-    password = req.get('password', '').strip()
+    club_name = str(req.get('club_name') or req.get('name') or '').strip()
+    password = str(req.get('password') or '').strip()
+    rate_key = f"club:{club_name}"
+
+    lock_remain = _check_login_rate_limit(rate_key)
+    if lock_remain > 0:
+        log_security_event('club_password_blocked_lockout', club_name=club_name, remain_seconds=lock_remain)
+        mins, secs = divmod(lock_remain, 60)
+        wait_label = f"{mins}분 {secs}초" if mins > 0 else f"{secs}초"
+        return jsonify({
+            "status": "error",
+            "valid": False,
+            "message": f"비밀번호 연속 실패 한도를 초과했습니다. 보안 보호를 위해 {wait_label} 후 다시 시도해주세요."
+        }), 429
 
     conn = get_db_connection()
     club = conn.execute("SELECT password FROM clubs WHERE name = ?", (club_name,)).fetchone()
     conn.close()
 
     if not club:
+        _record_login_failure(rate_key)
+        log_security_event('club_password_failure', club_name=club_name, reason='club_not_found')
         return jsonify({"status": "error", "valid": False, "message": "동호회를 찾을 수 없습니다."}), 404
 
     db_pwd = club['password'] or ''
     if not db_pwd:
+        _clear_login_failure(rate_key)
         return jsonify({"status": "ok", "valid": True})
 
     if db_pwd.startswith('pbkdf2:') or db_pwd.startswith('scrypt:'):
@@ -92,8 +128,12 @@ def verify_club_password():
         matched = False
 
     if matched:
+        _clear_login_failure(rate_key)
+        log_security_event('club_password_success', club_name=club_name)
         return jsonify({"status": "ok", "valid": True})
     else:
+        _record_login_failure(rate_key)
+        log_security_event('club_password_failure', club_name=club_name)
         return jsonify({"status": "error", "valid": False, "message": "비밀번호가 일치하지 않습니다."}), 401
 
 
@@ -115,6 +155,12 @@ def add_club():
 
     if not name:
         return jsonify({"status": "error", "message": "동호회 이름을 입력하세요."}), 400
+
+    # 비밀번호를 설정하는 경우에만 최소 길이를 강제한다 (빈 값 = 비밀번호 없음 유지).
+    if password:
+        pwd_error = new_password_error(password)
+        if pwd_error:
+            return jsonify({"status": "error", "message": pwd_error}), 400
 
     pwd_hash = generate_password_hash(password) if password else ''
 
@@ -167,6 +213,12 @@ def update_club(club_id):
         return jsonify({"status": "error", "message": "동호회 이름 변경은 시스템 관리자만 수행할 수 있습니다."}), 403
 
     password = req.get('password')
+    # 새 비밀번호를 설정하는 경우에만 정책 적용 (빈 값 = 비밀번호 제거, 기존 짧은 비밀번호는 변경 전까지 유지).
+    if password is not None and str(password).strip():
+        pwd_error = new_password_error(str(password).strip())
+        if pwd_error:
+            conn.close()
+            return jsonify({"status": "error", "message": pwd_error}), 400
     default_fee_raw = req.get('default_fee')
 
     try:
@@ -179,7 +231,8 @@ def update_club(club_id):
 
     try:
         if password is not None:
-            pwd_hash = generate_password_hash(password) if password.strip() else ''
+            # 검증 시 입력값을 strip하므로 저장 해시도 strip한 값으로 만든다.
+            pwd_hash = generate_password_hash(password.strip()) if password.strip() else ''
             conn.execute(
                 "UPDATE clubs SET name = ?, password = ?, default_fee = ?, attendance_enabled = ?, fee_enabled = ? WHERE id = ?",
                 (name, pwd_hash, new_fee, new_att_enabled, new_fee_enabled, club_id)

@@ -81,18 +81,29 @@ function _escapeAuthJs(str) {
 }
 
 window.onload = function() {
-    // 저장된 로그인 정보(ID/비밀번호)가 있을 경우 자동 복원
+    // 저장된 로그인 ID가 있을 경우 자동 복원 (비밀번호는 저장하지 않는다)
     let savedCreds = localStorage.getItem('billiards_saved_login');
     if (savedCreds) {
         try {
             let creds = JSON.parse(savedCreds);
+            // 구버전이 평문 비밀번호를 함께 저장했을 수 있으므로, 읽는 즉시
+            // 비밀번호를 제거하고 ID만 남긴 형태로 다시 저장(마이그레이션)한다.
+            // 비밀번호는 어떤 경우에도 입력란에 자동 채우지 않는다.
+            if (creds && typeof creds === 'object' && 'password' in creds) {
+                if (creds.userId) {
+                    localStorage.setItem('billiards_saved_login', JSON.stringify({ userId: creds.userId }));
+                } else {
+                    localStorage.removeItem('billiards_saved_login');
+                }
+            }
             const idInput = document.getElementById('loginUserId');
-            const pwdInput = document.getElementById('loginUserPassword');
             const remChk = document.getElementById('rememberLogin');
-            if (idInput && creds.userId) idInput.value = creds.userId;
-            if (pwdInput && creds.password) pwdInput.value = creds.password;
-            if (remChk) remChk.checked = true;
-        } catch (e) {}
+            if (idInput && creds && creds.userId) idInput.value = creds.userId;
+            if (remChk && creds && creds.userId) remChk.checked = true;
+        } catch (e) {
+            // 파싱할 수 없는 저장값은 평문 비밀번호가 섞여 있을 수 있어 삭제한다.
+            try { localStorage.removeItem('billiards_saved_login'); } catch (e2) {}
+        }
     }
 
     let savedAuth = sessionStorage.getItem('billiards_auth');
@@ -131,6 +142,9 @@ window.onload = function() {
 
             document.getElementById('systemLoginOverlay').style.display = 'none';
             document.getElementById('mainAppContainer').style.display = 'block';
+            if (data.must_change_password || data.must_change) {
+                alert('초기/기본 비밀번호를 사용 중입니다. 보안을 위해 설정에서 비밀번호를 8자 이상으로 변경해 주세요.');
+            }
 
             initAppByRole();
         } catch (e) {
@@ -156,9 +170,9 @@ function submitSystemLogin() {
     .then(res => res.json())
     .then(data => {
         if (data.status === 'ok') {
-            // 체크박스 상태에 따른 ID/비밀번호 보관 또는 삭제
+            // 체크박스 상태에 따른 ID 보관 또는 삭제 (비밀번호는 평문 저장 금지)
             if (rememberChk && rememberChk.checked) {
-                localStorage.setItem('billiards_saved_login', JSON.stringify({ userId, password }));
+                localStorage.setItem('billiards_saved_login', JSON.stringify({ userId }));
             } else {
                 localStorage.removeItem('billiards_saved_login');
             }
@@ -194,7 +208,8 @@ function submitSystemLogin() {
                 table_no: assignedTableNo,
                 game_rule: assignedGameRule,
                 cushion_config: assignedCushionConfig,
-                is_tv_monitor: data.is_tv_monitor || false
+                is_tv_monitor: data.is_tv_monitor || false,
+                must_change_password: !!(data.must_change_password || data.must_change)
             }));
 
             // 특수목적(동호회별 안드로이드 TV 모니터링) ID로 로그인한 경우 지정된 동호회 모니터링 화면으로 전환

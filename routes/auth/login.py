@@ -39,6 +39,16 @@ from .tokens import (  # noqa: F401
     table_or_club_or_admin_required,
     _is_table_duplicate_login_allowed,
 )
+from .tokens import (
+    hash_token_for_storage,
+    password_must_change,
+    table_token_expiry_str,
+    is_table_token_expired,
+    ensure_table_token_expiry_column,
+    verify_table_token,
+    remove_table_token,
+    log_security_event,
+)
 
 @auth_bp.route('/api/system/login', methods=['POST'])
 def system_login():
@@ -56,6 +66,7 @@ def system_login():
 
     lock_remain = _check_login_rate_limit(user_id)
     if lock_remain > 0:
+        log_security_event('login_blocked_lockout', user_id=user_id, remain_seconds=lock_remain)
         mins, secs = divmod(lock_remain, 60)
         wait_label = f"{mins}분 {secs}초" if mins > 0 else f"{secs}초"
         return jsonify({
@@ -66,7 +77,16 @@ def system_login():
     conn = get_db_connection()
 
     # 1. 시스템 관리자 로그인 검증
-    admin_user = conn.execute("SELECT password FROM admins WHERE admin_id = ?", (user_id,)).fetchone()
+    # must_change_password 컬럼이 없는 구버전 DB에서도 로그인이 깨지지 않게 방어한다.
+    try:
+        admin_user = conn.execute(
+            "SELECT password, COALESCE(must_change_password, 0) AS must_change_password "
+            "FROM admins WHERE admin_id = ?", (user_id,)
+        ).fetchone()
+        admin_must_change_flag = admin_user['must_change_password'] if admin_user else 0
+    except sqlite3.OperationalError:
+        admin_user = conn.execute("SELECT password FROM admins WHERE admin_id = ?", (user_id,)).fetchone()
+        admin_must_change_flag = 0
     is_admin_matched = False
 
     if admin_user:
@@ -99,11 +119,19 @@ def system_login():
         session['user_id'] = user_id
         session['club_name'] = ''
         session['admin_token'] = admin_token
+        # 초기/기본/짧은 비밀번호여도 로그인은 허용하고(현 관리자 잠금 방지)
+        # 변경 필요 신호만 응답에 실어 보낸다. UI가 이 필드를 읽어 변경
+        # 화면으로 안내해야 하며, 세션 복원 시에도 유지하려면 UI가 함께
+        # 저장해야 한다. (must_change는 호환용 별칭)
+        must_change = password_must_change(password, admin_must_change_flag)
+        log_security_event('login_success', user_id=user_id, role='admin', must_change_password=must_change)
         return jsonify({
             "status": "ok",
             "role": "admin",
             "user_id": user_id,
-            "session_token": admin_token
+            "session_token": admin_token,
+            "must_change_password": must_change,
+            "must_change": must_change
         })
 
     # 2. 특수목적 사용자(동호회 전용 운영·관리 ID / 동호회별 TV 모니터링 ID) 로그인 검증
@@ -137,6 +165,8 @@ def system_login():
                 session['user_id'] = user_id
                 session['club_name'] = club_val
                 session['admin_token'] = club_token
+                must_change = password_must_change(password)
+                log_security_event('login_success', user_id=user_id, role='club_admin', club_name=club_val)
                 return jsonify({
                     "status": "ok",
                     "role": "club_admin",
@@ -144,11 +174,14 @@ def system_login():
                     "club_name": club_val,
                     "purpose": "club_admin",
                     "is_tv_monitor": False,
-                    "session_token": club_token
+                    "session_token": club_token,
+                    "must_change_password": must_change,
+                    "must_change": must_change
                 })
 
             conn.close()
             _clear_login_failure(user_id)
+            log_security_event('login_success', user_id=user_id, role='special', club_name=club_val, purpose=purpose_val)
             session.clear()
             session['role'] = 'special'
             session['user_id'] = user_id
@@ -174,25 +207,45 @@ def system_login():
         # 기존 평문을 해시로 전환하므로 정상 계정은 여기까지 오지 않는다.
 
         if matched:
+            has_expiry_col = ensure_table_token_expiry_column(conn)
             existing_token = t_user['session_token'] if 'session_token' in t_user.keys() else ''
             existing_tokens = [t.strip() for t in str(existing_token or '').split(',') if t.strip()]
+            existing_expiry = (
+                t_user['session_token_expires_at']
+                if 'session_token_expires_at' in t_user.keys() else None
+            )
+            # 만료된 토큰은 사용 중으로 보지 않는다 (중복 로그인 차단 해제).
+            # 만료 시각이 없는 레거시 토큰은 아직 유효한 것으로 본다.
+            if existing_tokens and is_table_token_expired(existing_expiry):
+                existing_tokens = []
             allow_dup = _is_table_duplicate_login_allowed(conn)
 
             if existing_tokens and not allow_dup:
+                log_security_event('login_duplicate_blocked', user_id=user_id, role='user')
                 conn.close()
                 return jsonify({
                     "status": "error",
                     "message": f"현재 '{user_id}'(테이블 {t_user['table_no']}번)은 이미 다른 기기에서 사용 중입니다.\n\n게임 진행 중인 기기를 보호하기 위해 중복 접속이 차단되었습니다.\n기존 기기를 정상 로그아웃하거나 관리자에게 강제 종료를 요청하세요."
                 }), 409
 
-            new_token = str(uuid.uuid4())
+            new_token = secrets.token_urlsafe(32)
             if allow_dup and existing_tokens:
-                combined_tokens = (existing_tokens + [new_token])[-20:]
+                # 기존 레거시 평문 항목도 이 시점에 해시로 이관한다.
+                combined_tokens = (
+                    [e if e.startswith('sha256:') else hash_token_for_storage(e) for e in existing_tokens]
+                    + [hash_token_for_storage(new_token)]
+                )[-20:]
                 stored_token_value = ','.join(combined_tokens)
             else:
-                stored_token_value = new_token
+                stored_token_value = hash_token_for_storage(new_token)
 
-            conn.execute("UPDATE table_users SET session_token = ? WHERE user_id = ?", (stored_token_value, user_id))
+            if has_expiry_col:
+                conn.execute(
+                    "UPDATE table_users SET session_token = ?, session_token_expires_at = ? WHERE user_id = ?",
+                    (stored_token_value, table_token_expiry_str(), user_id)
+                )
+            else:
+                conn.execute("UPDATE table_users SET session_token = ? WHERE user_id = ?", (stored_token_value, user_id))
             conn.commit()
 
             user_keys = t_user.keys()
@@ -201,6 +254,7 @@ def system_login():
 
             conn.close()
             _clear_login_failure(user_id)
+            log_security_event('login_success', user_id=user_id, role='user', club_name=t_user['club_name'])
             session.clear()
             session['role'] = 'user'
             session['user_id'] = user_id
@@ -221,6 +275,7 @@ def system_login():
 
     conn.close()
     _record_login_failure(user_id)
+    log_security_event('login_failure', user_id=user_id)
     return jsonify({"status": "error", "message": "아이디 또는 비밀번호가 일치하지 않습니다."}), 401
 
 
@@ -257,7 +312,7 @@ def check_session():
 
     conn = get_db_connection()
     user = conn.execute(
-        "SELECT club_name, table_no, session_token FROM table_users WHERE user_id = ?",
+        "SELECT club_name, table_no FROM table_users WHERE user_id = ?",
         (user_id,)
     ).fetchone()
 
@@ -265,9 +320,15 @@ def check_session():
         conn.close()
         return jsonify({"valid": False, "message": "존재하지 않는 사용자 계정입니다."}), 404
 
-    active_tokens = [t.strip() for t in str(user['session_token'] or '').split(',') if t.strip()]
-    if not active_tokens or session_token not in active_tokens:
+    # 해시/레거시 이중 검증 + 만료 유예·갱신·정리는 verify_table_token이 담당한다.
+    table_ctx = verify_table_token(user_id, session_token, conn=conn)
+    if not table_ctx['valid']:
         conn.close()
+        if table_ctx.get('expired'):
+            return jsonify({
+                "valid": False,
+                "message": "세션이 만료되었습니다. 다시 로그인해주세요."
+            }), 401
         return jsonify({
             "valid": False,
             "message": "관리자에 의해 해당 당구대의 경기 및 접속이 강제 종료되었습니다."
@@ -324,26 +385,15 @@ def system_logout():
 
     if user_id and session_token and role not in ('admin', 'club_admin'):
         conn = get_db_connection()
-        t_user = conn.execute(
-            "SELECT club_name, table_no, session_token FROM table_users WHERE user_id = ?",
-            (user_id,)
-        ).fetchone()
-        if t_user:
-            existing_tokens = [t.strip() for t in str(t_user['session_token'] or '').split(',') if t.strip()]
-            if session_token in existing_tokens:
-                remaining_tokens = [t for t in existing_tokens if t != session_token]
-                new_token_str = ','.join(remaining_tokens)
-                conn.execute(
-                    "UPDATE table_users SET session_token = ? WHERE user_id = ?",
-                    (new_token_str, user_id)
-                )
-                if not remaining_tokens:
-                    conn.execute(
-                        "UPDATE club_live_tables SET status = 'finished' WHERE club_name = ? AND table_no = ?",
-                        (t_user['club_name'], t_user['table_no'])
-                    )
+        removed = remove_table_token(conn, user_id, session_token)
+        if removed and removed['removed'] and removed['remaining'] == 0:
+            conn.execute(
+                "UPDATE club_live_tables SET status = 'finished' WHERE club_name = ? AND table_no = ?",
+                (removed['club_name'], removed['table_no'])
+            )
         conn.commit()
         conn.close()
 
+    log_security_event('logout', user_id=user_id, role=role)
     session.clear()
     return jsonify({"status": "ok"})

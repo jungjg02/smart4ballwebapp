@@ -2,8 +2,21 @@
 billiards.db
 billiards.db-wal
 billiards.db-shm
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
 *.restore_temp*
 *.restore_staging*
+
+# 초기 관리자 비밀번호 파일 (절대 커밋 금지)
+initial_admin_password.txt
 kill_4ball.sh
 
 # 영수증 이미지, 백업, 병합 텍스트 폴더

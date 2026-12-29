@@ -81,6 +81,35 @@ except ImportError:
     )
 
 
+# 복원 업로드 파일(.zip/.db) 자체의 크기 상한 (1GB).
+# 엔진의 압축 해제 상한(전체 1GB)과 같은 수준으로, 거대한 업로드가
+# 임시 디스크를 채우는 것을 막는다. 정상 백업은 수십 MB 수준이다.
+_MAX_RESTORE_UPLOAD_BYTES = 1024 * 1024 * 1024
+
+
+def _save_restore_upload_bounded(upload, dest_path):
+    """업로드 파일을 상한까지만 저장합니다. 상한 초과 시 ValueError."""
+    stream = getattr(upload, 'stream', None) or upload
+    try:
+        stream.seek(0)
+    except (AttributeError, OSError, ValueError):
+        pass
+    total = 0
+    with open(dest_path, 'wb') as out_f:
+        while total <= _MAX_RESTORE_UPLOAD_BYTES:
+            chunk = stream.read(min(64 * 1024, _MAX_RESTORE_UPLOAD_BYTES + 1 - total))
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > _MAX_RESTORE_UPLOAD_BYTES:
+                raise ValueError(
+                    "복원 파일이 너무 큽니다. "
+                    f"(최대 {_MAX_RESTORE_UPLOAD_BYTES // (1024 * 1024)}MB)"
+                )
+            out_f.write(chunk)
+    return total
+
+
 # =========================================================================
 # 1. 백그라운드 스케줄러 기동 훅
 # =========================================================================
@@ -514,11 +543,13 @@ def restore_full_system():
         return jsonify({"status": "error", "message": ".zip 통합 백업 파일 또는 .db 데이터베이스 파일만 업로드할 수 있습니다."}), 400
 
     try:
-        safety_backup_name = _save_pre_restore_safety_backup()
-
         with tempfile.TemporaryDirectory() as tmp_dir:
             uploaded_path = os.path.join(tmp_dir, 'uploaded_backup')
-            upload.save(uploaded_path)
+            # 크기 상한을 먼저 검사해, 거부될 업로드 때문에 안전 백업까지
+            # 만들지 않고 거대한 파일이 디스크를 채우지 않게 한다.
+            _save_restore_upload_bounded(upload, uploaded_path)
+
+            safety_backup_name = _save_pre_restore_safety_backup()
 
             if lower_name.endswith('.db'):
                 _replace_sqlite_db_safely(uploaded_path)

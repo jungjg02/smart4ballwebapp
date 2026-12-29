@@ -213,6 +213,13 @@ def get_match_scorecard_detail(history_id):
         return jsonify({"status": "error", "message": "타 동호회의 경기 상세 기록에는 접근할 수 없습니다."}), 403
 
     row_dict = dict(row)
+    # c.* 사용 중이므로, 향후 민감 컬럼이 추가돼도 공개 응답에 새지 않도록
+    # 알려진 민감 키는 항상 제거한다. 현재 스키마의 기록 필드는 전부 경기
+    # 결과라 스코어카드 표시 동작에는 영향이 없다.
+    for sensitive in ('password', 'session_token', 'phone', 'phone_number',
+                      'mobile', 'email', 'address', 'birth_date',
+                      'date_of_birth', 'default_fee', 'fee_exempt'):
+        row_dict.pop(sensitive, None)
     row_dict['p1_id'] = row_dict.pop('resolved_p1_id', row_dict.get('p1_id'))
     row_dict['p2_id'] = row_dict.pop('resolved_p2_id', row_dict.get('p2_id'))
     row_dict['winner_id'] = row_dict.pop('resolved_winner_id', row_dict.get('winner_id'))

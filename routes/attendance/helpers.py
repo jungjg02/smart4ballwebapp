@@ -12,6 +12,96 @@ from database import resolve_player_id
 
 KST = timezone(timedelta(hours=9))
 ALLOWED_RECEIPT_EXTS = {'.jpg', '.jpeg', '.jfif', '.png', '.gif', '.webp', '.heic', '.heif', '.bmp'}
+# 영수증/후원 사진 1개 파일 최대 용량 (10MB). 초과 파일은 저장하지 않는다.
+MAX_RECEIPT_FILE_BYTES = 10 * 1024 * 1024
+
+# 확장자 -> 허용되는 실제 파일 형식(매직 바이트 판정 결과).
+# .heic/.heif는 같은 ISO-BMFF 계열이라 브랜드 표기가 서로 엇갈리는 파일이
+# 흔하므로 두 확장자 모두 양쪽 브랜드를 허용한다.
+_RECEIPT_EXT_KINDS = {
+    '.jpg': {'jpeg'},
+    '.jpeg': {'jpeg'},
+    '.jfif': {'jpeg'},
+    '.png': {'png'},
+    '.gif': {'gif'},
+    '.webp': {'webp'},
+    '.bmp': {'bmp'},
+    '.heic': {'heic', 'heif'},
+    '.heif': {'heic', 'heif'},
+}
+_RECEIPT_KIND_MIMES = {
+    'jpeg': 'image/jpeg',
+    'png': 'image/png',
+    'gif': 'image/gif',
+    'webp': 'image/webp',
+    'bmp': 'image/bmp',
+    'heic': 'image/heic',
+    'heif': 'image/heif',
+}
+_RECEIPT_KIND_CANONICAL_EXTS = {
+    'jpeg': '.jpg',
+    'png': '.png',
+    'gif': '.gif',
+    'webp': '.webp',
+    'bmp': '.bmp',
+    'heic': '.heic',
+    'heif': '.heif',
+}
+_HEIC_BRANDS = {b'heic', b'heix', b'heim', b'heis', b'hevc', b'hevx', b'hevm', b'hevs'}
+_HEIF_BRANDS = {b'mif1', b'mif2', b'msf1'}
+
+
+def _detect_receipt_image_kind(header):
+    """파일 앞부분 바이트(매직 바이트)로 실제 이미지 형식을 판정합니다.
+
+    허용 형식(JPEG/PNG/GIF/WEBP/BMP/HEIC/HEIF)이 아니면 None을 반환합니다.
+    확장자·클라이언트 MIME은 신뢰하지 않으므로 호출측에서 이 결과와 대조합니다.
+    (PDF는 현재 허용 형식이 아니므로 여기서도 거부됩니다.)
+    """
+    data = bytes(header or b'')
+    if len(data) >= 3 and data[:3] == b'\xff\xd8\xff':
+        return 'jpeg'
+    if len(data) >= 8 and data[:8] == b'\x89PNG\r\n\x1a\n':
+        return 'png'
+    if len(data) >= 13 and data[:6] in (b'GIF87a', b'GIF89a'):
+        # 논리 화면 너비/높이가 0인 가짜 헤더는 거부
+        if int.from_bytes(data[6:8], 'little') > 0 and int.from_bytes(data[8:10], 'little') > 0:
+            return 'gif'
+        return None
+    if len(data) >= 16 and data[:4] == b'RIFF' and data[8:12] == b'WEBP' \
+            and data[12:16] in (b'VP8 ', b'VP8L', b'VP8X'):
+        return 'webp'
+    if len(data) >= 26 and data[:2] == b'BM' and data[6:10] == b'\x00\x00\x00\x00' \
+            and int.from_bytes(data[14:18], 'little') in (12, 16, 40, 52, 56, 64, 108, 124):
+        return 'bmp'
+    if len(data) >= 16 and data[4:8] == b'ftyp':
+        box_size = int.from_bytes(data[0:4], 'big')
+        if 16 <= box_size <= 1024:
+            brands = [data[8:12]]
+            # compatible_brands (major_brand·minor_version 뒤 4바이트 단위)
+            for off in range(16, min(box_size, len(data)) - 3, 4):
+                brands.append(data[off:off + 4])
+            if any(b in _HEIC_BRANDS for b in brands):
+                return 'heic'
+            if any(b in _HEIF_BRANDS for b in brands):
+                return 'heif'
+        return None
+    return None
+
+
+def _validate_receipt_image_header(header, ext=''):
+    """매직 바이트와 확장자(있을 경우)가 일치하는지 검증하고 (형식, MIME, 대표 확장자)를 반환합니다."""
+    kind = _detect_receipt_image_kind(header)
+    if kind is None:
+        raise ValueError(
+            "지원하지 않는 이미지 형식입니다. (JPG, JFIF, PNG, WEBP, GIF, BMP, HEIC, HEIF 가능)"
+        )
+    clean_ext = str(ext or '').strip().lower()
+    if clean_ext and kind not in _RECEIPT_EXT_KINDS.get(clean_ext, set()):
+        raise ValueError("파일 확장자와 실제 이미지 형식이 일치하지 않습니다.")
+    return kind, _RECEIPT_KIND_MIMES[kind], _RECEIPT_KIND_CANONICAL_EXTS[kind]
+
+
 VALID_LEDGER_PAYMENT_METHODS = ('transfer', 'card', 'cash')
 VALID_LEDGER_EXPENSE_CATEGORIES = (
     '구장비',
@@ -88,7 +178,11 @@ def _get_receipt_upload_dir():
 
 
 def _save_receipt_file(file_storage):
-    """업로드된 영수증 이미지를 검증 후 고유 파일명으로 저장하고 파일명을 반환합니다."""
+    """업로드된 영수증 이미지를 검증 후 고유 파일명으로 저장하고 파일명을 반환합니다.
+
+    검증: 확장자 허용 목록 + 파일당 10MB 상한 + 매직 바이트와 확장자 일치.
+    크기 상한을 넘는 파일은 끝까지 읽지 않고 상한+1바이트까지만 읽어 거부합니다.
+    """
     if not file_storage or not getattr(file_storage, 'filename', ''):
         return ''
 
@@ -97,13 +191,37 @@ def _save_receipt_file(file_storage):
     if not ext:
         ext = '.jpg'
     if ext not in ALLOWED_RECEIPT_EXTS:
-        raise ValueError("지원하지 않는 이미지 형식입니다. (JPG, JFIF, PNG, WEBP, GIF, HEIC 가능)")
+        raise ValueError(
+            "지원하지 않는 이미지 형식입니다. (JPG, JFIF, PNG, WEBP, GIF, BMP, HEIC, HEIF 가능)"
+        )
+
+    stream = getattr(file_storage, 'stream', None) or file_storage
+    try:
+        stream.seek(0)
+    except (AttributeError, OSError, ValueError):
+        pass
+    chunks = []
+    total = 0
+    while total <= MAX_RECEIPT_FILE_BYTES:
+        chunk = stream.read(min(64 * 1024, MAX_RECEIPT_FILE_BYTES + 1 - total))
+        if not chunk:
+            break
+        chunks.append(chunk)
+        total += len(chunk)
+    if total > MAX_RECEIPT_FILE_BYTES:
+        raise ValueError("영수증 이미지 크기가 너무 큽니다. (파일당 최대 10MB)")
+    data = b''.join(chunks)
+    if not data:
+        raise ValueError("영수증 이미지 파일이 비어 있습니다.")
+    # 확장자와 실제 내용(매직 바이트)이 다르면 거부 (예: 실행 파일을 .jpg로 위장)
+    _validate_receipt_image_header(data[:1024], ext)
 
     ts_prefix = _now_kst().strftime('%Y%m%d_%H%M%S')
     unique_tag = uuid.uuid4().hex[:8]
     saved_filename = f"receipt_{ts_prefix}_{unique_tag}{ext}"
     save_path = os.path.join(_get_receipt_upload_dir(), saved_filename)
-    file_storage.save(save_path)
+    with open(save_path, 'wb') as out_f:
+        out_f.write(data)
     return saved_filename
 
 

@@ -98,9 +98,23 @@ def get_players():
         d['last_name_changed_at'] = last_changed_map.get(pid, '')
         d['is_playing'] = 1 if (pid in playing_ids or (p_club, cur_name) in playing_pairs) else 0
 
-        if ctx['valid'] and ctx['role'] == 'club_admin' and d.get('club') != ctx['club_name']:
+        # 회비 정보(default_fee·fee_exempt)는 개인 재무 정보이므로 시스템
+        # 관리자, 또는 본인 동호회 선수를 보는 동호회 운영자에게만 내려준다.
+        # 비로그인·태블릿·타 동호회 운영자에게는 키만 유지하고 값을 비운다
+        # (점수판·선수 선택 화면은 회비 값을 쓰지 않는다).
+        fee_visible = bool(ctx['valid'] and (
+            ctx['role'] == 'admin'
+            or (ctx['role'] == 'club_admin' and ctx['club_name']
+                and d.get('club') == ctx['club_name'])))
+        if not fee_visible:
             d['default_fee'] = None
             d['fee_exempt'] = 0
+        # SELECT * 사용 중이므로, 향후 민감 컬럼이 추가돼도 공개 응답에
+        # 새지 않도록 알려진 민감 키는 항상 제거한다.
+        for sensitive in ('password', 'session_token', 'phone', 'phone_number',
+                          'mobile', 'email', 'address', 'birth_date',
+                          'date_of_birth'):
+            d.pop(sensitive, None)
         result.append(d)
 
     return jsonify(result)

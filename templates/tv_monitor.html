@@ -35,7 +35,8 @@
                 .replace(/&/g, '&amp;')
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
 
         function updateClock() {
@@ -222,14 +223,14 @@
                 const muni = (showMuni && muniFlagUrl) ? `<img src="${escapeHtmlText(muniFlagUrl)}" alt="${escapeHtmlText(muniName||'')}" style="height:.95em;border-radius:2px;">` : '';
                 const mark = (!showMark || !cm.mark_image)
                     ? ((!showMark || !cm.mark_text) ? '' : `<span style="font-size:.5em;background:#14532d;color:#fff;padding:0 5px;border-radius:999px;line-height:1.5;">${escapeHtmlText(cm.mark_text)}</span>`)
-                    : `<img src="${cm.mark_image}" alt="" style="width:.95em;height:.95em;object-fit:contain;border-radius:3px;border:2px solid #ffffff;box-sizing:border-box;">`;
+                    : `<img src="${escapeHtmlText(cm.mark_image)}" alt="" style="width:.95em;height:.95em;object-fit:contain;border-radius:3px;border:2px solid #ffffff;box-sizing:border-box;">`;
                 return (flag || muni || mark) ? `<span style="display:inline-flex;align-items:center;gap:3px;vertical-align:middle;margin-right:2px;">${flag}${muni}${mark}</span>` : '';
             };
             const lets2MetaHtml = (t) => {
                 const parts = [t.match_title, t.match_host, t.match_place].filter(Boolean);
                 const mark = t.club_mark || {};
                 const markHtml = (mark.show_mark !== false && mark.mark_image)
-                    ? `<img src="${mark.mark_image}" alt="" style="width:30px;height:30px;object-fit:contain;vertical-align:middle;border-radius:6px;margin-right:8px;border:2px solid #ffffff;box-sizing:border-box;"><span style="vertical-align:middle;">${escapeHtmlText(t.club_name || targetClub)}</span>`
+                    ? `<img src="${escapeHtmlText(mark.mark_image)}" alt="" style="width:30px;height:30px;object-fit:contain;vertical-align:middle;border-radius:6px;margin-right:8px;border:2px solid #ffffff;box-sizing:border-box;"><span style="vertical-align:middle;">${escapeHtmlText(t.club_name || targetClub)}</span>`
                     : (mark.mark_text ? `<span style="background:#14532d;color:#fff;padding:1px 8px;border-radius:999px;margin-right:6px;">${escapeHtmlText(mark.mark_text)}</span>` : '');
                 return (parts.length || markHtml)
                     ? `<div style="text-align:center;color:#7dd3fc;font-weight:900;padding:6px;">${markHtml}${escapeHtmlText(parts.join(' · '))}</div>` : '';

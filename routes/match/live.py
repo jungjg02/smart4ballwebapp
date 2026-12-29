@@ -257,6 +257,13 @@ def get_live_tables(club_name):
     result = []
     for t in tables:
         d = dict(t)
+        # SELECT * 사용 중이므로, 향후 민감 컬럼이 추가돼도 공개(TV) 응답에
+        # 새지 않도록 알려진 민감 키는 항상 제거한다. 현재 스키마의 라이브
+        # 필드는 전부 경기 상태라 표시 동작에는 영향이 없다.
+        for sensitive in ('password', 'session_token', 'phone', 'phone_number',
+                          'mobile', 'email', 'address', 'birth_date',
+                          'date_of_birth', 'default_fee', 'fee_exempt'):
+            d.pop(sensitive, None)
         d['game_rule'] = d.get('game_rule') or '2p_4ball_1cushion'
         d['club_mark'] = mark
         for i in (1, 2, 3, 4):

@@ -22,13 +22,17 @@ try:
     from routes.auth_routes import (
         table_or_club_or_admin_required,
         get_request_auth_context,
-        is_authorized_for_club
+        get_table_user_auth_context,
+        is_authorized_for_club,
+        _normalize_club_str
     )
 except ImportError:
     from auth_routes import (
         table_or_club_or_admin_required,
         get_request_auth_context,
-        is_authorized_for_club
+        get_table_user_auth_context,
+        is_authorized_for_club,
+        _normalize_club_str
     )
 
 
@@ -146,6 +150,19 @@ def update_score():
     ctx = get_request_auth_context()
     if ctx['valid'] and ctx['role'] == 'club_admin' and tournament_club != ctx['club_name']:
         return _no_cache_json({"status": "error", "message": "타 동호회의 대진표 경기 결과는 갱신할 수 없습니다."}, 403)
+
+    # 시스템 관리자(admin)는 범위 제한 없이 갱신할 수 있다. 그 외(당구대 태블릿)는
+    # 토큰의 소속 동호회가 대회 동호회와 일치해야 한다. 전체 통합 대회(ALL)는
+    # 어느 동호회 태블릿이든 허용하되, 소속이 비어 있는 태블릿 계정은 범위를
+    # 특정할 수 없으므로 허용하지 않는다.
+    if not (ctx['valid'] and ctx['role'] in ('admin', 'club_admin')):
+        tctx = get_table_user_auth_context(req)
+        if not tctx.get('valid'):
+            return _no_cache_json({"status": "error", "message": "인증 세션이 필요하거나 만료되었습니다. 다시 로그인해주세요."}, 401)
+        tclub = _normalize_club_str(tctx.get('club_name'))
+        is_integrated = _normalize_club_str(tournament_club) in ('ALL', '전체 통합 대회')
+        if not tclub or (not is_integrated and tclub != _normalize_club_str(tournament_club)):
+            return _no_cache_json({"status": "error", "message": "본인 소속 동호회의 대회 경기 결과만 갱신할 수 있습니다."}, 403)
 
     matches_all = data.get("matches") or []
     if r_idx < 0 or r_idx >= len(matches_all) or m_idx < 0 or m_idx >= len(matches_all[r_idx]):
