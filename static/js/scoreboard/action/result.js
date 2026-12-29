@@ -361,7 +361,7 @@ function resetMatchStateForNextGame() {
             p.cushionStartInning = 0;
             p.rank = 0;
             p.elapsedSeconds = 0;
-            p.timeExtensionsRemaining = customCfg ? (parseInt(customCfg.time_ext_count, 10) || 0) : 0;
+            p.timeExtensionsRemaining = (typeof normalizeShotClockExtensionConfig === 'function') ? normalizeShotClockExtensionConfig(customCfg).count : 2;
             delete p.bracketSlot;
         });
     }

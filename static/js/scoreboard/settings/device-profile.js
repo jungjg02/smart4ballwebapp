@@ -59,7 +59,8 @@ function getBaseRuleConfigForCurrentMatch() {
             shot_clock_enabled: true,
             shot_clock_sec: 25,
             finish_shot_clock_sec: 40,
-            time_ext_count: 0,
+            shot_clock_ext_enabled: true,
+            time_ext_count: 2,
             warn_10s: true,
             warn_5s: false,
             warn_expired: true,
@@ -153,6 +154,11 @@ function resolveLatestCustomRuleForUI() {
     if (merged.sfx_enabled === undefined) {
         merged.sfx_enabled = false;
     }
+    const extSettings = (typeof normalizeShotClockExtensionConfig === 'function')
+        ? normalizeShotClockExtensionConfig(merged)
+        : { enabled: merged.shot_clock_ext_enabled !== false, count: 2 };
+    merged.shot_clock_ext_enabled = extSettings.enabled;
+    merged.time_ext_count = extSettings.count;
     // 2026-12-25: 효과음 기본 꺼짐 전환. 기존 기기에 켜짐으로 저장돼 있어도
     // 사용자가 설정에서 다시 '사용'을 누르기 전까지는 꺼진 상태로 본다.
     try {
@@ -192,7 +198,7 @@ function resolveLatestCustomRuleForUI() {
     if (sfxChk) sfxChk.checked = (merged.sfx_enabled === true);
 
     if (Array.isArray(sbState.players)) {
-        const extCnt = Math.max(0, parseInt(merged.time_ext_count, 10) || 0);
+        const extCnt = merged.time_ext_count;
         sbState.players.forEach(p => {
             if (merged.handicap_mode === 'n_ball') {
                 p.target = Math.max(1, parseInt(merged.n_ball_target, 10) || 100);

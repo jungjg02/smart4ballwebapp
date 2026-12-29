@@ -143,8 +143,15 @@
                     <input type="number" id="cgrFinishShotClockSecInput" value="40" min="5" max="300" style="width: 75px; text-align: center; font-weight: bold; color: #ff9800;">
                 </div>
                 <div class="cgr-row">
-                    <span class="cgr-label">제한시간연장 갯수</span>
-                    <input type="number" id="cgrTimeExtCountInput" value="0" min="0" max="10" style="width: 75px; text-align: center; font-weight: bold;">
+                    <span class="cgr-label">샷클락 연장 버튼</span>
+                    <div class="cgr-seg-group" data-cgr-group="shot_clock_ext_enabled">
+                        <button type="button" class="cgr-seg-btn active" data-val="true" onclick="selectCgrSegment('shot_clock_ext_enabled', 'true')">사용 가능</button>
+                        <button type="button" class="cgr-seg-btn" data-val="false" onclick="selectCgrSegment('shot_clock_ext_enabled', 'false')">사용 불가능</button>
+                    </div>
+                </div>
+                <div class="cgr-row">
+                    <span class="cgr-label">연장 횟수 (선수별)</span>
+                    <input type="number" id="cgrTimeExtCountInput" value="2" min="1" max="3" style="width: 75px; text-align: center; font-weight: bold;">
                 </div>
                 <div class="cgr-row">
                     <span class="cgr-label">10초전 알림</span>

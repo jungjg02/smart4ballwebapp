@@ -81,7 +81,8 @@ function collectCustomRuleFormValues(ruleId) {
     const shotClockEnabled = getCgrSegmentValue('shot_clock_enabled', 'true') === 'true';
     const shotClockSec = Math.max(5, Math.min(300, parseInt(document.getElementById('cgrShotClockSecInput')?.value, 10) || 40));
     const finishShotClockSec = Math.max(5, Math.min(300, parseInt(document.getElementById('cgrFinishShotClockSecInput')?.value, 10) || 40));
-    const timeExtCount = Math.max(0, Math.min(10, parseInt(document.getElementById('cgrTimeExtCountInput')?.value, 10) || 0));
+    const shotClockExtEnabled = getCgrSegmentValue('shot_clock_ext_enabled', 'true') === 'true';
+    const timeExtCount = Math.max(1, Math.min(3, parseInt(document.getElementById('cgrTimeExtCountInput')?.value, 10) || 2));
 
     const warn10s = getCgrSegmentValue('warn_10s', 'true') === 'true';
     const warn5s = getCgrSegmentValue('warn_5s', 'true') === 'true';
@@ -122,6 +123,7 @@ function collectCustomRuleFormValues(ruleId) {
         shot_clock_enabled: shotClockEnabled,
         shot_clock_sec: shotClockSec,
         finish_shot_clock_sec: finishShotClockSec,
+        shot_clock_ext_enabled: shotClockExtEnabled,
         time_ext_count: timeExtCount,
         warn_10s: warn10s,
         warn_5s: warn5s,
@@ -182,7 +184,7 @@ function populateCustomRuleForm(ruleObj) {
     setVal('cgrMatchTimeMinutesInput', r.match_time_minutes ?? 40);
     setVal('cgrShotClockSecInput', r.shot_clock_sec ?? 40);
     setVal('cgrFinishShotClockSecInput', r.finish_shot_clock_sec ?? 40);
-    setVal('cgrTimeExtCountInput', r.time_ext_count ?? 0);
+    setVal('cgrTimeExtCountInput', (typeof normalizeShotClockExtensionConfig === 'function') ? normalizeShotClockExtensionConfig(r).count : 2);
     setVal('cgrMsgRem5Input', r.msg_rem_5 || '5 점, 남았습니다');
     setVal('cgrMsgRem4Input', r.msg_rem_4 || '4 점, 남았습니다');
     setVal('cgrMsgRem3Input', r.msg_rem_3 || '3 점, 남았습니다');
@@ -198,6 +200,7 @@ function populateCustomRuleForm(ruleObj) {
     selectCgrSegment('show_scoring_rate', r.show_scoring_rate ? 'true' : 'false');
     selectCgrSegment('match_time_limit_enabled', r.match_time_limit_enabled ? 'true' : 'false');
     selectCgrSegment('shot_clock_enabled', r.shot_clock_enabled !== false ? 'true' : 'false');
+    selectCgrSegment('shot_clock_ext_enabled', r.shot_clock_ext_enabled !== false ? 'true' : 'false');
     selectCgrSegment('warn_10s', r.warn_10s !== false ? 'true' : 'false');
     selectCgrSegment('warn_5s', r.warn_5s !== false ? 'true' : 'false');
     selectCgrSegment('warn_expired', r.warn_expired !== false ? 'true' : 'false');

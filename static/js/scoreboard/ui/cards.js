@@ -146,7 +146,7 @@ function buildCenterControlPanelHtml(dockPos = 'center') {
             <div style="margin-top: 3px; min-height: 0;">
                 <span id="shotClockBadge" class="pro-inning-chip" style="display:${showShotBadgeNow ? 'inline-flex' : 'none'}; color:#ffdf33; align-items:center; gap:4px; margin-top:0;">
                     ⏱<strong id="shotClockDisplay">${activeShotSec}초</strong>
-                    <button type="button" id="btnShotClockExtend" class="pro-shotclock-ext-btn" style="display:none;" onclick="event.stopPropagation(); extendShotClock();">+연장(0)</button>
+                    <button type="button" id="btnShotClockExtend" class="pro-shotclock-ext-btn" style="display:none;" onclick="event.stopPropagation(); extendShotClock();">+연장 ●●</button>
                 </span>
             </div>
         `
@@ -156,7 +156,7 @@ function buildCenterControlPanelHtml(dockPos = 'center') {
                 ${waitingStatusHtml}
                 <span id="shotClockBadge" style="display:${showShotBadgeNow ? 'inline-flex' : 'none'}; color:#ffdf33; align-items:center; gap:3px;">
                     · ⏱<strong id="shotClockDisplay">${activeShotSec}초</strong>
-                    <button type="button" id="btnShotClockExtend" class="pro-shotclock-ext-btn" style="display:none;" onclick="event.stopPropagation(); extendShotClock();">+연장(0)</button>
+                    <button type="button" id="btnShotClockExtend" class="pro-shotclock-ext-btn" style="display:none;" onclick="event.stopPropagation(); extendShotClock();">+연장 ●●</button>
                 </span>
             </div>
         `;

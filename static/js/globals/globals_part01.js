@@ -129,7 +129,8 @@ function getDefaultCustomRuleTemplate() {
         shot_clock_enabled: true,
         shot_clock_sec: 40,
         finish_shot_clock_sec: 40,
-        time_ext_count: 0,
+        shot_clock_ext_enabled: true,
+        time_ext_count: 2,
         warn_10s: true,
         warn_5s: true,
         warn_expired: true,
@@ -150,6 +151,18 @@ function getDefaultCustomRuleTemplate() {
         msg_win: '축하합니다'
     };
 }
+
+// 샷클락 연장 설정 정규화: 사용 가능/불가능(기본 사용 가능), 선수별 횟수 1~3회(기본 2회)
+// 기존 저장값이 없거나 0회·범위 밖이어도 기본 노출 기준(사용 가능·2회)으로 맞춘다.
+function normalizeShotClockExtensionConfig(cfg) {
+    const src = (cfg && typeof cfg === 'object') ? cfg : {};
+    const enabled = src.shot_clock_ext_enabled !== false;
+    let count = parseInt(src.time_ext_count, 10);
+    if (isNaN(count)) count = 2;
+    count = Math.max(1, Math.min(3, count));
+    return { enabled, count };
+}
+window.normalizeShotClockExtensionConfig = normalizeShotClockExtensionConfig;
 
 function getCustomGameRuleById(ruleId) {
     if (!ruleId || typeof ruleId !== 'string') return null;

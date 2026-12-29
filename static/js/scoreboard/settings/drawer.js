@@ -35,7 +35,7 @@ function resetCurrentDeviceSbOptions() {
                     const hc = (p.handicap && p.handicap > 0) ? p.handicap : 100;
                     p.target = Math.max(1, Math.floor(hc / 10));
                 }
-                p.timeExtensionsRemaining = Math.max(0, parseInt(baseCfg.time_ext_count, 10) || 0);
+                p.timeExtensionsRemaining = (typeof normalizeShotClockExtensionConfig === 'function') ? normalizeShotClockExtensionConfig(baseCfg).count : 2;
             });
         }
     }

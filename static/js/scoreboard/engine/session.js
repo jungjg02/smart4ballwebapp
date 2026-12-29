@@ -164,7 +164,7 @@ function checkSavedSession() {
                         if (p.rank === undefined) p.rank = 0;
                         if (p.elapsedSeconds === undefined) p.elapsedSeconds = 0;
                         if (p.timeExtensionsRemaining === undefined) {
-                            p.timeExtensionsRemaining = sbState.customRuleConfig ? (parseInt(sbState.customRuleConfig.time_ext_count, 10) || 0) : 0;
+                            p.timeExtensionsRemaining = (typeof normalizeShotClockExtensionConfig === 'function') ? normalizeShotClockExtensionConfig(sbState.customRuleConfig).count : 2;
                         }
                         if (sbState.gameRule === '2p_4ball_100') {
                             p.target = 100;

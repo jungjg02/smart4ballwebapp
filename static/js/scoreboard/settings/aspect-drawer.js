@@ -144,7 +144,10 @@ function syncSbDrawerControlsWithConfig() {
     setInputVal('sbOptNBallTargetInput', cfg.n_ball_target || 100);
     setInputVal('sbOptMatchTimeMinInput', cfg.match_time_minutes || 40);
     setInputVal('sbOptFinishShotSecInput', cfg.finish_shot_clock_sec || 40);
-    setInputVal('sbOptTimeExtCountInput', cfg.time_ext_count || 0);
+    const extSettings = (typeof normalizeShotClockExtensionConfig === 'function')
+        ? normalizeShotClockExtensionConfig(cfg)
+        : { enabled: cfg.shot_clock_ext_enabled !== false, count: 2 };
+    setInputVal('sbOptTimeExtCountSelect', String(extSettings.count));
     setInputVal('sbOptMsgRem5', cfg.msg_rem_5 || '5 점, 남았습니다');
     setInputVal('sbOptMsgRem4', cfg.msg_rem_4 || '4 점, 남았습니다');
     setInputVal('sbOptMsgRem3', cfg.msg_rem_3 || '3 점, 남았습니다');
@@ -199,6 +202,7 @@ function syncSbDrawerControlsWithConfig() {
     setSbDrawerSegActive('auto_save_scorecard', String(cfg.auto_save_scorecard !== false));
     setSbDrawerSegActive('auto_capture_final_screen', String(Boolean(cfg.auto_capture_final_screen)));
     setSbDrawerSegActive('match_time_limit_enabled', String(Boolean(cfg.match_time_limit_enabled)));
+    setSbDrawerSegActive('shot_clock_ext_enabled', String(extSettings.enabled));
     setSbDrawerSegActive('warn_10s', String(cfg.warn_10s !== false));
     setSbDrawerSegActive('warn_5s', String(cfg.warn_5s !== false));
     setSbDrawerSegActive('warn_expired', String(cfg.warn_expired !== false));
@@ -218,7 +222,7 @@ function updateSbDrawerOption(key, rawVal) {
     const boolKeys = new Set([
         'voice_enabled', 'sfx_enabled', 'turn_name_voice', 'show_remaining', 'show_player_time', 'show_scoring_rate',
         'auto_save_scorecard', 'auto_capture_final_screen', 'match_time_limit_enabled',
-        'warn_10s', 'warn_5s', 'warn_expired', 'replace_18_term', 'warn_last_10'
+        'warn_10s', 'warn_5s', 'warn_expired', 'replace_18_term', 'warn_last_10', 'shot_clock_ext_enabled'
     ]);
     const intKeys = new Set([
         'c3_count', 'bank_count', 'n_ball_target', 'match_time_minutes',
@@ -233,7 +237,7 @@ function updateSbDrawerOption(key, rawVal) {
         if (key === 'n_ball_target') parsedVal = Math.max(1, Math.min(1000, parsedVal || 100));
         if (key === 'match_time_minutes') parsedVal = Math.max(1, Math.min(300, parsedVal || 40));
         if (key === 'finish_shot_clock_sec') parsedVal = Math.max(5, Math.min(300, parsedVal || 40));
-        if (key === 'time_ext_count') parsedVal = Math.max(0, Math.min(10, parsedVal));
+        if (key === 'time_ext_count') parsedVal = Math.max(1, Math.min(3, parsedVal || 2));
     } else {
         parsedVal = String(rawVal || '').trim();
     }
@@ -279,6 +283,10 @@ function updateSbDrawerOption(key, rawVal) {
                     p.target = Math.max(1, Math.floor(hc / 10));
                 }
             });
+        }
+    } else if (key === 'shot_clock_ext_enabled') {
+        if (typeof updateShotClockExtensionButtonUI === 'function') {
+            updateShotClockExtensionButtonUI();
         }
     } else if (key === 'time_ext_count') {
         if (Array.isArray(sbState.players)) {

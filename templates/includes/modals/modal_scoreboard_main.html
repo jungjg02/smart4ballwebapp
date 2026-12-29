@@ -51,6 +51,23 @@
                             </div>
 
                             <div class="sb-opt-row">
+                                <span class="sb-opt-label" style="color: #ff9800;">➕ 샷클락 연장 버튼</span>
+                                <div class="sb-opt-seg" data-sb-opt="shot_clock_ext_enabled">
+                                    <button type="button" class="sb-seg-btn active" data-val="true" onclick="updateSbDrawerOption('shot_clock_ext_enabled', true)">사용 가능</button>
+                                    <button type="button" class="sb-seg-btn" data-val="false" onclick="updateSbDrawerOption('shot_clock_ext_enabled', false)">사용 불가능</button>
+                                </div>
+                            </div>
+
+                            <div class="sb-opt-row">
+                                <span class="sb-opt-label" style="color: #ff9800;">➕ 연장 횟수 (선수별)</span>
+                                <select id="sbOptTimeExtCountSelect" onchange="updateSbDrawerOption('time_ext_count', this.value)" class="sb-opt-select">
+                                    <option value="1">1회</option>
+                                    <option value="2" selected>2회</option>
+                                    <option value="3">3회</option>
+                                </select>
+                            </div>
+
+                            <div class="sb-opt-row">
                                 <span class="sb-opt-label">🔊 음성 안내</span>
                                 <div class="sb-opt-seg" data-sb-opt="voice_enabled">
                                     <button type="button" class="sb-seg-btn active" data-val="true" onclick="updateSbDrawerOption('voice_enabled', true)">사용</button>
@@ -191,11 +208,6 @@
                             <div class="sb-opt-row">
                                 <span class="sb-opt-label">🎯 마무리 제한시간(초)</span>
                                 <input type="number" id="sbOptFinishShotSecInput" value="40" min="5" max="300" onchange="updateSbDrawerOption('finish_shot_clock_sec', this.value)" class="sb-opt-num" style="width: 68px; color: #ff9800;">
-                            </div>
-
-                            <div class="sb-opt-row">
-                                <span class="sb-opt-label">➕ 제한시간 연장 횟수</span>
-                                <input type="number" id="sbOptTimeExtCountInput" value="0" min="0" max="10" onchange="updateSbDrawerOption('time_ext_count', this.value)" class="sb-opt-num" style="width: 68px;">
                             </div>
 
                             <div class="sb-opt-row">

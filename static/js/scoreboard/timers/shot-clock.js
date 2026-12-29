@@ -89,15 +89,20 @@ function updateShotClockExtensionButtonUI() {
         ? getActiveCustomRuleConfig()
         : ((typeof sbState !== 'undefined' && sbState) ? sbState.customRuleConfig : null);
 
-    const maxExt = customCfg ? (parseInt(customCfg.time_ext_count, 10) || 0) : 0;
+    const extSettings = (typeof normalizeShotClockExtensionConfig === 'function')
+        ? normalizeShotClockExtensionConfig(customCfg)
+        : { enabled: !customCfg || customCfg.shot_clock_ext_enabled !== false, count: 2 };
+    const maxExt = extSettings.count;
     const curPlayer = (typeof sbState !== 'undefined' && sbState && Array.isArray(sbState.players))
         ? sbState.players[sbState.turn - 1]
         : null;
-    const remExt = curPlayer ? (parseInt(curPlayer.timeExtensionsRemaining, 10) || 0) : 0;
+    const remExt = curPlayer
+        ? Math.max(0, Math.min(maxExt, parseInt(curPlayer.timeExtensionsRemaining, 10) || 0))
+        : 0;
 
-    if (maxExt > 0 && curPlayer && !(curPlayer.rank > 0)) {
+    if (extSettings.enabled && curPlayer && !(curPlayer.rank > 0)) {
         extBtn.style.display = 'inline-block';
-        extBtn.innerText = `+연장(${remExt})`;
+        extBtn.innerText = `+연장 ${'●'.repeat(remExt)}${'○'.repeat(maxExt - remExt)}`;
         extBtn.disabled = (remExt <= 0);
         extBtn.style.opacity = (remExt > 0) ? '1' : '0.45';
     } else {
@@ -211,6 +216,11 @@ function extendShotClock() {
     const customCfg = (typeof getActiveCustomRuleConfig === 'function')
         ? getActiveCustomRuleConfig()
         : ((typeof sbState !== 'undefined' && sbState) ? sbState.customRuleConfig : null);
+
+    const extSettings = (typeof normalizeShotClockExtensionConfig === 'function')
+        ? normalizeShotClockExtensionConfig(customCfg)
+        : { enabled: !customCfg || customCfg.shot_clock_ext_enabled !== false, count: 2 };
+    if (!extSettings.enabled) return;
 
     const addSec = getEffectiveShotClockLimit() || 40;
     curPlayer.timeExtensionsRemaining = remExt - 1;

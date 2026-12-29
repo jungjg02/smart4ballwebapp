@@ -30,7 +30,7 @@ function proceedGameStart(clubName, tableNo, rule, selectedPlayers, matchType = 
     let cushionCfg = tableCushionCfg || fallbackCushion;
 
     const is100BallRule = (rule === '2p_4ball_100');
-    const initialTimeExtCount = customRuleCfg ? (parseInt(customRuleCfg.time_ext_count, 10) || 0) : 0;
+    const initialTimeExtCount = (typeof normalizeShotClockExtensionConfig === 'function') ? normalizeShotClockExtensionConfig(customRuleCfg).count : 2;
 
     let playersList = selectedPlayers.map((pStr, idx) => {
         let pInfo = parseNameHandicap(pStr);
@@ -138,7 +138,7 @@ function openScoreboard(rIdx, mIdx) {
         const activeRule = assignedGameRule || '2p_4ball_1cushion';
         const customRuleCfg = typeof getCustomGameRuleById === 'function' ? getCustomGameRuleById(activeRule) : null;
         const is100BallRule = (activeRule === '2p_4ball_100');
-        const initialTimeExtCount = customRuleCfg ? (parseInt(customRuleCfg.time_ext_count, 10) || 0) : 0;
+        const initialTimeExtCount = (typeof normalizeShotClockExtensionConfig === 'function') ? normalizeShotClockExtensionConfig(customRuleCfg).count : 2;
 
         if (customRuleCfg && typeof shotClockLimit !== 'undefined') {
             shotClockLimit = customRuleCfg.shot_clock_enabled ? (parseInt(customRuleCfg.shot_clock_sec, 10) || 40) : 0;
