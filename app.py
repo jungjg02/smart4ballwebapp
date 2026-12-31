@@ -43,6 +43,7 @@ from services.version_service import (
     check_and_record_app_version,
     get_current_release_version,
     list_app_versions,
+    list_app_versions_page,
     update_app_version_memo,
     update_app_version_number,
     restore_source_only_from_backup,
@@ -558,12 +559,21 @@ def pwa_service_worker():
 @admin_required
 def get_system_versions():
     """현재 자동 관리 버전 및 변경 이력 목록 조회 API"""
-    limit = request.args.get('limit', default=30, type=int)
+    page = request.args.get('page', default=1, type=int)
+    # per_page가 없으면 기존 limit 파라미터를 페이지 크기로 인정합니다 (기본 30).
+    per_page = request.args.get('per_page', default=None, type=int)
+    if per_page is None:
+        per_page = request.args.get('limit', default=30, type=int)
+    result = list_app_versions_page(page=page, per_page=per_page)
     return jsonify({
         "status": "ok",
         "current_version": get_current_release_version(),
         "cache_token": APP_VERSION,
-        "versions": list_app_versions(limit=limit)
+        "versions": result["versions"],
+        "total": result["total"],
+        "page": result["page"],
+        "per_page": result["per_page"],
+        "total_pages": result["total_pages"]
     })
 
 

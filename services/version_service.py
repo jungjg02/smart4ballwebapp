@@ -405,21 +405,39 @@ def get_current_release_version():
         conn.close()
 
 
-def list_app_versions(limit=30):
-    """저장된 자동 버전 이력 목록을 최신순으로 반환하며, 연결된 백업 ZIP 실존 여부를 함께 검사합니다."""
+def list_app_versions_page(page=1, per_page=30):
+    """자동 버전 이력을 최신순 페이지 단위로 반환합니다.
+
+    이력 행은 삭제·수정하지 않고 조회만 하며, 전체 건수(total)와
+    전체 페이지 수(total_pages)를 함께 돌려줍니다. per_page는 1~100,
+    page는 1 이상으로 보정하고 마지막 페이지를 넘으면 마지막 페이지로 맞춥니다.
+    """
     _, _, _resolve_safe_backup_filepath, _, _ = _import_backup_helpers()
-    safe_limit = max(1, min(100, int(limit or 30)))
+    try:
+        safe_per_page = int(per_page)
+    except (TypeError, ValueError):
+        safe_per_page = 30
+    safe_per_page = max(1, min(100, safe_per_page or 30))
+    try:
+        safe_page = int(page)
+    except (TypeError, ValueError):
+        safe_page = 1
+    safe_page = max(1, safe_page)
 
     conn = get_db_connection()
     try:
         ensure_version_table(conn)
+        total = int(conn.execute('SELECT COUNT(*) FROM app_versions').fetchone()[0])
+        total_pages = max(1, (total + safe_per_page - 1) // safe_per_page)
+        safe_page = min(safe_page, total_pages)
+        offset = (safe_page - 1) * safe_per_page
         rows = conn.execute('''
             SELECT id, version, tree_hash, added_json, modified_json, deleted_json,
                    summary, backup_filename, created_at
             FROM app_versions
             ORDER BY id DESC
-            LIMIT ?
-        ''', (safe_limit,)).fetchall()
+            LIMIT ? OFFSET ?
+        ''', (safe_per_page, offset)).fetchall()
     finally:
         conn.close()
 
@@ -458,7 +476,18 @@ def list_app_versions(limit=30):
             "created_at": r['created_at'] or ''
         })
 
-    return items
+    return {
+        "versions": items,
+        "total": total,
+        "page": safe_page,
+        "per_page": safe_per_page,
+        "total_pages": total_pages,
+    }
+
+
+def list_app_versions(limit=30):
+    """저장된 자동 버전 이력 목록을 최신순으로 반환합니다 (기존 호출 호환용)."""
+    return list_app_versions_page(page=1, per_page=limit)["versions"]
 
 
 def update_app_version_memo(version_id, memo_text):

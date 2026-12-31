@@ -55,13 +55,46 @@ function syncAppReleaseVersionBadges(versionStr) {
     });
 }
 
-function loadAppVersionHistory() {
+// 버전 이력 페이지 상태 (메모·버전번호 수정 후에도 보던 페이지를 유지합니다)
+let appVersionHistoryPage = 1;
+const APP_VERSION_HISTORY_PER_PAGE = 30;
+
+function renderAppVersionPagination(page, totalPages, total) {
+    const bar = document.getElementById('autoVersionPagination');
+    if (!bar) return;
+    if (!total || totalPages <= 1) {
+        bar.innerHTML = total
+            ? `<span style="color:#94a3b8; font-size:0.82em;">총 ${total}건</span>`
+            : '';
+        return;
+    }
+    const btn = (label, target, disabled, active) =>
+        `<button type="button" ${disabled ? 'disabled' : ''} onclick="loadAppVersionHistory(${target})" style="background:${active ? '#a855f7' : '#1e293b'}; color:${active ? '#fff' : '#e9d5ff'}; border:1px solid #7c3aed; padding:3px 9px; border-radius:4px; font-size:0.8em; font-weight:bold; cursor:${disabled ? 'default' : 'pointer'}; opacity:${disabled ? '0.45' : '1'};">${label}</button>`;
+    // 현재 페이지 주변 번호만 보여줍니다 (처음·마지막은 별도 버튼).
+    const start = Math.max(1, Math.min(page - 2, totalPages - 4));
+    const end = Math.min(totalPages, start + 4);
+    let nums = '';
+    for (let n = start; n <= end; n++) nums += btn(String(n), n, false, n === page);
+    bar.innerHTML =
+        `<span style="color:#94a3b8; font-size:0.82em; margin-right:4px;">총 ${total}건 · ${page}/${totalPages} 페이지</span>` +
+        btn('⏮ 처음', 1, page <= 1, false) +
+        btn('◀ 이전', page - 1, page <= 1, false) +
+        nums +
+        btn('다음 ▶', page + 1, page >= totalPages, false) +
+        btn('마지막 ⏭', totalPages, page >= totalPages, false);
+}
+
+function loadAppVersionHistory(page) {
     if (typeof currentUserRole !== 'undefined' && currentUserRole !== 'admin') return;
     const container = document.getElementById('autoVersionHistoryContainer');
     const cacheEl = document.getElementById('autoVersionCacheTokenText');
     if (!container) return;
+    // 페이지 인자가 없으면 현재 페이지를 그대로 다시 불러옵니다 (메모 수정 후 유지).
+    const targetPage = Number.isFinite(Number(page)) && Number(page) >= 1
+        ? Math.floor(Number(page))
+        : appVersionHistoryPage;
 
-    fetch(`/api/system/versions?limit=30&t=${Date.now()}`, { cache: 'no-store' })
+    fetch(`/api/system/versions?page=${targetPage}&per_page=${APP_VERSION_HISTORY_PER_PAGE}&t=${Date.now()}`, { cache: 'no-store' })
         .then(res => res.json())
         .then(data => {
             if (data.status !== 'ok') return;
@@ -75,6 +108,12 @@ function loadAppVersionHistory() {
 
             const versions = Array.isArray(data.versions) ? data.versions : [];
             cachedAppVersions = versions;
+            appVersionHistoryPage = Number(data.page) || targetPage;
+            renderAppVersionPagination(
+                appVersionHistoryPage,
+                Number(data.total_pages) || 1,
+                Number(data.total) || versions.length
+            );
 
             if (versions.length === 0) {
                 container.innerHTML = '<p style="color:#888; font-size:0.86em; margin:8px 0; text-align:center;">기록된 버전 이력이 없습니다. [🔍 지금 변경 감지]를 눌러 기준 버전을 생성하세요.</p>';
@@ -82,7 +121,7 @@ function loadAppVersionHistory() {
             }
 
             container.innerHTML = versions.map((v, idx) => {
-                const isLatest = (idx === 0);
+                const isLatest = (appVersionHistoryPage === 1 && idx === 0);
                 const latestPill = isLatest
                     ? '<span style="background:#00e676; color:#000; font-size:0.72em; font-weight:bold; padding:1px 6px; border-radius:4px;">현재 버전</span>'
                     : '';
@@ -171,7 +210,7 @@ function checkAppVersionNow() {
                 syncAppReleaseVersionBadges(data.current_version);
             }
             alert(data.message || '버전 변경 감지가 완료되었습니다.');
-            loadAppVersionHistory();
+            loadAppVersionHistory(1);
             if (data.created) {
                 loadAutoBackupList();
             }
