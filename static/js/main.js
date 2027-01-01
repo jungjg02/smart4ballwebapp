@@ -163,7 +163,29 @@ function setupKeyboardShortcuts() {
             const helpOpen = document.getElementById('keyboardHelpOverlay')?.style.display === 'flex';
             const drawerOpen = document.getElementById('sbDrawerOverlay')?.style.display === 'flex'
                 || document.getElementById('sbCloseConfirmOverlay')?.style.display === 'flex';
-            if ((helpOpen || drawerOpen) && !['Escape', '?', 'h', 'H'].includes(e.key)) return;
+            // 선수 선택·일시정지·미조작/자동 로그아웃 오버레이가 떠 있는 동안에는
+            // 득점·턴 단축키가 뒤의 점수판에 닿지 않게 막는다 (2027-01-01).
+            const playerSelectOpen = document.getElementById('sbPlayerSelectOverlay')?.style.display === 'flex';
+            const pauseOpen = document.getElementById('pauseModalOverlay')?.style.display === 'flex';
+            const inactivityOpen = document.getElementById('inactivityWarningOverlay')?.style.display === 'flex'
+                || document.getElementById('autoLogoutModalOverlay')?.style.display === 'flex';
+            const blockingOverlayOpen = helpOpen || drawerOpen || playerSelectOpen || pauseOpen || inactivityOpen;
+            if (blockingOverlayOpen && !['Escape', '?', 'h', 'H'].includes(e.key)) {
+                // 일시정지 중 P 재개만 허용한다. 그 외 키는 오버레이 뒤 점수판으로 새지 않게 삼킨다.
+                if (pauseOpen && !playerSelectOpen && !inactivityOpen && !helpOpen && !drawerOpen
+                    && (e.key === 'p' || e.key === 'P')) {
+                    e.preventDefault();
+                    if (!e.repeat) togglePauseGame();
+                } else if (['ArrowUp', 'ArrowDown', 'ArrowRight', 'ArrowLeft', ' ', '+', '=', '-', '_'].includes(e.key)) {
+                    e.preventDefault();
+                }
+                return;
+            }
+            // 키를 누르고 있어도 득점·파울·취소·일시정지가 연속 실행되지 않게 반복 입력을 막는다.
+            if (e.repeat && ['ArrowUp', 'ArrowDown', '+', '=', '-', '_', 'z', 'Z', 'p', 'P', '?', 'h', 'H'].includes(e.key)) {
+                e.preventDefault();
+                return;
+            }
             // 점수판 열림 상태 단축키
             switch (e.key) {
                 case '?':
@@ -216,6 +238,12 @@ function setupKeyboardShortcuts() {
                     e.preventDefault();
                     if (document.getElementById('keyboardHelpOverlay')?.style.display === 'flex') {
                         toggleKeyboardHelp(false);
+                    } else if (document.getElementById('sbPlayerSelectOverlay')?.style.display === 'flex') {
+                        if (typeof closeSbPlayerSelectModal === 'function') closeSbPlayerSelectModal();
+                    } else if (document.getElementById('pauseModalOverlay')?.style.display === 'flex'
+                        || document.getElementById('inactivityWarningOverlay')?.style.display === 'flex'
+                        || document.getElementById('autoLogoutModalOverlay')?.style.display === 'flex') {
+                        // 일시정지·미조작 경고 중 Esc로 뒤의 점수판을 닫지 않는다.
                     } else if (document.getElementById('sbCloseConfirmOverlay')?.style.display === 'flex') {
                         if (typeof cancelCloseScoreboardConfirm === 'function') cancelCloseScoreboardConfirm();
                     } else if (document.getElementById('sbDrawerOverlay')?.style.display === 'flex') {
@@ -265,16 +293,33 @@ document.addEventListener('DOMContentLoaded', () => {
     // 키보드 단축키 등록
     setupKeyboardShortcuts();
 
+    // 버튼 포커스 정책: 점수판 버튼을 마우스·터치로 누른 뒤 포커스가 남으면
+    // 스페이스/엔터가 그 버튼을 다시 실행해 단축키와 겹친다. 클릭 후에는
+    // 포커스를 풀어 스페이스는 다음 턴 단축키로만 동작하게 한다.
+    // (키보드 Tab으로 이동한 버튼의 Enter 실행은 그대로 둔다.)
+    document.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('#scoreModal button') : null;
+        if (btn && document.activeElement === btn && typeof btn.blur === 'function') {
+            btn.blur();
+        }
+    });
+
     // 화면 터치/클릭 시 오디오 및 음성 합성(Web Speech API) 권한 획득 사전 준비
     const unlockAudio = () => {
-        if ('speechSynthesis' in window) {
+        if (typeof primeVoice === 'function') {
+            primeVoice();
+        } else if ('speechSynthesis' in window) {
             window.speechSynthesis.getVoices();
         }
         document.removeEventListener('click', unlockAudio);
         document.removeEventListener('touchstart', unlockAudio);
+        document.removeEventListener('pointerdown', unlockAudio);
+        document.removeEventListener('keydown', unlockAudio);
     };
     document.addEventListener('click', unlockAudio, { once: true });
     document.addEventListener('touchstart', unlockAudio, { once: true });
+    document.addEventListener('pointerdown', unlockAudio, { once: true });
+    document.addEventListener('keydown', unlockAudio, { once: true });
 
     // 화면 리사이즈 시 점수판 DOM 전체 재빌드 대신 선택된 비율 및 초대형 득점 숫자 크기만 동기화
     window.addEventListener('resize', () => {

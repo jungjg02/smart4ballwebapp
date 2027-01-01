@@ -34,7 +34,9 @@ def _empty_analytics_result(pid, canonical_name, former_names, name_history,
         'rank_1': 0,
         'rank_2': 0,
         'rank_3': 0,
-        'rank_4': 0
+        'rank_4': 0,
+        'rank_5': 0,
+        'rank_6': 0
     }
 
     empty_mode_comp = {
@@ -170,7 +172,7 @@ def _build_multi_player_stats(duel_matches, duel_wins, multi_matches,
     """다인전/대결전 집계 통계를 구성합니다."""
     duel_win_rate = round((duel_wins / duel_matches) * 100, 1) if duel_matches > 0 else 0.0
     multi_avg_str = f"{(multi_score / multi_innings):.3f}" if multi_innings > 0 else "0.000"
-    podium_count = rank_counts[1] + rank_counts[2]
+    podium_count = rank_counts.get(1, 0) + rank_counts.get(2, 0)
     podium_rate = round((podium_count / multi_matches) * 100, 1) if multi_matches > 0 else 0.0
 
     return {
@@ -180,10 +182,12 @@ def _build_multi_player_stats(duel_matches, duel_wins, multi_matches,
         'duel_win_rate': duel_win_rate,
         'multi_avg': multi_avg_str,
         'podium_rate': podium_rate,
-        'rank_1': rank_counts[1],
-        'rank_2': rank_counts[2],
-        'rank_3': rank_counts[3],
-        'rank_4': rank_counts[4]
+        'rank_1': rank_counts.get(1, 0),
+        'rank_2': rank_counts.get(2, 0),
+        'rank_3': rank_counts.get(3, 0),
+        'rank_4': rank_counts.get(4, 0),
+        'rank_5': rank_counts.get(5, 0),
+        'rank_6': rank_counts.get(6, 0)
     }
 
 
@@ -340,7 +344,7 @@ def get_player_detailed_analytics(player_name, club_name=None, limit=15, player_
     multi_matches = 0
     multi_score = 0
     multi_innings = 0
-    rank_counts = {1: 0, 2: 0, 3: 0, 4: 0}
+    rank_counts = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0}
     child_rank_cache = {}
 
     mode_acc = {
@@ -424,7 +428,7 @@ def get_player_detailed_analytics(player_name, club_name=None, limit=15, player_
             multi_matches += 1
             multi_score += my_score
             multi_innings += match_inns
-            clamped_rank = min(4, max(1, multi_rank))
+            clamped_rank = min(6, max(1, multi_rank))
             rank_counts[clamped_rank] = rank_counts.get(clamped_rank, 0) + 1
         else:
             duel_matches += 1

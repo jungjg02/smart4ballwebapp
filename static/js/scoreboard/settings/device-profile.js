@@ -16,6 +16,58 @@ const SB_UI_RATIO_LABELS = {
 const SB_DEVICE_PROFILE_STORAGE_PREFIX = 'billiards_sb_device_profile_v1_';
 let __lastAppliedDeviceProfileKey = '';
 
+// 기본값 마이그레이션 (2027-01-01): 버전 키로 기기당 한 번만 실행한다.
+// 기본값은 음성 안내 ON, 선수 호명(announcement) OFF, 후구 OFF, 비프음 OFF,
+// 득점 안내 형식 숫자만(number_only). 사용자가 명시적으로 고른 값은
+// 어떤 경우에도 덮어쓰지 않고, 값이 없는 항목만 기본값으로 채운다.
+const SB_DEFAULTS_VERSION_KEY = 'sb_defaults_version';
+const SB_DEFAULTS_VERSION = '20270101';
+
+function migrateSbDefaultsOnce() {
+    try {
+        if (localStorage.getItem(SB_DEFAULTS_VERSION_KEY) === SB_DEFAULTS_VERSION) return false;
+        // 선수 호명 기본 OFF (명시 선택 '1'은 유지)
+        if (localStorage.getItem('sb_turn_name_voice') === null) {
+            localStorage.setItem('sb_turn_name_voice', '0');
+        }
+        // 후구 기본 OFF (명시 선택 '1'은 유지)
+        if (localStorage.getItem('sb_extra_inning') === null) {
+            localStorage.setItem('sb_extra_inning', '0');
+        }
+        // 비프음 기본 OFF: opt-in 키가 없을 때만 꺼짐으로 본다.
+        // 명시적으로 켠 기기(billiards_sfx_opt_in_20261225='1')는 건드리지 않는다.
+        // 음성 안내 기본 ON: 기기 프로필에 명시적 voice_enabled가 하나도
+        // 없을 때만 체크박스를 켠 상태로 맞춘다 (명시적 OFF는 유지).
+        let hasExplicitVoiceChoice = false;
+        for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (key && key.startsWith(SB_DEVICE_PROFILE_STORAGE_PREFIX)) {
+                try {
+                    const parsed = JSON.parse(localStorage.getItem(key) || '{}');
+                    if (parsed && parsed.voice_enabled !== undefined) {
+                        hasExplicitVoiceChoice = true;
+                        break;
+                    }
+                } catch (e) {}
+            }
+        }
+        if (!hasExplicitVoiceChoice) {
+            const voiceChk = document.getElementById('voiceEnabled');
+            if (voiceChk) voiceChk.checked = true;
+        }
+        // 득점 안내 형식은 값이 없을 때 number_only로 떨어지도록
+        // 코드 기본값을 통일했다 (기기 프로필의 명시 선택은 유지).
+        localStorage.setItem(SB_DEFAULTS_VERSION_KEY, SB_DEFAULTS_VERSION);
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+window.migrateSbDefaultsOnce = migrateSbDefaultsOnce;
+window.SB_DEFAULTS_VERSION_KEY = SB_DEFAULTS_VERSION_KEY;
+window.SB_DEFAULTS_VERSION = SB_DEFAULTS_VERSION;
+migrateSbDefaultsOnce();
+
 // =========================================================================
 // 1. 태블릿·터치모니터 vs 폰 기기 판별 및 기기별 독립 설정 프로필 관리
 // =========================================================================
@@ -70,7 +122,7 @@ function getBaseRuleConfigForCurrentMatch() {
             auto_capture_final_screen: false,
             sfx_enabled: false,
             score_announce_type: 'inning',
-            score_announce_format: 'number_unit',
+            score_announce_format: 'number_only', // 기본값 통일: 숫자만 (명시적으로 고른 기기 설정은 그대로 유지)
             replace_18_term: false,
             warn_last_10: true,
             msg_rem_5: '5 점, 남았습니다',

@@ -189,6 +189,9 @@ function applyBoardGridColumnsByPosition(grid, isMultiRule, playerCount, control
 function updateScoreboardUI(skipServerPush = false) {
     if (window.isSimulationMode) return;
 
+    // 마지막 10점 경고 재장전: 파울·취소 등으로 남은 점수가 12를 넘으면 풀어 준다.
+    if (typeof refreshLast10WarnedFlags === 'function') refreshLast10WarnedFlags();
+
     if (typeof isSbNicknameSelectionAllowed === 'function' && !isSbNicknameSelectionAllowed()) {
         if (typeof closeSbPlayerSelectModal === 'function') closeSbPlayerSelectModal();
     }

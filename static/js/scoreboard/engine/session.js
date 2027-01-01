@@ -239,7 +239,10 @@ function checkSavedSessionLocal(saved) {
             if (confirm('이전에 진행 중이던 점수판 히스토리가 존재합니다. 복원하시겠습니까?')) {
                 clearFinishSaveTimer();
                 if (typeof resetScoreboardWindowedMode === 'function') resetScoreboardWindowedMode();
-                enterFullscreen();
+                // confirm·비동기 복원 뒤에는 제스처가 만료돼 전체화면 요청이
+                // 조용히 실패하므로 즉시 진입하지 않는다. 아래에서 모달을 연 뒤
+                // pending 플래그를 세우고 첫 pointerdown에서 진입한다.
+                if (typeof enableScreenWakeLock === 'function') enableScreenWakeLock();
                 currentRIdx = parsed.rIdx;
                 currentMIdx = parsed.mIdx;
                 activeClubContext = parsed.activeClubContext;
@@ -262,6 +265,11 @@ function checkSavedSessionLocal(saved) {
                         if (p.timeExtensionsRemaining === undefined) {
                             p.timeExtensionsRemaining = (typeof normalizeShotClockExtensionConfig === 'function') ? normalizeShotClockExtensionConfig(sbState.customRuleConfig).count : 2;
                         }
+                        if (p.warnedLast10 === undefined) {
+                            // 구 세션 복원: 이미 남은 점수 10 이하이면 경고가 지난 것으로 봐 중복 경고를 막는다.
+                            // (팀전은 아래에서 팀 합계로 다시 맞춘다)
+                            p.warnedLast10 = ((parseInt(p.target, 10) || 0) - (parseInt(p.score, 10) || 0)) <= 10;
+                        }
                         if (sbState.gameRule === '2p_4ball_100') {
                             p.target = 100;
                         } else if (sbState.customRuleConfig) {
@@ -271,6 +279,15 @@ function checkSavedSessionLocal(saved) {
                                 p.target = 999999;
                             }
                         }
+                    });
+                }
+                if (sbState.gameRule === 'team_2v2_special' && Array.isArray(sbState.players) && sbState.players.length === 4) {
+                    [[0, 2], [1, 3]].forEach(([a, b]) => {
+                        const teamLeft = (sbState.players[a].target + sbState.players[b].target)
+                            - (sbState.players[a].score + sbState.players[b].score);
+                        const warned = Boolean(sbState.players[a].warnedLast10 || sbState.players[b].warnedLast10 || teamLeft <= 10);
+                        sbState.players[a].warnedLast10 = warned;
+                        sbState.players[b].warnedLast10 = warned;
                     });
                 }
                 proMatchElapsedSeconds = parseInt(parsed.proMatchElapsedSeconds, 10) || 0;
@@ -296,7 +313,13 @@ function checkSavedSessionLocal(saved) {
                 enforceMultiPlayerBallOrder();
                 document.getElementById('scoreModal').style.display = 'flex';
                 if (typeof updateScoreboardUI === 'function') updateScoreboardUI();
-                enterFullscreen();
+                // 첫 pointerdown에서 전체화면 진입 + 그 클릭 1회 억제 (득점 방지)
+                if (typeof armPendingFullscreenRestore === 'function') {
+                    armPendingFullscreenRestore(true);
+                } else {
+                    window.__sbPendingFullscreenRestore = true;
+                    window.__sbFullscreenIntentionalExit = false;
+                }
                 if (typeof stopIdleTimer === 'function') stopIdleTimer();
                 if (typeof resetMatchInactivityTimer === 'function') resetMatchInactivityTimer();
 

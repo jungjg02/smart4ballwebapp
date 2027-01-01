@@ -11,11 +11,36 @@ function resetCurrentDeviceSbOptions() {
 
     try {
         localStorage.removeItem(getDeviceProfileStorageKey(devType));
+        // sb_* 기기 설정(호명·후구·음성 문구·표시 토글·배경색 등)을 모두 지워
+        // 기본값으로 되돌린다. 경기 세션·선수 기록 등 sb_ 밖 키는 건드리지 않는다.
+        const sbKeys = [];
+        for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (key && key.startsWith('sb_')) sbKeys.push(key);
+        }
+        sbKeys.forEach(key => localStorage.removeItem(key));
+        // 비프음 opt-in도 지워 기본 OFF로 되돌린다.
+        localStorage.removeItem('billiards_sfx_opt_in_20261225');
+        // 기본값 마이그레이션은 이미 적용된 것으로 표시해 다시 돌지 않게 한다.
+        if (typeof SB_DEFAULTS_VERSION_KEY !== 'undefined' && typeof SB_DEFAULTS_VERSION !== 'undefined') {
+            localStorage.setItem(SB_DEFAULTS_VERSION_KEY, SB_DEFAULTS_VERSION);
+        }
     } catch (e) {}
 
     __lastAppliedDeviceProfileKey = '';
     sbState.customRuleConfig = null;
     const baseCfg = resolveLatestCustomRuleForUI();
+
+    // 체크박스 기본값 동기화: 음성 안내 ON, 비프음 OFF.
+    // 호명·후구 등 sb_* 체크박스는 아래 sync 함수들이 지워진 값을 읽어 OFF로 맞춘다.
+    const voiceChk = document.getElementById('voiceEnabled');
+    if (voiceChk) voiceChk.checked = true;
+    const sfxChk = document.getElementById('sfxEnabled');
+    if (sfxChk) sfxChk.checked = false;
+    if (typeof syncProVoiceButtonState === 'function') syncProVoiceButtonState();
+    if (typeof syncVoiceCategoryControls === 'function') syncVoiceCategoryControls();
+    if (typeof window.lets2SyncDrawerControls === 'function') window.lets2SyncDrawerControls();
+    if (typeof applyScoreboardCustomStyle === 'function') applyScoreboardCustomStyle();
 
     if (baseCfg) {
         sbState.cushionConfig = {

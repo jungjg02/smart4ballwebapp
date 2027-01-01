@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 import os
+import re
 import json
 import time
 import secrets
@@ -244,6 +245,22 @@ def _forbidden_response():
             'message': _GENERIC_ERROR_MESSAGES[403],
         }), 403
     return Response(_GENERIC_ERROR_MESSAGES[403], status=403, mimetype='text/plain; charset=utf-8')
+
+
+_STATIC_BACKUP_RE = re.compile(r'\.bak(_|$)')
+
+
+@app.before_request
+def block_static_backup_files():
+    """정적 폴더의 백업 파일(.bak*)은 인증 없이 소스가 그대로 노출되므로 차단합니다.
+
+    파일 자체는 삭제하지 않고, /static/ 아래 .bak 또는 .bak_ 접미사 경로만
+    404로 응답합니다 (2027-01-01 기준 148개).
+    """
+    path = request.path or ''
+    if path.startswith('/static/') and _STATIC_BACKUP_RE.search(path):
+        return _generic_error_response(404)
+    return None
 
 
 @app.before_request

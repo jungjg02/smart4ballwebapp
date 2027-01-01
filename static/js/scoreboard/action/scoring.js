@@ -6,6 +6,77 @@
 // 2. 연속 득점 카운팅 및 사용자 정의 경기방식 음성 메시지 헬퍼
 // =========================================================================
 
+// 마지막 10점 경고 상태 (2027-01-01): 선수/팀별 warnedLast10 플래그를
+// sbState에 두어 세션(로컬+서버 스냅샷)에 함께 저장된다. 남은 점수가
+// 10 이하로 처음 들어올 때 한 번만 경고하고, 12를 초과해 다시 벌어질
+// 때만 재장전(hysteresis)한다. 10↔11을 오가도 반복 경고하지 않는다.
+function __last10GroupPlayers(curPlayer) {
+    const players = (typeof sbState !== 'undefined' && sbState && Array.isArray(sbState.players))
+        ? sbState.players : [];
+    const idx = players.indexOf(curPlayer);
+    if (idx < 0) return curPlayer ? [curPlayer] : [];
+    if (sbState.gameRule === 'team_2v2_special' && players.length === 4) {
+        return (idx % 2 === 0) ? [players[0], players[2]] : [players[1], players[3]];
+    }
+    return [curPlayer];
+}
+
+function __persistLast10WarnedState() {
+    if (window.isSimulationMode) return;
+    if (typeof saveSession === 'function'
+        && typeof sbState !== 'undefined' && sbState && Array.isArray(sbState.players)
+        && sbState.players.length > 0) {
+        saveSession();
+    }
+}
+
+// 반환값: 이번에 경고해야 하면 true. 플래그가 바뀔 때만 세션을 저장한다.
+function updateLast10WarnedState(curPlayer, leftScore) {
+    const group = __last10GroupPlayers(curPlayer);
+    if (!group.length || !Number.isFinite(leftScore)) return false;
+    if (leftScore > 12) {
+        if (group.some(p => p.warnedLast10)) {
+            group.forEach(p => { p.warnedLast10 = false; });
+            __persistLast10WarnedState();
+        }
+        return false;
+    }
+    if (leftScore <= 10 && leftScore > 0) {
+        if (group.some(p => p.warnedLast10)) {
+            // 팀원 간 플래그 동기화만 맞춘다 (이미 경고한 것으로 본다).
+            if (group.some(p => !p.warnedLast10)) {
+                group.forEach(p => { p.warnedLast10 = true; });
+                __persistLast10WarnedState();
+            }
+            return false;
+        }
+        group.forEach(p => { p.warnedLast10 = true; });
+        __persistLast10WarnedState();
+        return true;
+    }
+    return false;
+}
+
+// 파울·취소·원격 보정처럼 득점 안내를 거치지 않는 변화에서도 재장전이
+// 되도록, UI 갱신 때마다 남은 점수 12 초과인 선수/팀만 재장전한다.
+function refreshLast10WarnedFlags() {
+    if (typeof sbState === 'undefined' || !sbState || !Array.isArray(sbState.players)) return;
+    const players = sbState.players;
+    if (sbState.gameRule === 'team_2v2_special' && players.length === 4) {
+        [[0, 2], [1, 3]].forEach(([a, b]) => {
+            const left = (players[a].target + players[b].target) - (players[a].score + players[b].score);
+            if (left > 12) updateLast10WarnedState(players[a], left);
+        });
+        return;
+    }
+    players.forEach(p => {
+        const left = (parseInt(p.target, 10) || 0) - (parseInt(p.score, 10) || 0);
+        if (left > 12) updateLast10WarnedState(p, left);
+    });
+}
+window.updateLast10WarnedState = updateLast10WarnedState;
+window.refreshLast10WarnedFlags = refreshLast10WarnedFlags;
+
 function buildScoreVoiceAnnouncement(curPlayer, totalScoreAfterGain, leftScore, customCfg) {
     const streakCount = Math.max(1, curPlayer.currentInningRun || 1);
 
@@ -16,9 +87,12 @@ function buildScoreVoiceAnnouncement(curPlayer, totalScoreAfterGain, leftScore, 
         return `${streakCount}점 득점하셨습니다.`;
     }
 
-    // 1. 마지막 10점 알림 옵션
-    if (customCfg.warn_last_10 && leftScore === 10) {
+    // 1. 마지막 10점 알림 옵션 (정확히 10에서만 울리던 것을 진입 시 1회로)
+    if (customCfg.warn_last_10 && updateLast10WarnedState(curPlayer, leftScore)) {
         return `${streakCount}점 득점하셨습니다. 마지막 10점 남았습니다!`;
+    }
+    if (!customCfg.warn_last_10 && leftScore > 12) {
+        updateLast10WarnedState(curPlayer, leftScore);
     }
 
     // 2. 마지막 5점 ~ 1점 커스텀 메시지

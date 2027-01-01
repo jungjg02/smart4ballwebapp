@@ -77,6 +77,9 @@ function refreshCurrentPlayerList() {
 
 function enterFullscreen() {
     if (window.isSimulationMode) return;
+    // 정상 제스처 경로: 의도적 종료·복원 대기를 해제하고 즉시 진입한다.
+    window.__sbFullscreenIntentionalExit = false;
+    window.__sbPendingFullscreenRestore = false;
     if (typeof enableScreenWakeLock === 'function') {
         enableScreenWakeLock();
     }
@@ -102,6 +105,8 @@ function enterFullscreen() {
 
 function exitFullscreen() {
     if (window.isSimulationMode) return;
+    window.__sbFullscreenIntentionalExit = true;
+    window.__sbPendingFullscreenRestore = false;
     if (typeof exitScoreboardFullscreen === 'function') {
         exitScoreboardFullscreen();
         return;

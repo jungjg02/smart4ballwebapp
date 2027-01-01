@@ -16,6 +16,54 @@
     if (!ASPECT_RATIO_MODES.includes(window.__sbAspectRatioMode)) {
         window.__sbAspectRatioMode = 'full';
     }
+
+    // 전체화면 복원 대기 상태 (2027-01-01):
+    // 복원 확인창·비동기 복원 뒤에는 사용자 제스처가 만료돼 enterFullscreen이
+    // 조용히 실패하므로, 즉시 요청하지 않고 pending 플래그만 세운다.
+    // 첫 pointerdown에서 전체화면에 들어가고 그 클릭 1회는 점수 입력으로
+    // 이어지지 않게 억제한다(init.js). 사용자가 의도적으로 전체화면을
+    // 나간 경우(intentionalExit)에는 강제로 다시 들어가지 않는다.
+    if (typeof window.__sbPendingFullscreenRestore !== 'boolean') {
+        window.__sbPendingFullscreenRestore = false;
+    }
+    if (typeof window.__sbFullscreenIntentionalExit !== 'boolean') {
+        window.__sbFullscreenIntentionalExit = false;
+    }
+    if (typeof window.__sbSuppressNextClickUntil !== 'number') {
+        window.__sbSuppressNextClickUntil = 0;
+    }
+
+    function canRequestNativeFullscreen() {
+        const el = document.documentElement || document.body;
+        if (!el) return false;
+        return typeof (el.requestFullscreen || el.webkitRequestFullscreen ||
+            el.mozRequestFullScreen || el.msRequestFullscreen) === 'function';
+    }
+
+    // force=true: 경기 복원처럼 사용자가 명시적으로 원한 경우 의도적 종료를 해제하고 대기시킨다.
+    function armPendingFullscreenRestore(force) {
+        if (getFullscreenElement()) {
+            window.__sbPendingFullscreenRestore = false;
+            return false;
+        }
+        if (window.__sbFullscreenIntentionalExit && !force) return false;
+        if (force) window.__sbFullscreenIntentionalExit = false;
+        if (!canRequestNativeFullscreen()) {
+            window.__sbPendingFullscreenRestore = false;
+            return false;
+        }
+        window.__sbPendingFullscreenRestore = true;
+        return true;
+    }
+
+    function markFullscreenIntentionalExit() {
+        window.__sbFullscreenIntentionalExit = true;
+        window.__sbPendingFullscreenRestore = false;
+    }
+
+    function clearFullscreenIntentionalExit() {
+        window.__sbFullscreenIntentionalExit = false;
+    }
     // =========================================================================
     // 2. 가로 화면 강제 고정 (Screen Orientation Lock API + 다중 브라우저 호환)
     // =========================================================================
@@ -317,6 +365,10 @@
     }
 
     function enterScoreboardFullscreen() {
+        // 정상 제스처 경로(점수판 열기·경기 시작 버튼 등)는 그대로 유지하고,
+        // 명시적 진입이므로 의도적 종료·복원 대기 상태를 해제한다.
+        clearFullscreenIntentionalExit();
+        window.__sbPendingFullscreenRestore = false;
         // 브라우저 전체화면 및 가로 고정을 진입하되, 현재 선택된 비율은 초기화하지 않고 유지
         applyScoreboardAspectRatio(getScoreboardAspectRatio());
         enableScreenWakeLock();
@@ -351,6 +403,8 @@
 
     // 점수판 모달을 완전히 닫고 대기 화면으로 복귀할 때 호출
     function exitScoreboardFullscreen() {
+        // 점수판을 닫으며 나가는 것은 의도적 종료: 다음 터치·복귀 때 강제 재진입하지 않는다.
+        markFullscreenIntentionalExit();
         const scoreModal = document.getElementById('scoreModal');
         const shell = scoreModal ? scoreModal.querySelector('.pro-sb-shell') : null;
         if (scoreModal) {
@@ -394,4 +448,8 @@ window.exitScoreboardFullscreen = exitScoreboardFullscreen;
 window.toggleScoreboardFullscreen = toggleScoreboardFullscreen;
 window.requestNativeFullscreen = requestNativeFullscreen;  // [분할 추가] IIFE 분할로 다른 파일에서 호출해야 하므로 노출 (동작 변경 없음)
 window.getFullscreenElement = getFullscreenElement;  // [분할 추가] IIFE 분할로 다른 파일에서 호출해야 하므로 노출 (동작 변경 없음)
+window.canRequestNativeFullscreen = canRequestNativeFullscreen;
+window.armPendingFullscreenRestore = armPendingFullscreenRestore;
+window.markFullscreenIntentionalExit = markFullscreenIntentionalExit;
+window.clearFullscreenIntentionalExit = clearFullscreenIntentionalExit;
 })();

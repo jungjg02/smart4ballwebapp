@@ -4,6 +4,13 @@
 let __voiceSpeakTimer = null;
 let __activeUtterance = null;
 let __sfxAudioCtx = null;
+// 음성 자동재생 정책 대응 (2027-01-01): 첫 사용자 제스처에서 무음 발화로
+// speechSynthesis를 깨우고(prime), 그 전 발화는 최신 1건만 보관했다가
+// prime 직후 읽는다.
+let __voicePrimed = false;
+let __queuedPreActivationUtterance = null;
+let __cachedVoices = [];
+let __primeUtterance = null;
 
 // =========================================================================
 // 1. Web Audio API 효과음(비프음) 합성 엔진 (외부 음원 불필요 · TTS와 독립 제어)
@@ -353,6 +360,160 @@ window.setVoiceCategory = setVoiceCategory;
 window.syncVoiceCategoryControls = syncVoiceCategoryControls;
 window.inferVoiceCategory = inferVoiceCategory;
 
+function _refreshCachedVoices() {
+    try {
+        if ('speechSynthesis' in window) {
+            const voices = window.speechSynthesis.getVoices() || [];
+            if (voices.length) __cachedVoices = voices;
+        }
+    } catch (e) {}
+    return __cachedVoices;
+}
+
+function _pickVoiceForLang(lang) {
+    const voices = _refreshCachedVoices();
+    if (!voices.length) return null;
+    const wanted = String(lang || 'ko-KR').toLowerCase();
+    const prefix = wanted.split('-')[0];
+    const exact = voices.filter(v => String(v.lang || '').toLowerCase().replace('_', '-') === wanted);
+    const byPrefix = voices.filter(v => String(v.lang || '').toLowerCase().startsWith(prefix));
+    const pool = exact.length ? exact : byPrefix;
+    if (!pool.length) return null;
+    // 한국어면 로컬(기기 내장) 음성과 한국어 표기 음성을 우선한다.
+    const scored = pool.map(v => {
+        let score = 0;
+        if (v.localService) score += 2;
+        if (prefix === 'ko' && /한국|korean/i.test(v.name || '')) score += 3;
+        if (v.default) score += 1;
+        return { v, score };
+    }).sort((a, b) => b.score - a.score);
+    return scored[0].v;
+}
+
+if ('speechSynthesis' in window && typeof window.speechSynthesis.addEventListener === 'function') {
+    window.speechSynthesis.addEventListener('voiceschanged', () => { _refreshCachedVoices(); });
+} else if ('speechSynthesis' in window) {
+    window.speechSynthesis.onvoiceschanged = () => { _refreshCachedVoices(); };
+}
+
+function _speakUtteranceNow(dialectText) {
+    const synth = window.speechSynthesis;
+    // prime 무음 발화만 큐에 있으면 취소하지 않고 그 뒤에 이어 읽는다.
+    const onlyPrimeBusy = Boolean(__primeUtterance) && !__activeUtterance;
+    const wasBusy = Boolean(synth.speaking || synth.pending) && !onlyPrimeBusy;
+    try {
+        if (wasBusy) synth.cancel();
+        if (synth.paused) synth.resume();
+    } catch (e) {}
+    if (__voiceSpeakTimer) {
+        clearTimeout(__voiceSpeakTimer);
+        __voiceSpeakTimer = null;
+    }
+    const runSpeak = () => {
+        __voiceSpeakTimer = null;
+        try {
+            const utterance = new SpeechSynthesisUtterance(dialectText);
+            utterance.lang = (window.I18N && I18N.ttsLang()) || 'ko-KR';
+            const voice = _pickVoiceForLang(utterance.lang);
+            if (voice) utterance.voice = voice;
+            const num = (key, def, min, max) => {
+                const v = parseFloat(localStorage.getItem(key));
+                return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def;
+            };
+            utterance.rate = num('sb_voice_rate', 1.1, 0.5, 2.0);
+            utterance.pitch = num('sb_voice_pitch', 1.0, 0.5, 2.0);
+            utterance.volume = num('sb_voice_volume', 1.0, 0.0, 1.0);
+            utterance.onend = () => {
+                if (__activeUtterance === utterance) __activeUtterance = null;
+            };
+            utterance.onerror = (event) => {
+                if (__activeUtterance === utterance) __activeUtterance = null;
+                const err = (event && event.error) || 'unknown';
+                if (err === 'canceled' || err === 'interrupted') {
+                    console.debug('[voice] utterance ' + err);
+                } else {
+                    console.warn('[voice] utterance error:', err, String(dialectText).slice(0, 60));
+                }
+            };
+            __activeUtterance = utterance;
+            synth.speak(utterance);
+        } catch (e) {
+            console.warn('[voice] speak failed:', e && e.message ? e.message : e);
+        }
+    };
+    // 안드로이드 크롬·삼성 인터넷에서 cancel() 직후 speak() 호출 시 음성이 씹히는 현상 방지
+    if (wasBusy) {
+        __voiceSpeakTimer = setTimeout(runSpeak, 40);
+    } else {
+        runSpeak();
+    }
+}
+
+// 첫 제스처에서 호출: 볼륨 0 발화 + AudioContext resume으로 음성 경로를 연다.
+// 보관 중이던 최신 발화 1건이 있으면 prime 직후 읽는다.
+function primeVoice() {
+    if (__voicePrimed) return true;
+    __voicePrimed = true;
+    try { _getSfxAudioContext(); } catch (e) {}
+    _refreshCachedVoices();
+    if ('speechSynthesis' in window) {
+        try {
+            const prime = new SpeechSynthesisUtterance(' ');
+            prime.volume = 0;
+            prime.rate = 2.0;
+            prime.lang = (window.I18N && I18N.ttsLang()) || 'ko-KR';
+            const voice = _pickVoiceForLang(prime.lang);
+            if (voice) prime.voice = voice;
+            prime.onend = () => { if (__primeUtterance === prime) __primeUtterance = null; };
+            prime.onerror = (event) => {
+                if (__primeUtterance === prime) __primeUtterance = null;
+                console.debug('[voice] prime utterance ' + ((event && event.error) || 'error'));
+            };
+            __primeUtterance = prime;
+            window.speechSynthesis.speak(prime);
+        } catch (e) {
+            console.warn('[voice] prime failed:', e && e.message ? e.message : e);
+        }
+    }
+    if (__queuedPreActivationUtterance) {
+        const queued = __queuedPreActivationUtterance;
+        __queuedPreActivationUtterance = null;
+        // prime 무음 발화 뒤에 이어 읽히도록 cancel 없이 큐에 넣는다.
+        setTimeout(() => {
+            try {
+                const utterance = new SpeechSynthesisUtterance(queued);
+                utterance.lang = (window.I18N && I18N.ttsLang()) || 'ko-KR';
+                const voice = _pickVoiceForLang(utterance.lang);
+                if (voice) utterance.voice = voice;
+                const num = (key, def, min, max) => {
+                    const v = parseFloat(localStorage.getItem(key));
+                    return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def;
+                };
+                utterance.rate = num('sb_voice_rate', 1.1, 0.5, 2.0);
+                utterance.pitch = num('sb_voice_pitch', 1.0, 0.5, 2.0);
+                utterance.volume = num('sb_voice_volume', 1.0, 0.0, 1.0);
+                utterance.onerror = (event) => {
+                    const err = (event && event.error) || 'unknown';
+                    if (err !== 'canceled' && err !== 'interrupted') {
+                        console.warn('[voice] queued utterance error:', err);
+                    }
+                };
+                __activeUtterance = utterance;
+                window.speechSynthesis.speak(utterance);
+            } catch (e) {
+                console.warn('[voice] queued speak failed:', e && e.message ? e.message : e);
+            }
+        }, 60);
+    }
+    return true;
+}
+window.primeVoice = primeVoice;
+
+// 첫 제스처(어디든)에서 음성 경로를 연다.
+['pointerdown', 'touchstart', 'click', 'keydown'].forEach(evt => {
+    document.addEventListener(evt, () => { primeVoice(); }, { passive: true, once: true });
+});
+
 function speak(text, category) {
     if (window.isSimulationMode) return;
 
@@ -447,57 +608,23 @@ function speak(text, category) {
         ? applyDialect(processedText, dialect)
         : translateVoiceText(processedText, voiceLang);
 
-    if (__voiceSpeakTimer) {
-        clearTimeout(__voiceSpeakTimer);
-        __voiceSpeakTimer = null;
-    }
-
-    const synth = window.speechSynthesis;
-    const wasBusy = Boolean(synth.speaking || synth.pending);
-
-    try {
-        if (wasBusy) {
-            synth.cancel();
+    if (!__voicePrimed) {
+        const activation = navigator.userActivation;
+        if (activation && (activation.isActive || activation.hasBeenActive)) {
+            // 제스처 안에서 불린 발화: 먼저 prime하고 바로 읽는다.
+            // 보관본이 있으면 이 발화가 최신이므로 보관본은 버린다.
+            __queuedPreActivationUtterance = null;
+            primeVoice();
+        } else if (!activation) {
+            // userActivation을 모르는 브라우저는 기존처럼 바로 시도한다.
+            __voicePrimed = true;
+        } else {
+            // 아직 사용자 제스처가 없음: 최신 1건만 보관하고 prime 때 읽는다.
+            __queuedPreActivationUtterance = dialectText;
+            return;
         }
-        if (synth.paused) {
-            synth.resume();
-        }
-    } catch (e) {}
-
-    const runSpeak = () => {
-        __voiceSpeakTimer = null;
-        try {
-            const utterance = new SpeechSynthesisUtterance(dialectText);
-            // Lets 기능: 음성 언어 분리 + 속도·톤·음량 (2026-12-21)
-            utterance.lang = (window.I18N && I18N.ttsLang()) || 'ko-KR';
-            const num = (key, def, min, max) => {
-                const v = parseFloat(localStorage.getItem(key));
-                return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def;
-            };
-            utterance.rate = num('sb_voice_rate', 1.1, 0.5, 2.0);
-            utterance.pitch = num('sb_voice_pitch', 1.0, 0.5, 2.0);
-            utterance.volume = num('sb_voice_volume', 1.0, 0.0, 1.0);
-            utterance.onend = () => {
-                if (__activeUtterance === utterance) {
-                    __activeUtterance = null;
-                }
-            };
-            utterance.onerror = () => {
-                if (__activeUtterance === utterance) {
-                    __activeUtterance = null;
-                }
-            };
-            __activeUtterance = utterance;
-            synth.speak(utterance);
-        } catch (e) {}
-    };
-
-    // 안드로이드 크롬·삼성 인터넷에서 cancel() 직후 speak() 호출 시 음성이 씹히는 현상 방지
-    if (wasBusy) {
-        __voiceSpeakTimer = setTimeout(runSpeak, 40);
-    } else {
-        runSpeak();
     }
+    _speakUtteranceNow(dialectText);
 }
 
 window.isSfxEnabled = isSfxEnabled;

@@ -55,7 +55,7 @@ function proceedGameStart(clubName, tableNo, rule, selectedPlayers, matchType = 
             originalIndex: idx, name: pInfo.name, handicap: pInfo.handicap,
             target: targetPts, score: 0, ball: ballColor,
             inningsCount: idx === 0 ? 1 : 0, currentInningRun: 0, highRun: 0, history: [],
-            finishing: false, cushionsMade: 0, cushionStartInning: 0, team: teamTag, isGuest: !!pInfo.isGuest,
+            finishing: false, cushionsMade: 0, cushionStartInning: 0, warnedLast10: false, team: teamTag, isGuest: !!pInfo.isGuest,
             rank: 0,
             elapsedSeconds: 0,
             timeExtensionsRemaining: initialTimeExtCount
@@ -160,8 +160,8 @@ function openScoreboard(rIdx, mIdx) {
         const p2Pid = resolveScoreboardPlayerId(p2Info.name, resolvedTournamentClub, false, p2Info.player_id);
 
         let playersList = [
-            { player_id: p1Pid, bracketSlot: 0, originalIndex: 0, name: p1Info.name, handicap: p1Info.handicap, target: resolveTarget(p1Info.handicap), score: m.score1 || 0, ball: 'white', inningsCount: 1, currentInningRun: 0, highRun: 0, history: [], finishing: false, cushionsMade: 0, cushionStartInning: 0, isGuest: false, rank: 0, elapsedSeconds: 0, timeExtensionsRemaining: initialTimeExtCount },
-            { player_id: p2Pid, bracketSlot: 1, originalIndex: 1, name: p2Info.name, handicap: p2Info.handicap, target: resolveTarget(p2Info.handicap), score: m.score2 || 0, ball: 'yellow', inningsCount: 0, currentInningRun: 0, highRun: 0, history: [], finishing: false, cushionsMade: 0, cushionStartInning: 0, isGuest: false, rank: 0, elapsedSeconds: 0, timeExtensionsRemaining: initialTimeExtCount }
+            { player_id: p1Pid, bracketSlot: 0, originalIndex: 0, name: p1Info.name, handicap: p1Info.handicap, target: resolveTarget(p1Info.handicap), score: m.score1 || 0, ball: 'white', inningsCount: 1, currentInningRun: 0, highRun: 0, history: [], finishing: false, cushionsMade: 0, cushionStartInning: 0, warnedLast10: false, isGuest: false, rank: 0, elapsedSeconds: 0, timeExtensionsRemaining: initialTimeExtCount },
+            { player_id: p2Pid, bracketSlot: 1, originalIndex: 1, name: p2Info.name, handicap: p2Info.handicap, target: resolveTarget(p2Info.handicap), score: m.score2 || 0, ball: 'yellow', inningsCount: 0, currentInningRun: 0, highRun: 0, history: [], finishing: false, cushionsMade: 0, cushionStartInning: 0, warnedLast10: false, isGuest: false, rank: 0, elapsedSeconds: 0, timeExtensionsRemaining: initialTimeExtCount }
         ];
         let defaultInningLimit = getDefaultInningLimitByHandicaps(playersList, activeRule);
 
@@ -252,7 +252,7 @@ function runHeadlessSimulation(p1Raw, p2Raw, cushionCfg, matchType, foulFloorZer
         player_id: p.id != null ? Number(p.id) : null,
         originalIndex: idx, name: p.name, handicap: p.handicap, target: Math.max(1, Math.floor((parseInt(p.handicap, 10) || 100) / 10)),
         score: 0, ball: idx === 0 ? 'white' : 'yellow', inningsCount: idx === 0 ? 1 : 0,
-        currentInningRun: 0, highRun: 0, history: [], finishing: false, cushionsMade: 0, cushionStartInning: 0, team: '', isGuest: !!p.isGuest,
+        currentInningRun: 0, highRun: 0, history: [], finishing: false, cushionsMade: 0, cushionStartInning: 0, warnedLast10: false, team: '', isGuest: !!p.isGuest,
         rank: 0, elapsedSeconds: 0, timeExtensionsRemaining: 0
     }));
 

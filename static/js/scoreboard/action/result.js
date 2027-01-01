@@ -364,6 +364,7 @@ function resetMatchStateForNextGame() {
             p.finishing = false;
             p.cushionsMade = 0;
             p.cushionStartInning = 0;
+            p.warnedLast10 = false; // 새 경기에서는 마지막 10점 경고를 다시 받을 수 있게 초기화
             p.rank = 0;
             p.elapsedSeconds = 0;
             p.timeExtensionsRemaining = (typeof normalizeShotClockExtensionConfig === 'function') ? normalizeShotClockExtensionConfig(customCfg).count : 2;

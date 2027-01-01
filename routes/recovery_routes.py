@@ -76,6 +76,15 @@ def _parse(value):
         return None
 
 
+def _begin_immediate(conn):
+    """쓰기 트랜잭션을 즉시 잡아 읽기-판정-쓰기 경합을 직렬화한다.
+    호출자는 conn.close() 전에 commit 하거나, 조기 반환 시 close의 롤백에 맡긴다."""
+    if conn.in_transaction:
+        conn.commit()
+    conn.isolation_level = None
+    conn.execute('BEGIN IMMEDIATE')
+
+
 def _norm(val):
     return unicodedata.normalize('NFC', str(val or '')).strip()
 
@@ -108,6 +117,13 @@ def ensure_recovery_schema(conn):
             decided_at TEXT NOT NULL DEFAULT ''
         )
     ''')
+    # 같은 계정에 pending 인계 요청은 최대 1개 (기존 중복이 있으면 인덱스 생략)
+    try:
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_handover_one_pending "
+            "ON table_handover_requests(user_id) WHERE status='pending'")
+    except sqlite3.Error:
+        pass
 
 
 def device_last_seen_stale(last_seen_at, now=None, threshold=HANDOVER_NO_RESPONSE_SECONDS):
@@ -129,12 +145,21 @@ def create_handover_request(conn, t_user):
         "UPDATE table_handover_requests SET status='superseded', decided_at=? "
         "WHERE user_id=? AND status='pending'",
         (_fmt(now), t_user['user_id']))
-    cur = conn.execute(
+    insert_sql = (
         "INSERT INTO table_handover_requests "
         "(user_id, club_name, table_no, status, claim_token_hash, requested_at, expires_at) "
-        "VALUES (?, ?, ?, 'pending', ?, ?, ?)",
-        (t_user['user_id'], t_user['club_name'], t_user['table_no'],
-         hash_token_for_storage(claim_token), _fmt(now), _fmt(expires)))
+        "VALUES (?, ?, ?, 'pending', ?, ?, ?)")
+    insert_args = (t_user['user_id'], t_user['club_name'], t_user['table_no'],
+                   hash_token_for_storage(claim_token), _fmt(now), _fmt(expires))
+    try:
+        cur = conn.execute(insert_sql, insert_args)
+    except sqlite3.IntegrityError:
+        # 동시 로그인 경합: 먼저 들어간 pending을 교체하고 한 번 재시도한다.
+        conn.execute(
+            "UPDATE table_handover_requests SET status='superseded', decided_at=? "
+            "WHERE user_id=? AND status='pending'",
+            (_fmt(now), t_user['user_id']))
+        cur = conn.execute(insert_sql, insert_args)
     return {
         'request_id': cur.lastrowid,
         'claim_token': claim_token,
@@ -155,7 +180,8 @@ def pending_handover_for_user(conn, user_id):
         return None
     if _parse(row['expires_at']) and _parse(row['expires_at']) < _utc_now():
         conn.execute(
-            "UPDATE table_handover_requests SET status='expired', decided_at=? WHERE id=?",
+            "UPDATE table_handover_requests SET status='expired', decided_at=? "
+            "WHERE id=? AND status='pending'",
             (_fmt(_utc_now()), row['id']))
         conn.commit()
         return None
@@ -239,20 +265,37 @@ def save_snapshot():
     conn = get_db_connection()
     try:
         ensure_recovery_schema(conn)
+        _begin_immediate(conn)
         row = conn.execute(
-            "SELECT snapshot_rev, match_session_id FROM club_live_tables "
+            "SELECT snapshot_json, snapshot_rev, match_session_id FROM club_live_tables "
             "WHERE club_name=? AND table_no=?", (club_name, table_no)).fetchone()
         if row:
-            same_session = (not session_id or not row['match_session_id']
-                            or session_id == row['match_session_id'])
-            # 같은 경기에서는 오래된 기기의 늦은 쓰기(낮은 리비전)를 거부한다.
-            if same_session and rev and rev < int(row['snapshot_rev'] or 0):
-                return jsonify({'status': 'stale', 'rev': int(row['snapshot_rev'] or 0)}), 409
+            stored_rev = int(row['snapshot_rev'] or 0)
+            row_session = row['match_session_id'] or ''
+            cleared = not row['snapshot_json']
+            if session_id and row_session and session_id == row_session:
+                # 종료(clear)된 경기의 늦은 저장은 부활시키지 않는다.
+                # 같은 경기에서는 오래된 기기의 늦은 쓰기(낮은 리비전)도 거부한다.
+                if cleared or (rev and rev < stored_rev):
+                    return jsonify({'status': 'stale', 'rev': stored_rev}), 409
+                new_rev = max(rev, stored_rev)
+            elif session_id and row_session:
+                # 다른 세션: 종료 후 새 경기면 낮은 리비전부터 새로 시작하고,
+                # 진행 중 스냅샷 교체는 리비전이 뒤처지지 않을 때만 허용한다.
+                if not cleared and rev and rev < stored_rev:
+                    return jsonify({'status': 'stale', 'rev': stored_rev}), 409
+                new_rev = rev if cleared else max(rev, stored_rev)
+            else:
+                # 세션 정보 없는 구 클라이언트: 기존 리비전 판정 유지.
+                if rev and rev < stored_rev:
+                    return jsonify({'status': 'stale', 'rev': stored_rev}), 409
+                new_rev = max(rev, stored_rev)
             conn.execute(
                 "UPDATE club_live_tables SET snapshot_json=?, snapshot_rev=?, "
                 "snapshot_updated_at=?, match_session_id=? WHERE club_name=? AND table_no=?",
-                (blob, max(rev, int(row['snapshot_rev'] or 0)), _fmt(_utc_now()),
-                 session_id or row['match_session_id'], club_name, table_no))
+                (blob, new_rev, _fmt(_utc_now()),
+                 session_id or row_session, club_name, table_no))
+            rev = new_rev
         else:
             players = payload.get('sbState', {}).get('players') or []
             p1 = (players[0].get('name') if players and isinstance(players[0], dict) else '') or '선수1'
@@ -319,9 +362,11 @@ def clear_snapshot():
     conn = get_db_connection()
     try:
         ensure_recovery_schema(conn)
+        _begin_immediate(conn)
+        # match_session_id는 남겨 종료된 경기의 늦은 저장을 판별한다.
         conn.execute(
             "UPDATE club_live_tables SET snapshot_json='', snapshot_rev=snapshot_rev+1, "
-            "snapshot_updated_at=?, match_session_id='' WHERE club_name=? AND table_no=?",
+            "snapshot_updated_at=? WHERE club_name=? AND table_no=?",
             (_fmt(_utc_now()), club_name, table_no))
         conn.commit()
         return jsonify({'status': 'ok'})
@@ -344,6 +389,7 @@ def handover_claim():
     conn = get_db_connection()
     try:
         ensure_recovery_schema(conn)
+        _begin_immediate(conn)
         row = conn.execute(
             "SELECT * FROM table_handover_requests WHERE id=?", (request_id,)).fetchone()
         if not row or not token_entry_matches(row['claim_token_hash'], claim_token):
@@ -351,7 +397,8 @@ def handover_claim():
         now = _utc_now()
         if row['status'] == 'pending' and _parse(row['expires_at']) and _parse(row['expires_at']) < now:
             conn.execute(
-                "UPDATE table_handover_requests SET status='expired', decided_at=? WHERE id=?",
+                "UPDATE table_handover_requests SET status='expired', decided_at=? "
+                "WHERE id=? AND status='pending'",
                 (_fmt(now), request_id))
             conn.commit()
             return jsonify({'status': 'expired',
@@ -387,10 +434,16 @@ def handover_claim():
         if reason is None:
             return jsonify({'status': row['status']}), 409
 
-        payload = _issue_table_login(conn, t_user, reason)
-        conn.execute(
-            "UPDATE table_handover_requests SET status='claimed', decided_at=? WHERE id=?",
+        # 조건부 전이가 성공한 claim만 토큰을 발급한다 (이중 claim 차단).
+        cur = conn.execute(
+            "UPDATE table_handover_requests SET status='claimed', decided_at=? "
+            "WHERE id=? AND status IN ('approved', 'pending')",
             (_fmt(now), request_id))
+        if cur.rowcount != 1:
+            conn.rollback()
+            return jsonify({'status': 'claimed',
+                            'message': '이미 인계가 완료되었습니다. 다시 로그인해 주세요.'}), 409
+        payload = _issue_table_login(conn, t_user, reason)
         conn.commit()
         return jsonify(payload)
     finally:
@@ -410,10 +463,14 @@ def handover_device_decide():
         row = pending_handover_for_user(conn, t_ctx['user_id'])
         if not row:
             return jsonify({'status': 'error', 'message': '대기 중인 인계 요청이 없습니다.'}), 404
-        conn.execute(
+        _begin_immediate(conn)
+        cur = conn.execute(
             "UPDATE table_handover_requests SET status=?, decided_by='device', decided_at=? "
-            "WHERE id=?",
+            "WHERE id=? AND status='pending'",
             ('approved' if approve else 'rejected', _fmt(_utc_now()), row['id']))
+        if cur.rowcount != 1:
+            conn.rollback()
+            return jsonify({'status': 'error', 'message': '이미 결정된 인계 요청입니다.'}), 409
         conn.commit()
         log_security_event('table_handover_device_decide', user_id=t_ctx['user_id'],
                            role='user', approve=approve)
@@ -452,18 +509,30 @@ def handover_admin_decide(request_id):
     conn = get_db_connection()
     try:
         ensure_recovery_schema(conn)
+        _begin_immediate(conn)
         row = conn.execute(
             "SELECT * FROM table_handover_requests WHERE id=?", (request_id,)).fetchone()
         if not row or row['status'] != 'pending':
             return jsonify({'status': 'error', 'message': '대기 중인 인계 요청이 없습니다.'}), 404
+        if _parse(row['expires_at']) and _parse(row['expires_at']) < _utc_now():
+            conn.execute(
+                "UPDATE table_handover_requests SET status='expired', decided_at=? "
+                "WHERE id=? AND status='pending'",
+                (_fmt(_utc_now()), request_id))
+            conn.commit()
+            return jsonify({'status': 'expired', 'message': '인계 요청이 만료되었습니다.'}), 410
         if not is_authorized_for_club(row['club_name']):
             return jsonify({'status': 'error',
                             'message': '본인 소속 동호회의 인계만 결정할 수 있습니다.'}), 403
         ctx = get_request_auth_context()
-        conn.execute(
-            "UPDATE table_handover_requests SET status=?, decided_by=?, decided_at=? WHERE id=?",
+        cur = conn.execute(
+            "UPDATE table_handover_requests SET status=?, decided_by=?, decided_at=? "
+            "WHERE id=? AND status='pending'",
             ('approved' if approve else 'rejected',
              f"admin:{ctx.get('role') or 'admin'}", _fmt(_utc_now()), request_id))
+        if cur.rowcount != 1:
+            conn.rollback()
+            return jsonify({'status': 'error', 'message': '이미 결정된 인계 요청입니다.'}), 409
         conn.commit()
         log_security_event('table_handover_admin_decide', user_id=row['user_id'],
                            role=ctx.get('role'), approve=approve)

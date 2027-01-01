@@ -327,10 +327,14 @@
                 if (scoreModal && window.getComputedStyle(scoreModal).display !== 'none') {
                     enableScreenWakeLock();
                     lockLandscapeOrientation();
-                    // 복귀 시 사용자가 선택한 비율 상태는 그대로 유지
+                    // 복귀 시 사용자가 선택한 비율 상태는 그대로 유지.
+                    // visibilitychange는 사용자 제스처가 아니므로 전체화면을 직접
+                    // 요청하지 않고 대기 플래그만 세운다. 첫 pointerdown에서 진입하고
+                    // 그 클릭 1회는 억제된다 (의도적 종료 상태면 세우지 않음).
                     applyScoreboardAspectRatio(getScoreboardAspectRatio());
-                    if (!getFullscreenElement()) {
-                        requestNativeFullscreen();
+                    if (!getFullscreenElement()
+                        && typeof armPendingFullscreenRestore === 'function') {
+                        armPendingFullscreenRestore(false);
                     }
                 }
             }
