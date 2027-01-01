@@ -219,23 +219,65 @@ function captureScoreboardReturnContext() {
     });
 }
 
+function ensureClubPageVisibleAfterClose() {
+    // 검정화면 방지 (2027-01-02): 점수판 관련 오버레이를 모두 숨기고,
+    // 활성 탭 콘텐츠가 없으면 동호회/설정/첫 탭 순으로 강제 활성화한다.
+    ['scoreModal', 'sbCloseConfirmOverlay', 'sbDrawerOverlay', 'pauseModalOverlay',
+     'inactivityWarningOverlay', 'autoLogoutModalOverlay', 'sbPlayerSelectOverlay',
+     'keyboardHelpOverlay'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+    });
+    window.__sbPendingFullscreenRestore = false;
+    window.__sbSuppressNextClickUntil = 0;
+    const active = document.querySelector('.tab-content.active');
+    if (active) return true;
+    const candidates = [];
+    if (typeof activeClubContext !== 'undefined' && activeClubContext) {
+        candidates.push('club-' + String(activeClubContext).replace(/\s/g, ''));
+    }
+    if (typeof assignedClubName !== 'undefined' && assignedClubName) {
+        candidates.push('club-' + String(assignedClubName).replace(/\s/g, ''));
+    }
+    candidates.push('settings', 'bracket');
+    for (const tabId of candidates) {
+        const el = document.getElementById('tab-' + tabId);
+        if (!el) continue;
+        try {
+            if (typeof switchTab === 'function') switchTab(tabId);
+        } catch (e) {}
+        if (el.classList.contains('active')) return true;
+        // switchTab이 권한 가드로 막힌 경우(당구대 모드) 직접 활성화
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        el.classList.add('active');
+        return true;
+    }
+    const first = document.querySelector('.tab-content');
+    if (first) { first.classList.add('active'); return true; }
+    return false;
+}
+
 function returnFromScoreboardClose() {
     const ctx = getScoreboardReturnContext();
     __sbReturnContext = null;
     try { sessionStorage.removeItem('sb_return_context'); } catch (e) {}
-    if (!ctx) return false; // 직접 URL 진입 등 저장본 없음: 기본 화면 유지
-    const here = window.location.pathname + window.location.search;
-    const target = ctx.path.split('#')[0];
-    if (target && target !== here) {
-        window.location.href = ctx.path; // 명시적 이동 (history.back 아님)
-        return true;
+    try {
+        if (ctx) {
+            const here = window.location.pathname + window.location.search;
+            const target = ctx.path.split('#')[0];
+            if (target && target !== here) {
+                window.location.href = ctx.path; // 명시적 이동 (history.back 아님)
+                return true;
+            }
+            if (ctx.tabId && document.getElementById('tab-' + ctx.tabId) && typeof switchTab === 'function') {
+                switchTab(ctx.tabId);
+                if (ctx.scrollY) window.scrollTo(0, ctx.scrollY);
+            }
+        }
+    } catch (e) {
+        // 복귀 직후 예외가 나도 아래 보장 정리로 화면을 살린다.
     }
-    if (ctx.tabId && document.getElementById('tab-' + ctx.tabId) && typeof switchTab === 'function') {
-        switchTab(ctx.tabId);
-        if (ctx.scrollY) window.scrollTo(0, ctx.scrollY);
-        return true;
-    }
-    return false;
+    return ensureClubPageVisibleAfterClose();
 }
 
 function saveSession() {
@@ -388,6 +430,13 @@ function checkSavedSessionLocal(saved) {
                 if (!sbState.matchType) sbState.matchType = 'official';
                 if (sbState.inningLimit === undefined || sbState.inningLimit === null) {
                     sbState.inningLimit = getDefaultInningLimitByHandicaps(sbState.players, sbState.gameRule);
+                }
+                // 복원본의 현이닝·하이런도 유효 이닝 기준 재계산 (취소분 상쇄)
+                if (Array.isArray(sbState.players)) {
+                    sbState.players.forEach(p => {
+                        if (typeof recalculateCurrentInningRun === 'function') recalculateCurrentInningRun(p);
+                        if (typeof recalculateHighRun === 'function') recalculateHighRun(p);
+                    });
                 }
                 enforceMultiPlayerBallOrder();
                 document.getElementById('scoreModal').style.display = 'flex';

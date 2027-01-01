@@ -233,10 +233,23 @@ function closeScoreboard() {
             }
         }).catch(() => {});
     }
-    document.getElementById('scoreModal').style.display = 'none';
-    exitFullscreen();
-    if (typeof resetIdleTimer === 'function') resetIdleTimer();
-    if (typeof returnFromScoreboardClose === 'function') returnFromScoreboardClose();
+    // 검정화면 방지 (2027-01-02): 어느 단계에서 예외가 나도 오버레이
+    // 숨김·전체화면 해제·동호회 페이지 복귀를 보장한다.
+    try {
+        const scoreModal = document.getElementById('scoreModal');
+        if (scoreModal) scoreModal.style.display = 'none';
+        try { exitFullscreen(); } catch (e) {}
+        if (typeof resetIdleTimer === 'function') resetIdleTimer();
+        if (typeof returnFromScoreboardClose === 'function') returnFromScoreboardClose();
+    } finally {
+        if (typeof ensureClubPageVisibleAfterClose === 'function') {
+            ensureClubPageVisibleAfterClose();
+            // 전체화면 해제 타이밍 뒤에도 다시 확인해 재렌더링 보장
+            requestAnimationFrame(() => ensureClubPageVisibleAfterClose());
+            setTimeout(() => ensureClubPageVisibleAfterClose(), 150);
+            setTimeout(() => ensureClubPageVisibleAfterClose(), 400);
+        }
+    }
 }
 
 // =========================================================================

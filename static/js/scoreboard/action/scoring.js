@@ -122,54 +122,66 @@ function buildScoreVoiceAnnouncement(curPlayer, totalScoreAfterGain, leftScore, 
 // 3. 점수 연산 공용 로직 (실제 + 헤드리스 공유 · 마무리 쿠션 3C 표기 · 다인전 1등→2등→3등 순차 결정)
 // =========================================================================
 
-function recalculateCurrentInningRun(player) {
-    if (!player) return;
-    let currentRun = 0;
-    const history = Array.isArray(player.history) ? player.history : [];
-    for (let item of history) {
+// 유효 이닝 기준 재계산 (2027-01-02): 취소·보정으로 지운 득점은
+// 현이닝·하이런에서 상쇄한다. 하단 마이너스(-1)와 음수 보정(adjust)은
+// 원래 득점을 취소한 것으로 보고 같은 이닝 득점부터, 보정은 이전
+// 이닝 득점까지 거슬러 상쇄한다. 양수 보정은 득점이 아니므로 넣지
+// 않는다. 이전 이닝 최고 기록은 현재 이닝 취소로 내려가지 않는다.
+function __validRunStats(player) {
+    const segments = [0]; // 이닝별 유효 득점
+    let current = 0;       // 현재 이닝 유효 연속득점
+    let broken = false;    // 쿠션 파울 등으로 연속이 끊긴 상태
+    const history = (player && Array.isArray(player.history)) ? player.history : [];
+    for (const item of history) {
         if (typeof item === 'object' && item !== null) {
             if (item.type === 'turn_end') {
-                currentRun = 0;
-                continue;
+                segments.push(0); current = 0; broken = false; continue;
             }
-            if (item.type === 'cushion') {
-                continue;
-            }
+            if (item.type === 'cushion') continue;
+            if (item.type === 'cushion_foul') { current = 0; broken = true; continue; }
             if (item.type === 'adjust') {
-                // 점수 보정(취소·정정)은 득점이 아니므로 연속득점에 넣지 않는다.
-                continue;
-            }
-            if (item.type === 'cushion_foul') {
-                currentRun = 0;
+                let cancel = -(Number(item.val) || 0);
+                if (cancel > 0) {
+                    // 현재 이닝부터 이전 이닝 순으로 원래 득점 상쇄
+                    for (let i = segments.length - 1; i >= 0 && cancel > 0; i--) {
+                        const take = Math.min(segments[i], cancel);
+                        segments[i] -= take; cancel -= take;
+                        if (i === segments.length - 1) current = Math.max(0, current - take);
+                    }
+                }
                 continue;
             }
             const pts = Number(item.val) || 0;
-            currentRun = pts > 0 ? currentRun + pts : 0;
+            if (pts > 0) {
+                segments[segments.length - 1] += pts;
+                current = broken ? pts : current + pts; broken = false;
+            } else if (pts < 0) {
+                // 마무리 해제 파울 등: 연속은 끊기되 이닝 유효 득점은 차감
+                segments[segments.length - 1] = Math.max(0, segments[segments.length - 1] + pts);
+                current = 0; broken = true;
+            }
         } else if (typeof item === 'number') {
-            currentRun = item > 0 ? currentRun + item : 0;
+            if (item > 0) {
+                segments[segments.length - 1] += item;
+                current = broken ? item : current + item; broken = false;
+            } else if (item < 0) {
+                // 하단 마이너스: 득점 취소/파울 차감으로 유효 득점 상쇄
+                segments[segments.length - 1] = Math.max(0, segments[segments.length - 1] + item);
+                current = Math.max(0, current + item);
+            }
         }
     }
-    player.currentInningRun = currentRun;
+    return { current, high: Math.max(0, ...segments) };
+}
+
+function recalculateCurrentInningRun(player) {
+    if (!player) return;
+    player.currentInningRun = __validRunStats(player).current;
 }
 
 function recalculateHighRun(player) {
-    let maxRun = 0, currentRun = 0;
-    for (let item of player.history) {
-        if (typeof item === 'object' && item.type === 'turn_end') { currentRun = 0; continue; }
-        if (typeof item === 'object' && item.type === 'cushion') continue;
-        // 점수 보정(취소·정정)은 득점이 아니므로 하이런에 넣지 않는다.
-        if (typeof item === 'object' && item.type === 'adjust') continue;
-        if (typeof item === 'object' && item.type === 'cushion_foul') { currentRun = 0; continue; }
-        let pts = (typeof item === 'object') ? item.val : item;
-        if (pts > 0) {
-            currentRun += pts;
-            if (currentRun > maxRun) maxRun = currentRun;
-        } else {
-            // 파울이 끼면 연속득점은 끊긴다(순득점 기준 아님).
-            currentRun = 0;
-        }
-    }
-    player.highRun = maxRun;
+    if (!player) return;
+    player.highRun = __validRunStats(player).high;
 }
 
 function extractPlayerInnings(player, totalInnings) {

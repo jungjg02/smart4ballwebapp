@@ -136,9 +136,9 @@ function addScore(pts) {
     }
 
     cur.score += actualPts;
-    // 연속득점은 실제 연속 성공 기준: 파울(0점 하한선 포함)이 끼면 끊긴다.
-    cur.currentInningRun = actualPts > 0 ? (cur.currentInningRun || 0) + actualPts : 0;
     cur.history.push(actualPts);
+    // 현이닝·하이런은 유효 이닝 기준 재계산: 마이너스 취소분 상쇄 (2027-01-02)
+    recalculateCurrentInningRun(cur);
     recalculateHighRun(cur);
 
     let actionLabel = pts > 0 ? `+${pts}점 (연속 ${cur.currentInningRun}점)` : (actualPts === 0 ? '0점 (파울/0점 하한선)' : `${actualPts}점 (파울)`);

@@ -190,6 +190,14 @@ function renderClubTabs(clubs) {
         ? (clubs || []).filter(c => c && c.name === assignedClubName)
         : (clubs || []);
 
+    // 재렌더 전 활성 탭을 기억한다. 점수판 종료 후 비동기 조회가
+    // 뒤늦게 도착하면 여기서 활성 동호회 탭이 지워져 버튼만 남고
+    // 아래가 검게 보이는 문제가 생겼다 (2027-01-02).
+    const prevActiveContent = document.querySelector('.tab-content.active');
+    const prevActiveTabId = (prevActiveContent && prevActiveContent.id
+        && prevActiveContent.id.startsWith('tab-'))
+        ? prevActiveContent.id.slice(4) : null;
+
     document.querySelectorAll('.club-tab-btn').forEach(btn => btn.remove());
     clubTabsContainer.innerHTML = '';
 
@@ -208,6 +216,35 @@ function renderClubTabs(clubs) {
         tabContent.innerHTML = renderAdminClubContent(c.name);
         clubTabsContainer.appendChild(tabContent);
     });
+
+    // 보던 동호회 탭이면 재생성된 탭·버튼에 활성 표시를 되돌린다.
+    // 설정·대진표 탭을 보는 중이면 그 화면을 그대로 둔다.
+    if (prevActiveTabId && prevActiveTabId.startsWith('club-')) {
+        const restoredContent = document.getElementById(`tab-${prevActiveTabId}`);
+        if (restoredContent) {
+            restoredContent.classList.add('active');
+            document.querySelectorAll('.club-tab-btn').forEach(btn => {
+                if (btn.getAttribute('data-tab-id') === prevActiveTabId) {
+                    btn.classList.add('active');
+                }
+            });
+        }
+    }
+    // 활성 탭이 하나도 없으면(보던 동호회 삭제 등) 검은 화면 대신
+    // 설정 탭, 없으면 첫 동호회 탭을 활성화한다.
+    if (!document.querySelector('.tab-content.active')) {
+        const fallbackContent = document.getElementById('tab-settings')
+            || clubTabsContainer.querySelector('.tab-content');
+        if (fallbackContent) {
+            fallbackContent.classList.add('active');
+            const fallbackTabId = fallbackContent.id.startsWith('tab-')
+                ? fallbackContent.id.slice(4) : null;
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.toggle('active',
+                    btn.getAttribute('data-tab-id') === fallbackTabId);
+            });
+        }
+    }
 }
 
 function renderAdminClubContent(clubName) {

@@ -40,6 +40,19 @@ function switchTab(tabId) {
         }
     }
 
+    // 복귀 대상 탭이 없으면(동호회 탭 재생성·이름 변경 등) 활성 탭을
+    // 먼저 지우지 않는다. 지운 뒤 대상이 없으면 검정화면이 된다 (2027-01-02).
+    if (!document.getElementById(`tab-${tabId}`)) {
+        const fallbackId = (isClubMgr && assignedClubName)
+            ? 'club-' + assignedClubName.replace(/\s/g, '')
+            : (document.getElementById('tab-settings') ? 'settings' : null);
+        if (fallbackId && fallbackId !== tabId && document.getElementById(`tab-${fallbackId}`)) {
+            tabId = fallbackId;
+        } else {
+            return; // 현재 활성 화면 유지
+        }
+    }
+
     // 모든 탭 버튼 및 콘텐츠 비활성화
     const allButtons = document.querySelectorAll('.tab-btn');
     const allContents = document.querySelectorAll('.tab-content');
