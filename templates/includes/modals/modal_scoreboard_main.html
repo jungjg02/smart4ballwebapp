@@ -92,6 +92,38 @@
                                 </div>
                                 <input type="checkbox" id="sfxEnabled" style="display: none;">
                             </div>
+
+                            <div class="sb-opt-row" style="align-items:flex-start;">
+                                <span class="sb-opt-label">🗣️ 상황별 음성</span>
+                                <div style="display:flex;flex-wrap:wrap;gap:6px 12px;max-width:62%;font-size:0.88em;">
+                                    <label><input type="checkbox" data-voice-category="score" checked onchange="setVoiceCategory('score', this.checked)"> 득점</label>
+                                    <label><input type="checkbox" data-voice-category="foul" checked onchange="setVoiceCategory('foul', this.checked)"> 파울</label>
+                                    <label><input type="checkbox" data-voice-category="cushion" checked onchange="setVoiceCategory('cushion', this.checked)"> 마무리 쿠션</label>
+                                    <label><input type="checkbox" data-voice-category="win" checked onchange="setVoiceCategory('win', this.checked)"> 승리·순위</label>
+                                    <label><input type="checkbox" data-voice-category="turn" checked onchange="setVoiceCategory('turn', this.checked)"> 턴·이닝</label>
+                                    <label><input type="checkbox" data-voice-category="clock" checked onchange="setVoiceCategory('clock', this.checked)"> 샷클락</label>
+                                    <label><input type="checkbox" data-voice-category="start_pause" checked onchange="setVoiceCategory('start_pause', this.checked)"> 시작·정지·후구</label>
+                                    <label><input type="checkbox" data-voice-category="undo" checked onchange="setVoiceCategory('undo', this.checked)"> 취소</label>
+                                    <label><input type="checkbox" data-voice-category="notice" checked onchange="setVoiceCategory('notice', this.checked)"> 기타 안내</label>
+                                </div>
+                            </div>
+
+                            <div class="sb-opt-row">
+                                <span class="sb-opt-label">🎨 점수판 배경색</span>
+                                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                    <button type="button" class="sb-seg-btn" onclick="setScoreboardBgColor('')">기본</button>
+                                    <button type="button" class="sb-seg-btn" style="background:#000;color:#fff;" onclick="setScoreboardBgColor('#000000')">검정</button>
+                                    <button type="button" class="sb-seg-btn" style="background:#0b1e3a;color:#fff;" onclick="setScoreboardBgColor('#0b1e3a')">남색</button>
+                                    <button type="button" class="sb-seg-btn" style="background:#06351f;color:#fff;" onclick="setScoreboardBgColor('#06351f')">초록</button>
+                                    <button type="button" class="sb-seg-btn" style="background:#3b1032;color:#fff;" onclick="setScoreboardBgColor('#3b1032')">자주</button>
+                                    <input type="color" id="sbBgColorPicker" value="#0e1319" onchange="setScoreboardBgColor(this.value)" title="직접 선택" style="width:42px;height:30px;border:none;background:none;cursor:pointer;">
+                                </div>
+                            </div>
+
+                            <div class="sb-opt-row">
+                                <span class="sb-opt-label">⌨️ 키보드 단축키</span>
+                                <button type="button" class="sb-seg-btn" onclick="toggleKeyboardHelp(true)">도움말 보기 (?)</button>
+                            </div>
                         </div>
 
                         <!-- 2. 마무리 쿠션 · 핸디 · 화면 표시 -->
@@ -331,7 +363,7 @@
                             </div>
                             <div class="sb-opt-row">
                                 <span class="sb-opt-label">🔁 후구 사용</span>
-                                <label><input type="checkbox" id="l2_extra"> 동점 시 연장 이닝</label>
+                                <label><input type="checkbox" id="l2_extra"> 켜면 2인전 동점 시 후구 1이닝 자동 진행 (기본 꺼짐)</label>
                             </div>
                             <div class="sb-opt-row">
                                 <span class="sb-opt-label">📱 세로 전용 레이아웃</span>

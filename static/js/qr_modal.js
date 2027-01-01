@@ -27,11 +27,14 @@ function openLiveQR() {
     }
 
     const viewerUrl = buildLiveViewerUrl(matchId, clubNameParam);
-    const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(viewerUrl)}`;
 
     const imgEl = document.getElementById('qrModalImg');
-    if (imgEl) {
-        imgEl.src = qrApiUrl;
+    if (imgEl && typeof window.renderLocalQr === 'function') {
+        try {
+            window.renderLocalQr(imgEl, viewerUrl, 180);
+        } catch (e) {
+            console.error('QR 생성 실패:', e);
+        }
     }
 
     const linkEl = document.getElementById('qrViewerLink');
@@ -105,7 +108,7 @@ const QRViewerModal = {
                         display: inline-block;
                         margin-bottom: 12px;
                     ">
-                        <img id="qr-modal-img" src="" alt="QR Code" style="display: block; width: 180px; height: 180px;">
+                        <canvas id="qr-modal-img" role="img" aria-label="QR Code" style="display: block; width: 180px; height: 180px;"></canvas>
                     </div>
                     <div style="margin-bottom: 14px;">
                         <a id="qr-modal-link" href="#" target="_blank" style="color: #38bdf8; font-size: 12px; word-break: break-all; text-decoration: none;"></a>
@@ -138,10 +141,15 @@ const QRViewerModal = {
     open(matchId, clubName = '') {
         this.init();
         const viewerUrl = buildLiveViewerUrl(matchId, clubName);
-        const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(viewerUrl)}`;
 
         const imgEl = document.getElementById('qr-modal-img');
-        if (imgEl) imgEl.src = qrApiUrl;
+        if (imgEl && typeof window.renderLocalQr === 'function') {
+            try {
+                window.renderLocalQr(imgEl, viewerUrl, 180);
+            } catch (e) {
+                console.error('QR 생성 실패:', e);
+            }
+        }
         const linkEl = document.getElementById('qr-modal-link');
         if (linkEl) {
             linkEl.href = viewerUrl;

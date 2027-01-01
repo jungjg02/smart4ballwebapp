@@ -147,17 +147,41 @@ function renderScorecardCanvas(data) {
         boxW = 290;
     }
 
+    // 이닝별 득점 표: 한 선수라도 이닝별 기록이 있으면 요약 아래에 그린다.
+    // 이닝이 많으면 블록(20/25이닝)으로 나눠 캔버스 높이를 늘린다.
+    const breakdowns = players.map(p =>
+        (Array.isArray(p.inningsBreakdown) ? p.inningsBreakdown : [])
+            .map(v => Number(v) || 0));
+    const maxBreakdownInnings = breakdowns.reduce((mx, a) => Math.max(mx, a.length), 0);
+    const inningBlockSize = W >= 1000 ? 25 : 20;
+    const inningBlocks = maxBreakdownInnings > 0
+        ? Math.ceil(maxBreakdownInnings / inningBlockSize) : 0;
+    const inningRowH = 36;
+    const inningTableH = inningBlocks > 0
+        ? 46 + inningBlocks * (24 + pCount * inningRowH + 12) + 8 : 0;
+    const avgLineCount = pCount >= 4 ? Math.ceil(pCount / 2) : 1;
+    const summaryH = Math.max(205, 178 + (avgLineCount - 1) * 26 + 20);
+    const inningTableY = summaryY + summaryH + 18;
+    H = Math.max(H, summaryY + summaryH + (inningBlocks > 0 ? inningTableH + 18 : 0) + 88);
+
     canvas.width = W;
     canvas.height = H;
     fitScorecardCanvasToViewport();
 
-    // 1. 배경 그라데이션
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-    bgGrad.addColorStop(0, '#101418');
-    bgGrad.addColorStop(0.5, '#171e24');
-    bgGrad.addColorStop(1, '#0e1215');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, W, H);
+    // 1. 배경: 기기 설정 배경색(sb_bg_color)이 있으면 그 색, 없으면 그라데이션
+    let customBg = '';
+    try { customBg = (localStorage.getItem('sb_bg_color') || '').trim(); } catch (e) { /* 무시 */ }
+    if (/^#[0-9a-fA-F]{6}$/.test(customBg)) {
+        ctx.fillStyle = customBg;
+        ctx.fillRect(0, 0, W, H);
+    } else {
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+        bgGrad.addColorStop(0, '#101418');
+        bgGrad.addColorStop(0.5, '#171e24');
+        bgGrad.addColorStop(1, '#0e1215');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, W, H);
+    }
 
     // 2. 외곽 테두리선
     ctx.strokeStyle = '#00e676';
@@ -304,7 +328,6 @@ function renderScorecardCanvas(data) {
     }
 
     // 5. 하단 경기 핵심 요약 패널
-    const summaryH = pCount >= 4 ? 225 : 205;
     ctx.fillStyle = '#171e25';
     ctx.strokeStyle = '#2d3748';
     ctx.lineWidth = 1;
@@ -360,11 +383,14 @@ function renderScorecardCanvas(data) {
         ctx.fillText(`• 최고 연속 득점(HR): ${hrSummary}`, 65, summaryY + 145, maxLineW);
 
         if (pCount >= 4) {
-            const line1 = players.slice(0, 2).map(p => `${p.name} ${p.avg}`).join('  vs  ');
-            const line2 = players.slice(2, 4).map(p => `${p.name} ${p.avg}`).join('  vs  ');
+            // 4~6인 전원의 에버리지를 2명씩 줄 나눠 모두 표시
             ctx.font = '15px sans-serif';
-            ctx.fillText(`• 평균 에버리지: ${line1}`, 65, summaryY + 178, maxLineW);
-            ctx.fillText(`                        ${line2}`, 65, summaryY + 204, maxLineW);
+            for (let li = 0; li < avgLineCount; li++) {
+                const line = players.slice(li * 2, li * 2 + 2)
+                    .map(p => `${p.name} ${p.avg}`).join('  vs  ');
+                ctx.fillText(li === 0 ? `• 평균 에버리지: ${line}` : `                        ${line}`,
+                             65, summaryY + 178 + li * 26, maxLineW);
+            }
         } else {
             const avgText = players.map(p => `${p.name} ${p.avg}`).join('  vs  ');
             if (pCount === 3) ctx.font = '15px sans-serif';
@@ -372,7 +398,88 @@ function renderScorecardCanvas(data) {
         }
     }
 
-    // 6. 하단 워터마크 안내 문구
+    // 6. 이닝별 득점 표 (위 숫자: 그 이닝 득점, 아래 숫자: 누적)
+    if (inningBlocks > 0) {
+        ctx.fillStyle = '#171e25';
+        ctx.strokeStyle = '#2d3748';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        if (ctx.roundRect) {
+            ctx.roundRect(40, inningTableY, W - 80, inningTableH, 12);
+        } else {
+            ctx.rect(40, inningTableY, W - 80, inningTableH);
+        }
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#00e676';
+        ctx.font = 'bold 18px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('🎱 이닝별 득점', 65, inningTableY + 34);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '13px sans-serif';
+        ctx.fillText('위: 이닝 득점 · 아래: 누적 · 주황 테두리: 쿠션 시작 이닝', 205, inningTableY + 34, W - 260);
+
+        const nameW = W >= 1000 ? 140 : 112;
+        const cellsX = 56 + nameW;
+        const cellW = (W - 80 - 32 - nameW) / inningBlockSize;
+        let blockY = inningTableY + 46;
+        for (let b = 0; b < inningBlocks; b++) {
+            const startInn = b * inningBlockSize;
+            const endInn = Math.min(maxBreakdownInnings, startInn + inningBlockSize);
+            // 이닝 번호 머리글
+            ctx.fillStyle = '#64748b';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.textAlign = 'center';
+            for (let i = startInn; i < endInn; i++) {
+                ctx.fillText(String(i + 1), cellsX + (i - startInn + 0.5) * cellW, blockY + 16);
+            }
+            blockY += 24;
+            players.forEach((p, pi) => {
+                const arr = breakdowns[pi];
+                const rowY = blockY + pi * inningRowH;
+                if (pi % 2 === 0) {
+                    ctx.fillStyle = 'rgba(255,255,255,0.03)';
+                    ctx.fillRect(52, rowY, W - 104, inningRowH);
+                }
+                ctx.fillStyle = pi === 0 ? '#00e676' : '#e2e8f0';
+                ctx.font = 'bold 15px sans-serif';
+                ctx.textAlign = 'left';
+                const rankPrefix = pCount >= 3 ? `${p.rank || (pi + 1)}위 ` : '';
+                ctx.fillText(`${rankPrefix}${p.name || '선수'}`, 60, rowY + 23, nameW - 8);
+                // 블록 시작 전 누적부터 이어서 계산
+                let cumulative = 0;
+                for (let i = 0; i < startInn && i < arr.length; i++) cumulative += arr[i];
+                const hrVal = arr.length ? Math.max(...arr) : 0;
+                ctx.textAlign = 'center';
+                for (let i = startInn; i < endInn; i++) {
+                    const cx = cellsX + (i - startInn + 0.5) * cellW;
+                    if (i >= arr.length) {
+                        ctx.fillStyle = '#334155';
+                        ctx.font = '13px sans-serif';
+                        ctx.fillText('·', cx, rowY + 23);
+                        continue;
+                    }
+                    cumulative += arr[i];
+                    const isHr = hrVal > 0 && arr[i] === hrVal;
+                    ctx.fillStyle = arr[i] === 0 ? '#64748b' : (isHr ? '#ff9800' : '#ffffff');
+                    ctx.font = 'bold 15px sans-serif';
+                    ctx.fillText(String(arr[i]), cx, rowY + 17);
+                    ctx.fillStyle = '#7c8da6';
+                    ctx.font = '10px sans-serif';
+                    ctx.fillText(String(cumulative), cx, rowY + 31);
+                    if (Number(p.cushionStart) === i + 1) {
+                        ctx.strokeStyle = '#ff9800';
+                        ctx.lineWidth = 1.5;
+                        ctx.strokeRect(cx - cellW / 2 + 1, rowY + 2, cellW - 2, inningRowH - 4);
+                    }
+                }
+            });
+            blockY += pCount * inningRowH + 12;
+        }
+    }
+
+    // 7. 하단 워터마크 안내 문구
     ctx.fillStyle = '#475569';
     ctx.font = '13px sans-serif';
     ctx.textAlign = 'center';
@@ -380,17 +487,27 @@ function renderScorecardCanvas(data) {
     ctx.fillText('KakaoTalk & BAND 단톡방 공유용 스코어카드', W / 2, H - 32);
 }
 
+function scorecardImageFilename(data) {
+    const d = data || currentScorecardData || {};
+    // 경기 날짜(YYYY-MM-DD 또는 "2027. 01. 01." 형식)에서 날짜만 뽑고, 없으면 오늘
+    const dateMatch = String(d.date || '').match(/(\d{4})[-.\/ ]+(\d{1,2})[-.\/ ]+(\d{1,2})/);
+    const dateStr = dateMatch
+        ? `${dateMatch[1]}${dateMatch[2].padStart(2, '0')}${dateMatch[3].padStart(2, '0')}`
+        : new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const list = Array.isArray(d.players) ? d.players : [];
+    const clean = (s) => String(s || '').replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^_+|_+$/g, '') || '선수';
+    const p1Name = clean(list[0]?.name || d.p1?.name || 'p1');
+    const p2Name = clean(list[1]?.name || d.p2?.name || 'p2');
+    const suffix = list.length >= 3 ? `${p1Name}_외_${list.length - 1}명` : `${p1Name}_vs_${p2Name}`;
+    return `당구스코어_${dateStr}_${suffix}.png`;
+}
+
 function downloadScorecardImage() {
     scheduleScorecardAutoCloseIfNeeded();
     const canvas = document.getElementById('scorecardCanvas');
     if (!canvas) return;
     const a = document.createElement('a');
-    const nowStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    const list = currentScorecardData?.players || [];
-    const p1Name = list[0]?.name || currentScorecardData?.p1?.name || 'p1';
-    const p2Name = list[1]?.name || currentScorecardData?.p2?.name || 'p2';
-    const suffix = list.length >= 3 ? `${p1Name}_외_${list.length - 1}명` : `${p1Name}_vs_${p2Name}`;
-    a.download = `당구스코어_${nowStr}_${suffix}.png`;
+    a.download = scorecardImageFilename(currentScorecardData);
     a.href = canvas.toDataURL('image/png');
     a.click();
 }
@@ -421,4 +538,5 @@ window.autoUploadScorecardImage = autoUploadScorecardImage;
 window.renderScorecardCanvas = renderScorecardCanvas;
 window.closeScorecardModal = closeScorecardModal;
 window.downloadScorecardImage = downloadScorecardImage;
+window.scorecardImageFilename = scorecardImageFilename;
 window.copyScorecardImage = copyScorecardImage;

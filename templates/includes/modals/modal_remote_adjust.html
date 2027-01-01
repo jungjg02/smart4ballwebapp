@@ -23,6 +23,8 @@
                         <option value="2">2번 선수 차례</option>
                         <option value="3">3번 선수 차례</option>
                         <option value="4">4번 선수 차례</option>
+                        <option value="5">5번 선수 차례</option>
+                        <option value="6">6번 선수 차례</option>
                     </select>
                 </div>
             </div>
@@ -41,6 +43,14 @@
             <div id="remoteAdjustP4Row" style="display: none; justify-content: space-between; align-items: center; background: #222; padding: 8px 12px; border-radius: 6px; border: 1px solid #333;">
                 <span id="remoteAdjustP4Label" style="font-weight: bold; color: #fff;">⚪ 선수 4</span>
                 <input type="number" id="remoteAdjustP4Score" min="-20" max="500" style="width: 90px; text-align: center; font-weight: bold; color: #e2e8f0;">
+            </div>
+            <div id="remoteAdjustP5Row" style="display: none; justify-content: space-between; align-items: center; background: #222; padding: 8px 12px; border-radius: 6px; border: 1px solid #333;">
+                <span id="remoteAdjustP5Label" style="font-weight: bold; color: #fff;">🟢 선수 5</span>
+                <input type="number" id="remoteAdjustP5Score" min="-20" max="500" style="width: 90px; text-align: center; font-weight: bold; color: #69f0ae;">
+            </div>
+            <div id="remoteAdjustP6Row" style="display: none; justify-content: space-between; align-items: center; background: #222; padding: 8px 12px; border-radius: 6px; border: 1px solid #333;">
+                <span id="remoteAdjustP6Label" style="font-weight: bold; color: #fff;">🟣 선수 6</span>
+                <input type="number" id="remoteAdjustP6Score" min="-20" max="500" style="width: 90px; text-align: center; font-weight: bold; color: #ce93d8;">
             </div>
             <button type="button" onclick="submitRemoteAdjust()" style="margin-top: 8px; padding: 11px; background: #38bdf8; color: #000; font-weight: bold; font-size: 1.02em; border-radius: 6px; cursor: pointer;">
                 원격 보정 즉시 적용 💾

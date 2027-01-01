@@ -207,11 +207,30 @@ def delete_table_user(user_id):
     return jsonify({"status": "ok"})
 
 
-@club_bp.route('/api/table_users/force_terminate/<int:user_id>', methods=['POST'])
 @club_bp.route('/api/table_users/force_logout/<int:user_id>', methods=['POST'])
 @club_or_admin_required
+def force_logout_table_user(user_id):
+    """강제 로그아웃: 기기 토큰만 회수한다. 진행 중인 경기·서버 스냅샷은
+    유지되어 다시 로그인하면 복원된다 (경기 종료와 분리)."""
+    conn = get_db_connection()
+    user = conn.execute("SELECT user_id, club_name, table_no FROM table_users WHERE id = ?", (user_id,)).fetchone()
+    if not user:
+        conn.close()
+        return jsonify({"status": "error", "message": "당구대 계정을 찾을 수 없습니다."}), 404
+    if not is_authorized_for_club(user['club_name']):
+        conn.close()
+        return jsonify({"status": "error", "message": "본인 소속 동호회의 당구대만 강제 로그아웃할 수 있습니다."}), 403
+    conn.execute("UPDATE table_users SET session_token='', session_token_expires_at=NULL WHERE id = ?", (user_id,))
+    conn.commit()
+    conn.close()
+    return jsonify({"status": "ok", "match_preserved": True})
+
+
+@club_bp.route('/api/table_users/force_terminate/<int:user_id>', methods=['POST'])
+@club_or_admin_required
 def force_terminate_table_user(user_id):
-    """특정 당구대 진행 중인 경기 및 태블릿 접속 강제 종료 API"""
+    """경기 강제 종료: 토큰 회수 + 라이브 종료 + 스냅샷 폐기.
+    단순 접속 차단만 필요하면 force_logout을 쓴다."""
     conn = get_db_connection()
     user = conn.execute("SELECT user_id, club_name, table_no FROM table_users WHERE id = ?", (user_id,)).fetchone()
 
@@ -224,10 +243,18 @@ def force_terminate_table_user(user_id):
         return jsonify({"status": "error", "message": "본인 소속 동호회의 당구대만 강제 종료할 수 있습니다."}), 403
 
     conn.execute("UPDATE table_users SET session_token = '' WHERE id = ?", (user_id,))
-    conn.execute(
-        "UPDATE club_live_tables SET status = 'finished' WHERE club_name = ? AND table_no = ?",
-        (user['club_name'], user['table_no'])
-    )
+    try:
+        conn.execute(
+            "UPDATE club_live_tables SET status = 'finished', snapshot_json = '', "
+            "snapshot_rev = snapshot_rev + 1, match_session_id = '' "
+            "WHERE club_name = ? AND table_no = ?",
+            (user['club_name'], user['table_no'])
+        )
+    except Exception:
+        conn.execute(
+            "UPDATE club_live_tables SET status = 'finished' WHERE club_name = ? AND table_no = ?",
+            (user['club_name'], user['table_no'])
+        )
     conn.commit()
     conn.close()
     return jsonify({"status": "ok"})

@@ -331,10 +331,6 @@ function updateScoreboardUI(skipServerPush = false) {
     }
 
     if (!skipServerPush && activeClubContext && activeTableNoContext) {
-        let p1 = sbState.players[0] || {name:'', target:0, score:0, highRun:0, inningsCount:1};
-        let p2 = sbState.players[1] || {name:'', target:0, score:0, highRun:0, inningsCount:1};
-        let p3 = sbState.players[2] || {name:'', target:0, score:0, highRun:0, inningsCount:1};
-        let p4 = sbState.players[3] || {name:'', target:0, score:0, highRun:0, inningsCount:1};
         const resolveLivePid = (pl) => {
             if (!pl || !pl.name) return null;
             if (typeof resolveScoreboardPlayerId === 'function') {
@@ -343,28 +339,31 @@ function updateScoreboardUI(skipServerPush = false) {
             return (pl.player_id !== null && pl.player_id !== undefined && pl.player_id !== '') ? Number(pl.player_id) : null;
         };
 
+        // 라이브 전송은 p1~p6 슬롯 기준. 인원이 적으면 빈 슬롯을 명시적으로 보내
+        // 서버에 남은 이전 p5/p6 등 잔여 값을 지운다.
+        const livePayload = {
+            club_name: activeClubContext, table_no: activeTableNoContext, game_rule: sbState.gameRule || '2p_4ball_1cushion',
+            inning: sbState.inning, turn: sbState.turn, status: 'playing',
+            cushion_config: sbState.cushionConfig || { c3: 0, free: 0 },
+            ...(typeof lets2MetaFields === 'function' ? lets2MetaFields() : {})
+        };
+        for (let n = 1; n <= 6; n++) {
+            const pl = sbState.players[n - 1] || { name: '', target: 0, score: 0, highRun: 0, inningsCount: 1 };
+            livePayload[`p${n}_id`] = resolveLivePid(pl);
+            livePayload[`p${n}_name`] = pl.name || '';
+            livePayload[`p${n}_target`] = pl.target || 0;
+            livePayload[`p${n}_score`] = pl.score || 0;
+            livePayload[`p${n}_avg`] = ((pl.score || 0) / Math.max(1, pl.inningsCount || 1)).toFixed(3);
+            livePayload[`p${n}_hr`] = pl.highRun || 0;
+            livePayload[`p${n}_finishing`] = pl.finishing ? 1 : 0;
+            livePayload[`p${n}_cushions_made`] = pl.cushionsMade || 0;
+            livePayload[`p${n}_cushion_start_inning`] = pl.cushionStartInning || 0;
+        }
+
         fetch('/api/clubs/live/update', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({
-                club_name: activeClubContext, table_no: activeTableNoContext, game_rule: sbState.gameRule || '2p_4ball_1cushion',
-                p1_id: resolveLivePid(p1), p2_id: resolveLivePid(p2), p3_id: resolveLivePid(p3), p4_id: resolveLivePid(p4),
-                p1_name: p1.name, p2_name: p2.name, p3_name: p3.name, p4_name: p4.name,
-                p1_target: p1.target, p2_target: p2.target, p3_target: p3.target, p4_target: p4.target,
-                p1_score: p1.score, p2_score: p2.score, p3_score: p3.score, p4_score: p4.score,
-                inning: sbState.inning, turn: sbState.turn,
-                p1_avg: (p1.score / Math.max(1, p1.inningsCount)).toFixed(3), p2_avg: (p2.score / Math.max(1, p2.inningsCount)).toFixed(3),
-                p3_avg: (p3.score / Math.max(1, p3.inningsCount)).toFixed(3), p4_avg: (p4.score / Math.max(1, p4.inningsCount)).toFixed(3),
-                p1_hr: p1.highRun, p2_hr: p2.highRun, p3_hr: p3.highRun, p4_hr: p4.highRun, status: 'playing',
-                cushion_config: sbState.cushionConfig || { c3: 0, free: 0 },
-                p1_finishing: p1.finishing ? 1 : 0, p2_finishing: p2.finishing ? 1 : 0,
-                p3_finishing: p3.finishing ? 1 : 0, p4_finishing: p4.finishing ? 1 : 0,
-                p1_cushions_made: p1.cushionsMade || 0, p2_cushions_made: p2.cushionsMade || 0,
-                p3_cushions_made: p3.cushionsMade || 0, p4_cushions_made: p4.cushionsMade || 0,
-                p1_cushion_start_inning: p1.cushionStartInning || 0, p2_cushion_start_inning: p2.cushionStartInning || 0,
-                p3_cushion_start_inning: p3.cushionStartInning || 0, p4_cushion_start_inning: p4.cushionStartInning || 0,
-                ...(typeof lets2MetaFields === 'function' ? lets2MetaFields() : {})
-            })
+            body: JSON.stringify(livePayload)
         }).catch(() => {});
     }
 }

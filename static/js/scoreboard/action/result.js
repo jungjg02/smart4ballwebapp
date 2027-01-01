@@ -347,6 +347,9 @@ function resetMatchStateForNextGame() {
     sbState.inningHistoryStack = [];
     proMatchElapsedSeconds = 0;
     sbState.limitReached = false;
+    sbState.__lets2ExtraPlayed = false; // 후구는 경기마다 1회 (다음 경기로 이월 금지)
+    sbState.extraInningPlayed = false;
+    sbState.matchSessionId = '';
     sbState.bothLimitsIgnored = false; // 동시 제한 계속진행 상태가 다음 경기로 넘어가지 않게 초기화 (2026-12-29)
     sbState.bothLimitsIgnoredUntilInning = 0;
 

@@ -2,8 +2,9 @@
 # -*- coding: utf-8 -*-
 """Lets 잔여 기능 라우트 (2026-12-21 추가)
 
-- 엑셀/CSV 내보내기: 경기 기록·선수 통계·회비 장부·출석 (xlsx는 표준
-  라이브러리만으로 생성, openpyxl 불필요)
+- 엑셀/CSV 내보내기: 경기 기록·이닝별 기록·선수 통계·회비 장부·출석
+  (xlsx는 표준 라이브러리만으로 생성, openpyxl 불필요). from/to
+  (YYYY-MM-DD) 기간 지정 가능
 - 홈 응원 문구 API: 동호회/선수 최근 연승·에버 추세
 - 데이터 정리·통계 재계산: 시스템 관리자 전용, 삭제 전 자동 DB 백업
 """
@@ -129,21 +130,225 @@ def _csv_bytes(rows):
 # 내보내기 데이터
 # =========================================================================
 
-def _export_sheets(conn, club_name):
+def _parse_period(date_from, date_to):
+    """from/to(YYYY-MM-DD, 각각 선택) 검증. (from, to, 오류메시지) 반환.
+
+    빈 값은 제한 없음(None). 형식이 틀리거나 실제 날짜가 아니거나
+    시작일이 종료일보다 늦으면 오류 메시지를 돌려준다(호출측 400).
+    """
+    parsed = []
+    for label, raw in (('시작일', date_from), ('종료일', date_to)):
+        value = (raw or '').strip()
+        if not value:
+            parsed.append(None)
+            continue
+        if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', value):
+            return None, None, f"{label}은 YYYY-MM-DD 형식으로 입력하세요."
+        try:
+            datetime.strptime(value, '%Y-%m-%d')
+        except ValueError:
+            return None, None, f"{label}이 올바른 날짜가 아닙니다: {value}"
+        parsed.append(value)
+    if parsed[0] and parsed[1] and parsed[0] > parsed[1]:
+        return None, None, "시작일이 종료일보다 늦습니다."
+    return parsed[0], parsed[1], None
+
+
+def _period_clause(column, date_from, date_to):
+    """날짜 컬럼(텍스트)에 기간 조건을 붙일 SQL 조각과 파라미터.
+
+    played_at처럼 시각이 붙은 값도 앞 10자리(YYYY-MM-DD)만 비교한다.
+    """
+    clause, params = '', []
+    if date_from:
+        clause += f" AND substr({column}, 1, 10) >= ?"
+        params.append(date_from)
+    if date_to:
+        clause += f" AND substr({column}, 1, 10) <= ?"
+        params.append(date_to)
+    return clause, params
+
+
+def _in_period(date_text, date_from, date_to):
+    day = str(date_text or '')[:10]
+    if date_from and day < date_from:
+        return False
+    if date_to and day > date_to:
+        return False
+    return True
+
+
+def _parse_inning_array(raw):
+    """이닝별 득점 JSON -> int 목록. 깨졌거나 목록이 아니면 빈 목록."""
+    try:
+        arr = json.loads(raw or '[]')
+    except (ValueError, TypeError):
+        return []
+    if not isinstance(arr, list):
+        return []
+    out = []
+    for x in arr:
+        try:
+            out.append(int(x or 0))
+        except (ValueError, TypeError):
+            out.append(0)
+    return out
+
+
+_MATCH_TYPE_LABELS = {
+    'official': '일반공식전',
+    'tournament': '대진표대회전',
+    'friendly': '친선전',
+}
+
+
+def _innings_sheet_rows(conn, club_name, date_from=None, date_to=None):
+    """이닝별기록 시트 행: 참가자 1명당 1행.
+
+    다인전은 대표 행(p1=1위) + 자식 행(parent_match_id, 각자 p1=본인)으로
+    재구성한다. 자식 행의 p2_*는 1위 복제이므로 쓰지 않고, 대표 행의
+    p2_*는 2위 값이지만 자식 행과 중복되므로 다인전에서는 쓰지 않는다
+    (routes/match/history.py get_match_scorecard_detail과 같은 방식).
+    상세 기록이 없는 경기는 이닝 칸을 0이 아닌 빈칸으로 남긴다.
+    """
+    clause, params = _period_clause('played_at', date_from, date_to)
+    matches = conn.execute(
+        "SELECT id, played_at, p1_name, score1, p2_name, score2, innings, winner, "
+        "COALESCE(match_type,'official') AS match_type "
+        "FROM club_match_history WHERE club_name = ?" + clause +
+        " ORDER BY played_at ASC, id ASC",
+        [club_name] + params).fetchall()
+    match_ids = [r['id'] for r in matches]
+
+    detail_by_match = {}
+    children_by_parent = {}
+    if match_ids:
+        marks = ','.join('?' * len(match_ids))
+        for r in conn.execute(
+                "SELECT id, match_id, p1_handicap, p2_handicap, "
+                "p1_innings_json, p2_innings_json, p1_highrun, p2_highrun, "
+                "p1_cushion_start_inning, p2_cushion_start_inning, innings "
+                f"FROM match_detailed_history WHERE match_id IN ({marks}) "
+                "ORDER BY id ASC", match_ids).fetchall():
+            # 대표 행이 중복돼 있어도 가장 먼저 저장된 것만 쓴다
+            detail_by_match.setdefault(r['match_id'], r)
+        for r in conn.execute(
+                "SELECT id, parent_match_id, p1_name, p1_handicap, score1, innings, "
+                "p1_innings_json, p1_highrun, p1_cushion_start_inning "
+                "FROM match_detailed_history "
+                f"WHERE parent_match_id IN ({marks}) AND match_id IS NULL "
+                "ORDER BY parent_match_id ASC, id ASC", match_ids).fetchall():
+            children_by_parent.setdefault(r['parent_match_id'], []).append(r)
+
+    def participant(rank, name, handicap, score, innings, breakdown,
+                    highrun, cushion_start):
+        score = int(score or 0)
+        innings = max(1, int(innings or 1))
+        handicap = int(handicap) if handicap else None
+        return {
+            'rank': rank,
+            'name': name or '',
+            'handicap': handicap if handicap else '',
+            'target': max(1, handicap // 10) if handicap else '',
+            'score': score,
+            'innings': innings,
+            'highrun': int(highrun) if highrun is not None else '',
+            'avg': round(score / innings, 3),
+            'cushion_start': int(cushion_start) if cushion_start else '',
+            'breakdown': breakdown[:100],
+        }
+
+    sheet = []
+    max_innings = 0
+    for m in matches:
+        detail = detail_by_match.get(m['id'])
+        children = children_by_parent.get(m['id']) or []
+        winner = (m['winner'] or '').strip()
+        parts = []
+        if children:
+            # 다인전: 1위는 대표 행 p1, 2위 이하는 자식 행 순서대로
+            parts.append(participant(
+                1, m['p1_name'],
+                detail['p1_handicap'] if detail else None,
+                m['score1'],
+                detail['innings'] if detail else m['innings'],
+                _parse_inning_array(detail['p1_innings_json']) if detail else [],
+                detail['p1_highrun'] if detail else None,
+                detail['p1_cushion_start_inning'] if detail else None))
+            for idx, c in enumerate(children, start=2):
+                parts.append(participant(
+                    idx, c['p1_name'], c['p1_handicap'], c['score1'],
+                    c['innings'], _parse_inning_array(c['p1_innings_json']),
+                    c['p1_highrun'], c['p1_cushion_start_inning']))
+        else:
+            for name, score, side in ((m['p1_name'], m['score1'], 'p1'),
+                                      (m['p2_name'], m['score2'], 'p2')):
+                if winner and winner == (name or '').strip():
+                    rank = 1
+                elif winner and winner != '무승부':
+                    rank = 2
+                else:
+                    rank = ''
+                parts.append(participant(
+                    rank, name,
+                    detail[f'{side}_handicap'] if detail else None,
+                    score, m['innings'],
+                    _parse_inning_array(detail[f'{side}_innings_json']) if detail else [],
+                    detail[f'{side}_highrun'] if detail else None,
+                    detail[f'{side}_cushion_start_inning'] if detail else None))
+        match_type = _MATCH_TYPE_LABELS.get(
+            (m['match_type'] or 'official').strip(), m['match_type'] or '')
+        for part in parts:
+            max_innings = max(max_innings, len(part['breakdown']))
+            sheet.append((m, match_type, part))
+
+    header = ['기록번호', '일시', '경기구분', '순위', '선수', '핸디캡', '목표',
+              '최종점수', '이닝', '하이런', '에버', '쿠션시작']
+    header += [f'{i}이닝' for i in range(1, max_innings + 1)]
+    rows = [header]
+    for m, match_type, part in sheet:
+        breakdown = part['breakdown']
+        rows.append(
+            [m['id'], m['played_at'], match_type, part['rank'], part['name'],
+             part['handicap'], part['target'], part['score'], part['innings'],
+             part['highrun'], part['avg'], part['cushion_start']]
+            + [breakdown[i] if i < len(breakdown) else ''
+               for i in range(max_innings)])
+    return rows
+
+
+def _export_sheets(conn, club_name, date_from=None, date_to=None):
+    """내보내기 시트 묶음. 기간(from/to)이 있으면 각 시트 날짜 기준으로 거른다.
+
+    경기기록·이닝별기록·선수통계는 played_at, 회비장부는 entry_date
+    (장부 안 회비 납부 내역은 attendance_date), 출석은 attendance_date 기준.
+    기간이 없으면 기존과 동일하게 전체를 내보낸다.
+    """
     sheets = {}
 
+    clause, params = _period_clause('played_at', date_from, date_to)
     rows = [['기록번호', '일시', '선수1', '점수1', '선수2', '점수2', '이닝', '승자',
              '경기구분', '경기명', '주관', '장소']]
     for r in conn.execute(
             "SELECT id, played_at, p1_name, score1, p2_name, score2, innings, winner, "
             "COALESCE(match_type,'official'), COALESCE(match_title,''), "
             "COALESCE(match_host,''), COALESCE(match_place,'') "
-            "FROM club_match_history WHERE club_name = ? ORDER BY played_at ASC, id ASC",
-            (club_name,)).fetchall():
+            "FROM club_match_history WHERE club_name = ?" + clause +
+            " ORDER BY played_at ASC, id ASC",
+            [club_name] + params).fetchall():
         rows.append(list(r))
     sheets['matches'] = ('경기기록', rows)
 
+    sheets['innings'] = ('이닝별기록',
+                         _innings_sheet_rows(conn, club_name, date_from, date_to))
+
     by_player = _player_rows(conn, club_name)
+    if date_from or date_to:
+        by_player = {
+            name: [x for x in rows_ if _in_period(x.get('played_at'), date_from, date_to)]
+            for name, rows_ in by_player.items()
+        }
+        by_player = {name: rows_ for name, rows_ in by_player.items() if rows_}
     rows = [['선수', '경기수', '승', '무', '패', '승률(%)', '에버리지', '하이런',
              '공타율(%)', '퍼펙트큐(%)', '최근5경기', '연승']]
     for name in sorted(by_player):
@@ -154,29 +359,33 @@ def _export_sheets(conn, club_name):
                      s['perfect_rate'], f['form'], f['win_streak']])
     sheets['stats'] = ('선수통계', rows)
 
+    clause, params = _period_clause('entry_date', date_from, date_to)
     rows = [['날짜', '구분', '항목', '결제수단', '금액', '설명']]
     for r in conn.execute(
             "SELECT entry_date, entry_type, category, payment_method, amount, description "
-            "FROM club_fee_ledger WHERE club_name = ? ORDER BY entry_date ASC, id ASC",
-            (club_name,)).fetchall():
+            "FROM club_fee_ledger WHERE club_name = ?" + clause +
+            " ORDER BY entry_date ASC, id ASC",
+            [club_name] + params).fetchall():
         rows.append(list(r))
     rows.append([])
     rows.append(['회비 납부 내역'])
     rows.append(['날짜', '선수', '출석상태', '회비납부', '금액', '결제수단', '납부일', '메모'])
+    clause, params = _period_clause('attendance_date', date_from, date_to)
     for r in conn.execute(
             "SELECT attendance_date, player_name, attendance_status, fee_paid, fee_amount, "
             "payment_method, paid_date, payment_memo FROM club_attendance "
-            "WHERE club_name = ? ORDER BY attendance_date ASC, player_name ASC",
-            (club_name,)).fetchall():
+            "WHERE club_name = ?" + clause +
+            " ORDER BY attendance_date ASC, player_name ASC",
+            [club_name] + params).fetchall():
         rows.append(list(r))
     sheets['ledger'] = ('회비장부', rows)
 
     rows = [['날짜', '선수', '출석상태', '동반인원', '회비납부', '금액']]
     for r in conn.execute(
             "SELECT attendance_date, player_name, attendance_status, plus_count, "
-            "fee_paid, fee_amount FROM club_attendance WHERE club_name = ? "
-            "ORDER BY attendance_date ASC, player_name ASC",
-            (club_name,)).fetchall():
+            "fee_paid, fee_amount FROM club_attendance WHERE club_name = ?" + clause +
+            " ORDER BY attendance_date ASC, player_name ASC",
+            [club_name] + params).fetchall():
         rows.append(list(r))
     sheets['attendance'] = ('출석', rows)
     return sheets
@@ -185,23 +394,33 @@ def _export_sheets(conn, club_name):
 @lets3_bp.route('/api/lets3/export/<club_name>', methods=['GET'])
 @club_or_admin_required
 def lets3_export(club_name):
-    """경기 기록·통계·회비/출석 장부를 xlsx 또는 CSV로 내려받는다."""
+    """경기 기록·이닝별 기록·통계·회비/출석 장부를 xlsx 또는 CSV로 내려받는다.
+
+    kind: all|matches|innings|stats|ledger|attendance,
+    from/to: YYYY-MM-DD 기간(각각 선택, 잘못된 날짜는 400).
+    """
     if not is_authorized_for_club(club_name):
         return jsonify({"status": "error", "message": "타 동호회 정보에는 접근할 수 없습니다."}), 403
     kind = (request.args.get('kind') or 'all').strip().lower()
     fmt = (request.args.get('format') or 'xlsx').strip().lower()
-    if kind not in ('all', 'matches', 'stats', 'ledger', 'attendance'):
+    if kind not in ('all', 'matches', 'innings', 'stats', 'ledger', 'attendance'):
         kind = 'all'
     if fmt not in ('xlsx', 'csv'):
         fmt = 'xlsx'
+    date_from, date_to, period_error = _parse_period(
+        request.args.get('from'), request.args.get('to'))
+    if period_error:
+        return jsonify({"status": "error", "message": period_error}), 400
 
     conn = get_db_connection()
     try:
-        sheets = _export_sheets(conn, club_name)
+        sheets = _export_sheets(conn, club_name, date_from, date_to)
     finally:
         conn.close()
 
     stamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+    if date_from or date_to:
+        stamp = f"{date_from or '처음'}_{date_to or '끝'}_{stamp}"
     safe_club = re.sub(r'[^\w가-힣.-]+', '_', club_name)
     keys = list(sheets) if kind == 'all' else [kind]
 

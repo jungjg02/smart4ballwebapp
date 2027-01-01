@@ -55,6 +55,8 @@ def _player_rows(conn, club_name, period='all', target=''):
 
     match_detailed_history 기준. 2인전은 p1/p2 양쪽, 다인전 자식 행
     (match_id IS NULL, parent_match_id 있음)은 p1만 본인 기록이다.
+    다인전 대표 행의 p2 '○○ 외 N명'은 실제 선수가 아니므로 제외한다
+    (각 참가자는 자식 행에 본인 기록이 따로 있다).
     반환: {name: [ {score, innings, highrun, blank_rate, perfect, win, played_at, opp} ]}
     """
     query = """
@@ -90,7 +92,9 @@ def _player_rows(conn, club_name, period='all', target=''):
         is_child = r['match_id'] is None and r['parent_match_id'] is not None
         sides = [(r['p1_name'], r['score1'], r['p1_highrun'], r['p1_blank_rate'],
                   r['p1_innings_json'], r['p2_name'])]
-        if not is_child:
+        # 대표 행 p2('○○ 외 N명')를 가짜 선수로 집계하지 않는다. 실제 2인전 p2는 유지.
+        is_representative_p2 = bool(re.search(r'\s외\s+\d+명$', (r['p2_name'] or '').strip()))
+        if not is_child and not is_representative_p2:
             sides.append((r['p2_name'], r['score2'], r['p2_highrun'], r['p2_blank_rate'],
                           r['p2_innings_json'], r['p1_name']))
         for name, score, hr, blank, inns_json, opp in sides:
@@ -231,7 +235,10 @@ def extras_live(club_name):
         tables = []
         for r in rows:
             players = []
-            for i in range(1, 5):
+            row_keys = set(r.keys())
+            for i in range(1, 7):
+                if f'p{i}_name' not in row_keys:
+                    continue  # 구 DB: p5/p6 컬럼 없음
                 name = (r[f'p{i}_name'] or '').strip()
                 if not name:
                     continue
@@ -246,10 +253,10 @@ def extras_live(club_name):
                     "mark": prof.get('mark') or empty_player_mark(mark),
                     "municipality": prof.get('municipality_name', ''),
                     "muni_flag_url": prof.get('muni_flag_url', ''),
-                    "score": int(r[f'p{i}_score'] or 0),
-                    "target": int(r[f'p{i}_target'] or 0),
-                    "avg": f"{float(r[f'p{i}_avg'] or 0):.3f}",
-                    "hr": int(r[f'p{i}_hr'] or 0),
+                    "score": int(r[f'p{i}_score'] or 0) if f'p{i}_score' in row_keys else 0,
+                    "target": int(r[f'p{i}_target'] or 0) if f'p{i}_target' in row_keys else 0,
+                    "avg": f"{float(r[f'p{i}_avg'] or 0):.3f}" if f'p{i}_avg' in row_keys else "0.000",
+                    "hr": int(r[f'p{i}_hr'] or 0) if f'p{i}_hr' in row_keys else 0,
                     "attacking": int(r['turn'] or 1) == i,
                 })
             meta = live_meta_for(conn, club_name, r['table_no'], r) if live_meta_for else {}

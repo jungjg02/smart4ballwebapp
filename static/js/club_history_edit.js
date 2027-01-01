@@ -100,10 +100,15 @@ function openEditHistoryModal(matchId, clubName) {
 
     const p3Row = document.getElementById('editHistoryP3Row');
     const p4Row = document.getElementById('editHistoryP4Row');
+    const p5Row = document.getElementById('editHistoryP5Row');
+    const p6Row = document.getElementById('editHistoryP6Row');
     if (p3Row) p3Row.style.display = 'none';
     if (p4Row) p4Row.style.display = 'none';
+    if (p5Row) p5Row.style.display = 'none';
+    if (p6Row) p6Row.style.display = 'none';
 
-    const isMulti = m.p2_name && (m.p2_name.includes('외 1명') || m.p2_name.includes('외 2명') || m.p2_name.includes('외 3명'));
+    // 다인전 대표 표기 "2위이름 외 N명" (3인 외 1명 ~ 6인 외 4명)
+    const isMulti = Boolean(m.p2_name && /외\s*\d+\s*명/.test(m.p2_name));
 
     if (isMulti) {
         document.getElementById('editHistoryMatchTitle').innerText = `🎲 다인 개인전 기록 불러오는 중... (${m.played_at || ''})`;
@@ -141,6 +146,16 @@ function openEditHistoryModal(matchId, clubName) {
                     p4Row.style.display = 'block';
                     document.getElementById('editHistoryP4Label').innerText = `4️⃣ 4위 ${parts[3].name} (${parts[3].handicap}):`;
                     document.getElementById('editHistoryScore4').value = parts[3].score ?? 0;
+                }
+                if (parts[4] && p5Row) {
+                    p5Row.style.display = 'block';
+                    document.getElementById('editHistoryP5Label').innerText = `5위 ${parts[4].name} (${parts[4].handicap}):`;
+                    document.getElementById('editHistoryScore5').value = parts[4].score ?? 0;
+                }
+                if (parts[5] && p6Row) {
+                    p6Row.style.display = 'block';
+                    document.getElementById('editHistoryP6Label').innerText = `6위 ${parts[5].name} (${parts[5].handicap}):`;
+                    document.getElementById('editHistoryScore6').value = parts[5].score ?? 0;
                 }
 
                 document.getElementById('editHistoryWinner').innerHTML = `
@@ -207,13 +222,21 @@ function submitEditHistoryItem() {
     };
 
     if (Array.isArray(editingMultiParticipantsSnapshot) && editingMultiParticipantsSnapshot.length >= 3) {
-        const s3 = parseInt(document.getElementById('editHistoryScore3')?.value, 10);
-        const s4 = parseInt(document.getElementById('editHistoryScore4')?.value, 10);
-        const scoresArr = [score1, score2, isNaN(s3) ? 0 : s3, isNaN(s4) ? 0 : s4];
-        payload.participants = editingMultiParticipantsSnapshot.map((p, idx) => ({
-            name: p.name,
-            score: scoresArr[idx] ?? 0
-        }));
+        // 입력칸이 없는 순위(예: 5·6위 행 미제공)는 기존 점수를 그대로 유지해
+        // 수정 저장 때 0점으로 덮어쓰지 않는다
+        const readScore = (id, fallback) => {
+            const el = document.getElementById(id);
+            if (!el) return fallback;
+            const v = parseInt(el.value, 10);
+            return isNaN(v) ? fallback : v;
+        };
+        payload.participants = editingMultiParticipantsSnapshot.map((p, idx) => {
+            let score = p.score ?? 0;
+            if (idx === 0) score = score1;
+            else if (idx === 1) score = score2;
+            else score = readScore(`editHistoryScore${idx + 1}`, score);
+            return { name: p.name, score: score };
+        });
     }
 
     fetch(`/api/clubs/history/${matchId}`, {
@@ -267,6 +290,7 @@ function buildAndOpenHistoryScorecardModal(m, clubName) {
                 avg: ((p.score ?? 0) / pInns).toFixed(3),
                 hr: p.highRun || 0,
                 cushionStart: p.cushionStartInning || 0,
+                inningsBreakdown: Array.isArray(p.inningsBreakdown) ? p.inningsBreakdown : [],
                 isWinner: (m.winner === p.name || resolvedRank === 1)
             };
         });

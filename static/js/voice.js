@@ -298,7 +298,62 @@ function translateVoiceText(text, lang) {
     return t;
 }
 
-function speak(text) {
+
+// 상황별 음성 안내 토글: 기본 전부 사용. 끈 상황은 TTS만 막고 비프음은 기존 설정을 따른다.
+const VOICE_CATEGORIES = ['score', 'foul', 'cushion', 'win', 'turn', 'clock', 'start_pause', 'undo', 'notice'];
+function getVoiceCategories() {
+    try {
+        const raw = JSON.parse(localStorage.getItem('sb_voice_categories') || '{}');
+        const out = {};
+        VOICE_CATEGORIES.forEach(c => { out[c] = raw[c] !== false; });
+        return out;
+    } catch (e) {
+        const out = {};
+        VOICE_CATEGORIES.forEach(c => { out[c] = true; });
+        return out;
+    }
+}
+function setVoiceCategory(category, enabled) {
+    if (!VOICE_CATEGORIES.includes(category)) return;
+    const cats = getVoiceCategories();
+    cats[category] = !!enabled;
+    try { localStorage.setItem('sb_voice_categories', JSON.stringify(cats)); } catch (e) {}
+    syncVoiceCategoryControls();
+}
+function syncVoiceCategoryControls() {
+    const cats = getVoiceCategories();
+    document.querySelectorAll('[data-voice-category]').forEach(el => {
+        el.checked = cats[el.getAttribute('data-voice-category')] !== false;
+    });
+}
+function inferVoiceCategory(text, inferredSfx) {
+    const t = String(text || '');
+    if (inferredSfx === 'expired' || inferredSfx === 'warn5' || inferredSfx === 'warn10') return 'clock';
+    if (inferredSfx === 'win') return 'win';
+    if (inferredSfx === 'cushion') return 'cushion';
+    if (inferredSfx === 'foul') return 'foul';
+    if (inferredSfx === 'undo') return 'undo';
+    if (inferredSfx === 'score') return 'score';
+    if (inferredSfx === 'turn') return 'turn';
+    if (inferredSfx === 'start') return 'start_pause';
+    if (t.includes('일시정지') || t.includes('휴식') || t.includes('재개') || t.includes('후구')
+        || t.includes('제한 이닝') || t.includes('제한 시간') || t.includes('경기를 시작')
+        || t.includes('이닝 제한')) return 'start_pause';
+    if (t.includes('취소')) return 'undo';
+    if (t.includes('쿠션') || t.includes('목표 점수 달성')) return 'cushion';
+    if (t.includes('차례') || t.includes('순서') || t.includes('이닝')) return 'turn';
+    if (t.includes('초 남') || t.includes('시간 연장') || t.includes('연장 횟수')) return 'clock';
+    if (t.includes('득점') || t.includes('점 남') || t.includes('남은 점수')) return 'score';
+    if (t.includes('파울')) return 'foul';
+    if (t.includes('승리') || t.includes('확정') || t.includes('무승부')) return 'win';
+    return 'notice';
+}
+window.getVoiceCategories = getVoiceCategories;
+window.setVoiceCategory = setVoiceCategory;
+window.syncVoiceCategoryControls = syncVoiceCategoryControls;
+window.inferVoiceCategory = inferVoiceCategory;
+
+function speak(text, category) {
     if (window.isSimulationMode) return;
 
     let processedText = String(text || '').trim();
@@ -374,6 +429,9 @@ function speak(text) {
 
     const isEnabled = document.getElementById('voiceEnabled')?.checked;
     if (!isEnabled || !('speechSynthesis' in window)) return;
+    const voiceCategory = (category && VOICE_CATEGORIES.includes(category))
+        ? category : inferVoiceCategory(processedText, inferredSfx);
+    if (getVoiceCategories()[voiceCategory] === false) return;
 
     const activeCustomCfg = (typeof sbState !== 'undefined' && sbState) ? sbState.customRuleConfig : null;
     if (voiceLang === 'ko' && activeCustomCfg && activeCustomCfg.replace_18_term) {

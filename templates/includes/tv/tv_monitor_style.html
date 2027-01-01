@@ -268,7 +268,7 @@
             text-align: center;
             flex-shrink: 0;
         }
-        /* 3인·4인 개인전 전용 다중 플레이어 그리드 */
+        /* 3~6인 개인전 전용 다중 플레이어 그리드 (4인 2열x2행, 5·6인 3열x2행) */
         .multi-players-container {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -281,6 +281,10 @@
         }
         .multi-players-container.three-players {
             grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .multi-players-container.five-six-players {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-rows: repeat(2, minmax(0, 1fr));
         }
         .multi-player-box {
             text-align: center;
@@ -365,6 +369,19 @@
         }
         .grid-container.tables-1 .multi-players-container.three-players {
             grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        /* 1대 단독이어도 5·6인은 3열x2행 유지 (4인용 4열 규칙보다 우선) */
+        .grid-container.tables-1 .multi-players-container.five-six-players {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-rows: repeat(2, minmax(0, 1fr));
+        }
+        .grid-container.tables-1 .five-six-players .multi-player-box .player-name {
+            font-size: 1.15rem;
+            font-size: clamp(1.15rem, 2.6vh, 1.9rem);
+        }
+        .grid-container.tables-1 .five-six-players .multi-player-score {
+            font-size: 2.4rem;
+            font-size: clamp(2.4rem, 7vh, 4.8rem);
         }
         .grid-container.tables-1 .multi-player-box {
             padding: 14px 10px;

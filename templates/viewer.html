@@ -120,6 +120,18 @@
         .players-grid.single-col {
             grid-template-columns: 1fr;
         }
+        /* 5·6인전: 2열 x 3행이 한 화면에 들어가도록 카드·점수를 줄인다 */
+        .players-grid.many-players .player-card {
+            padding: 10px 10px;
+        }
+        .players-grid.many-players .player-name {
+            font-size: 1rem;
+        }
+        .players-grid.many-players .score-box {
+            margin: 8px 0;
+            padding: 6px 0;
+            font-size: clamp(2.2rem, 8vw, 3.2rem);
+        }
         .player-card {
             background: #161b22;
             border: 2px solid #2b333e;
@@ -292,6 +304,8 @@
             '2p_4ball_100': '개인전 2인 4구 100알치기',
             '3p_4ball_1cushion': '개인전 3인 4구',
             '4p_3ball_1cushion': '개인전 4인 4구',
+            '5p_4ball_1cushion': '개인전 5인 4구',
+            '6p_4ball_1cushion': '개인전 6인 4구',
             'team_2v2_special': '팀전 2대2 특수전'
         };
 
@@ -388,7 +402,8 @@
             const globalUnlimited = Boolean(data.is_unlimited);
 
             if (contentArea) {
-                contentArea.className = players.length === 1 ? 'players-grid single-col' : 'players-grid';
+                contentArea.className = players.length === 1 ? 'players-grid single-col'
+                    : (players.length >= 5 ? 'players-grid many-players' : 'players-grid');
                 contentArea.innerHTML = players.map((p, idx) => {
                     const isTurn = isPlaying && (Number(p.turn_no) === Number(data.current_turn));
                     const isYellow = (idx % 2 === 1);

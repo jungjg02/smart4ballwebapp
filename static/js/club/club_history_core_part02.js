@@ -55,10 +55,10 @@ function renderClubHistoryTableRows(matches, clubName, tbody, activeKeyword = ''
         const wIdArg = m.winner_id != null ? m.winner_id : 'null';
 
         const p2Str = m.p2_name || '';
-        let isMulti = p2Str.includes('외 1명') || p2Str.includes('외 2명') || p2Str.includes('외 3명');
-        let playerCount = 2;
-        if (p2Str.includes('외 1명')) { isMulti = true; playerCount = 3; }
-        else if (p2Str.includes('외 2명')) { isMulti = true; playerCount = 4; }
+        // 다인전 대표 표기 "2위이름 외 N명" (3인 외 1명 ~ 6인 외 4명)
+        const multiMatch = p2Str.match(/외\s*(\d+)\s*명/);
+        const isMulti = Boolean(multiMatch);
+        const playerCount = multiMatch ? parseInt(multiMatch[1], 10) + 2 : 2;
 
         const chkTdHtml = canManage
             ? `<td style="padding:8px 4px;">
@@ -278,6 +278,7 @@ window.clubHistoryFilteredMap = clubHistoryFilteredMap;
 window.loadClubHistory = loadClubHistory;
 window.toggleClubHistoryPlayerSearch = toggleClubHistoryPlayerSearch;
 window.filterClubHistory = filterClubHistory;
+window.clearClubHistoryPeriod = clearClubHistoryPeriod;
 window.changeClubHistoryPage = changeClubHistoryPage;
 window.renderClubHistoryPagination = renderClubHistoryPagination;
 window.renderClubHistoryTableRows = renderClubHistoryTableRows;

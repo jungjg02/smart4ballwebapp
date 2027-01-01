@@ -74,8 +74,38 @@ function deleteTableUser(id) {
         });
 }
 
+function forceLogoutTableUser(id) {
+    if (!confirm('해당 당구대 기기의 접속만 강제 로그아웃하시겠습니까?\n진행 중인 경기는 서버에 보관되어 다시 로그인하면 복원됩니다.')) return;
+    fetch(`/api/table_users/force_logout/${id}`, { method: 'POST' })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === 'ok') {
+                alert('강제 로그아웃 완료. 경기는 서버에 보관 중입니다.');
+                loadTableUsers();
+                loadClubsAndPlayers();
+            } else {
+                alert(data.message || '로그아웃 실패');
+            }
+        });
+}
+
+function decideTableHandover(requestId, approve) {
+    fetch(`/api/recovery/handover/${requestId}/decide`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ approve: !!approve })
+    }).then(res => res.json()).then(data => {
+        alert(data.status === 'ok'
+            ? (approve ? '기기 인계를 승인했습니다.' : '기기 인계를 거절했습니다.')
+            : (data.message || '처리 실패'));
+        if (typeof loadTableUsers === 'function') loadTableUsers();
+    }).catch(() => alert('인계 처리 중 네트워크 오류'));
+}
+window.forceLogoutTableUser = forceLogoutTableUser;
+window.decideTableHandover = decideTableHandover;
+
 function forceTerminateTableUser(id) {
-    if (!confirm('해당 당구대의 경기 및 태블릿 접속을 강제 종료하시겠습니까? 진행 중인 데이터는 종료 처리됩니다.')) return;
+    if (!confirm('해당 당구대의 경기를 강제 종료하시겠습니까? 진행 중인 경기 데이터와 복구 스냅샷이 종료 처리됩니다.\n접속만 끊으려면 [강제 로그아웃]을 사용하세요.')) return;
     fetch(`/api/table_users/force_terminate/${id}`, { method: 'POST' })
         .then(res => res.json())
         .then(data => {

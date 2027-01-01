@@ -3,7 +3,7 @@
 // 그룹: clock-button UI + rule title + remote-adjust sync
 
 // static/js/scoreboard_engine_ui.js
-// 점수판 메인 보드 UI 동적 렌더링(2인·100알치기·2:2 팀전 및 3인·4인 다인전 컬럼 레이아웃, 중앙/좌/우 제어판 위치, 시작 전/후 버튼 구성 · 게임 시작 후 원형 대형 이닝 표기, 마무리 쿠션 3C/BS 표기, 잔여점수 사각 박스 확대 표기, 하단 현이닝·하이런·에버·득점율 실시간 표기), 서버 실시간 라이브 동기화(player_id 포함) 및 관리자 원격 보정 역동기화(이닝 합계·하이런 정합성 유지) 전담 모듈
+// 점수판 메인 보드 UI 동적 렌더링(2인·100알치기·2:2 팀전 및 3~6인 다인전 컬럼 레이아웃, 중앙/좌/우 제어판 위치, 시작 전/후 버튼 구성 · 게임 시작 후 원형 대형 이닝 표기, 마무리 쿠션 3C/BS 표기, 잔여점수 사각 박스 확대 표기, 하단 현이닝·하이런·에버·득점율 실시간 표기), 서버 실시간 라이브 동기화(player_id 포함) 및 관리자 원격 보정 역동기화(이닝 합계·하이런 정합성 유지) 전담 모듈
 // (기기별 독립 설정·드로어·비율 전환은 scoreboard_ui_settings.js, 선수 선택 모달·자리/공 교대·닫기 확인은 scoreboard_ui_modals.js로 분리됨)
 
 let __lastAppliedRemoteAdjustToken = '';
@@ -123,12 +123,8 @@ function applyRemoteAdjustSync(syncPayload) {
     const maxPlayers = sbState.players.length;
     const newTurn = Math.max(1, Math.min(maxPlayers, parseInt(syncPayload.turn, 10) || sbState.turn || 1));
 
-    const newScores = [
-        parseInt(syncPayload.p1_score, 10),
-        parseInt(syncPayload.p2_score, 10),
-        parseInt(syncPayload.p3_score, 10),
-        parseInt(syncPayload.p4_score, 10)
-    ];
+    // p5/p6 포함 최대 6인. 구 서버 페이로드에 없는 슬롯은 NaN → 기존 점수 유지.
+    const newScores = [1, 2, 3, 4, 5, 6].map(n => parseInt(syncPayload[`p${n}_score`], 10));
 
     const openingIdx = Math.max(0, Math.min(maxPlayers - 1, (parseInt(sbState.openingTurn, 10) || 1) - 1));
     const relNewTurn = ((newTurn - 1) - openingIdx + maxPlayers) % maxPlayers;

@@ -74,6 +74,9 @@ function loadClubHistory(clubName) {
 
     const safeClubJs = escapeJsStr(clubName);
     const canManage = _canManageClubHistory(clubName);
+    // 새로고침해도 고른 기간은 유지한다
+    const prevDateFrom = document.getElementById(`historyDateFrom_${clubId}`)?.value || '';
+    const prevDateTo = document.getElementById(`historyDateTo_${clubId}`)?.value || '';
 
     fetch(`/api/clubs/history/${encodeURIComponent(clubName)}?t=${Date.now()}`, { cache: 'no-store' })
         .then(res => res.json())
@@ -121,6 +124,19 @@ function loadClubHistory(clubName) {
                             <option value="tournament">🥇 대진표 대회전</option>
                             <option value="friendly">🤝 친선전</option>
                         </select>
+                        <span style="display:inline-flex; align-items:center; gap:4px; font-size:0.85em; color:#94a3b8;">
+                            <input type="date" id="historyDateFrom_${clubId}" value="${prevDateFrom}"
+                                   onchange="filterClubHistory('${safeClubJs}')" title="조회 시작일"
+                                   style="background:#111; color:#fff; border:1px solid #444; padding:5px 8px; border-radius:6px; font-size:0.95em; color-scheme:dark;">
+                            ~
+                            <input type="date" id="historyDateTo_${clubId}" value="${prevDateTo}"
+                                   onchange="filterClubHistory('${safeClubJs}')" title="조회 종료일"
+                                   style="background:#111; color:#fff; border:1px solid #444; padding:5px 8px; border-radius:6px; font-size:0.95em; color-scheme:dark;">
+                            <button type="button" onclick="clearClubHistoryPeriod('${safeClubJs}')" title="기간 초기화"
+                                    style="background:#37474f; color:#fff; border:none; font-weight:bold; padding:6px 9px; border-radius:6px; font-size:0.95em; cursor:pointer;">
+                                기간✕
+                            </button>
+                        </span>
                         <input type="text"
                                id="historySearch_${clubId}"
                                name="history_player_search_${clubId}"
@@ -191,10 +207,21 @@ function toggleClubHistoryPlayerSearch(clubName, playerName, currentName = '') {
     filterClubHistory(clubName);
 }
 
+function clearClubHistoryPeriod(clubName) {
+    const clubId = 'club-' + clubName.replace(/\s/g, '');
+    const fromEl = document.getElementById(`historyDateFrom_${clubId}`);
+    const toEl = document.getElementById(`historyDateTo_${clubId}`);
+    if (fromEl) fromEl.value = '';
+    if (toEl) toEl.value = '';
+    filterClubHistory(clubName);
+}
+
 function filterClubHistory(clubName, resetPage = true) {
     const clubId = 'club-' + clubName.replace(/\s/g, '');
     const searchInput = document.getElementById(`historySearch_${clubId}`);
     const typeFilter = document.getElementById(`historyTypeFilter_${clubId}`)?.value || 'ALL';
+    const dateFrom = document.getElementById(`historyDateFrom_${clubId}`)?.value || '';
+    const dateTo = document.getElementById(`historyDateTo_${clubId}`)?.value || '';
     const tbody = document.getElementById(`historyTbody_${clubId}`);
     if (!tbody) return;
 
@@ -215,6 +242,12 @@ function filterClubHistory(clubName, resetPage = true) {
         const mType = (m.match_type || 'official').trim();
         if (typeFilter !== 'ALL' && mType !== typeFilter) {
             return false;
+        }
+        if (dateFrom || dateTo) {
+            const playedDay = String(m.played_at || '').slice(0, 10);
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(playedDay)) return false;
+            if (dateFrom && playedDay < dateFrom) return false;
+            if (dateTo && playedDay > dateTo) return false;
         }
         if (!keyword) return true;
 
@@ -253,7 +286,7 @@ function filterClubHistory(clubName, resetPage = true) {
 
     const totalBadge = document.getElementById(`historyTotalBadge_${clubId}`);
     if (totalBadge) {
-        const isFiltered = Boolean(keyword || typeFilter !== 'ALL');
+        const isFiltered = Boolean(keyword || typeFilter !== 'ALL' || dateFrom || dateTo);
         totalBadge.innerText = isFiltered
             ? `필터 ${filtered.length}건 / 전체 ${allMatches.length}건`
             : `총 ${allMatches.length}건`;

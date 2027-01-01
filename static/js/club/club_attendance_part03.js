@@ -50,8 +50,8 @@ function renderClubAttendanceSection(clubName) {
     if (isToday && attOn) {
         (cachedClubLiveTablesMap[clubName] || []).forEach(t => {
             if (t.status === 'playing') {
-                [t.p1_name, t.p2_name, t.p3_name, t.p4_name].forEach(n => n?.trim() && activeNames.add(n.trim()));
-                [t.p1_id, t.p2_id, t.p3_id, t.p4_id].forEach(pid => { if (pid !== null && pid !== undefined) activePids.add(Number(pid)); });
+                [t.p1_name, t.p2_name, t.p3_name, t.p4_name, t.p5_name, t.p6_name].forEach(n => n?.trim() && activeNames.add(n.trim()));
+                [t.p1_id, t.p2_id, t.p3_id, t.p4_id, t.p5_id, t.p6_id].forEach(pid => { if (pid !== null && pid !== undefined) activePids.add(Number(pid)); });
             }
         });
     }

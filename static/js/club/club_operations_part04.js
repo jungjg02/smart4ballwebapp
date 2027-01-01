@@ -71,6 +71,11 @@ function loadAdminLiveTables(clubName, isSilentPoll = false) {
             const live = (liveTables || []).find(t => t.table_no == u.table_no);
             if (live && live.status === 'playing') {
                 const turnMark = (n) => (live.turn == n ? ' <span style="color:#ffeb3b; font-size:0.8em;">◀ 차례</span>' : '');
+                const liveIcons = ['', '🔴', '🔵', '🟡', '⚪', '🟢', '🟣'];
+                const liveRowsHtml = [1, 2, 3, 4, 5, 6]
+                    .filter(n => n <= 2 || live[`p${n}_name`])
+                    .map(n => `<div>${liveIcons[n]} <strong>${live[`p${n}_name`]}</strong>: <strong style="color:#fff;">${live[`p${n}_score`] || 0}점</strong> <span style="color:#888;">(목표 ${(live[`p${n}_target`] || 0) >= 999999 ? '무제한' : (live[`p${n}_target`] || 0)})</span>${turnMark(n)}</div>`)
+                    .join('');
                 const liveRuleLabel = resolveGameRuleDisplayLabel(live.game_rule || gameRule);
                 return `
                     <div class="table-card" style="background:#16221c; border:2px solid #00e676; border-radius:12px; padding:16px;">
@@ -82,10 +87,7 @@ function loadAdminLiveTables(clubName, isSilentPoll = false) {
                             </div>
                         </div>
                         <div style="font-size:0.95em; margin-bottom:14px; line-height:1.7; background:#12161a; padding:10px 12px; border-radius:8px; border:1px solid #28332d;">
-                            <div>🔴 <strong>${live.p1_name}</strong>: <strong style="color:#fff;">${live.p1_score}점</strong> <span style="color:#888;">(목표 ${live.p1_target >= 999999 ? '무제한' : live.p1_target})</span>${turnMark(1)}</div>
-                            <div>🔵 <strong>${live.p2_name}</strong>: <strong style="color:#fff;">${live.p2_score}점</strong> <span style="color:#888;">(목표 ${live.p2_target >= 999999 ? '무제한' : live.p2_target})</span>${turnMark(2)}</div>
-                            ${live.p3_name ? `<div>🟡 <strong>${live.p3_name}</strong>: <strong style="color:#fff;">${live.p3_score || 0}점</strong> <span style="color:#888;">(목표 ${(live.p3_target || 0) >= 999999 ? '무제한' : (live.p3_target || 0)})</span>${turnMark(3)}</div>` : ''}
-                            ${live.p4_name ? `<div>⚪ <strong>${live.p4_name}</strong>: <strong style="color:#fff;">${live.p4_score || 0}점</strong> <span style="color:#888;">(목표 ${(live.p4_target || 0) >= 999999 ? '무제한' : (live.p4_target || 0)})</span>${turnMark(4)}</div>` : ''}
+                            ${liveRowsHtml}
                         </div>
                         <div style="display:flex; gap:8px;">
                             <button onclick="openRemoteAdjustModal('${safeClubJs}', ${u.table_no})" style="flex:1; background:#38bdf8; color:#000; font-size:0.9em; padding:10px; font-weight:bold; border-radius:8px;">🛠️ 원격 보정</button>
@@ -148,9 +150,9 @@ function openRemoteAdjustModal(clubName, tableNo) {
     document.getElementById('remoteAdjustInning').value = live.inning || 1;
     document.getElementById('remoteAdjustTurn').value = String(live.turn || 1);
 
-    [1, 2, 3, 4].forEach(n => {
+    [1, 2, 3, 4, 5, 6].forEach(n => {
         const name = live[`p${n}_name`], target = live[`p${n}_target`] || 0, score = live[`p${n}_score`] ?? 0;
-        const icons = ['', '🔴', '🔵', '🟡', '⚪'];
+        const icons = ['', '🔴', '🔵', '🟡', '⚪', '🟢', '🟣'];
         if (n >= 3) {
             const row = document.getElementById(`remoteAdjustP${n}Row`);
             if (row) row.style.display = name ? 'flex' : 'none';
@@ -179,10 +181,10 @@ function submitRemoteAdjust() {
             table_no: parseInt(document.getElementById('remoteAdjustTableNo').value, 10),
             inning: parseInt(document.getElementById('remoteAdjustInning').value, 10) || 1,
             turn: parseInt(document.getElementById('remoteAdjustTurn').value, 10) || 1,
-            p1_score: parseInt(document.getElementById('remoteAdjustP1Score').value, 10) || 0,
-            p2_score: parseInt(document.getElementById('remoteAdjustP2Score').value, 10) || 0,
-            p3_score: parseInt(document.getElementById('remoteAdjustP3Score').value, 10) || 0,
-            p4_score: parseInt(document.getElementById('remoteAdjustP4Score').value, 10) || 0
+            ...Object.fromEntries([1, 2, 3, 4, 5, 6].map(n => [
+                `p${n}_score`,
+                parseInt(document.getElementById(`remoteAdjustP${n}Score`)?.value, 10) || 0
+            ]))
         })
     })
     .then(r => r.json())

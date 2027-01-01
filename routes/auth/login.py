@@ -221,13 +221,35 @@ def system_login():
             allow_dup = _is_table_duplicate_login_allowed(conn)
 
             if existing_tokens and not allow_dup:
-                log_security_event('login_duplicate_blocked', user_id=user_id, role='user')
+                # 기기 인계: 기존 기기가 무응답(60초 이상 heartbeat 없음)이면
+                # 즉시 토큰을 교체해 로그인하고, 살아 있으면 인계 요청을 만들어
+                # 기존 기기/관리자 승인을 기다린다. 경기 상태는 건드리지 않는다.
+                from routes.recovery_routes import (
+                    create_handover_request, device_last_seen_stale,
+                    ensure_recovery_schema, _issue_table_login,
+                )
+                ensure_recovery_schema(conn)
+                last_seen = (t_user['last_seen_at']
+                             if 'last_seen_at' in t_user.keys() else None)
+                if device_last_seen_stale(last_seen):
+                    payload = _issue_table_login(conn, t_user, 'no_response')
+                    conn.commit()
+                    conn.close()
+                    _clear_login_failure(user_id)
+                    session.clear()
+                    session['role'] = 'user'
+                    session['user_id'] = user_id
+                    return jsonify(payload)
+                handover = create_handover_request(conn, t_user)
+                conn.commit()
+                log_security_event('login_duplicate_handover_requested',
+                                   user_id=user_id, role='user')
                 conn.close()
                 return jsonify({
-                    "status": "error",
-                    "message": f"현재 '{user_id}'(테이블 {t_user['table_no']}번)은 이미 다른 기기에서 사용 중입니다.\n\n게임 진행 중인 기기를 보호하기 위해 중복 접속이 차단되었습니다.\n기존 기기를 정상 로그아웃하거나 관리자에게 강제 종료를 요청하세요."
+                    "status": "handover_pending",
+                    "message": f"현재 '{user_id}'(테이블 {t_user['table_no']}번)은 이미 다른 기기에서 사용 중입니다.\n\n기기 인계 요청을 보냈습니다. 기존 기기에서 승인하거나 관리자가 승인하면 자동으로 로그인됩니다. 기존 기기가 응답하지 않으면 60초 뒤 자동 인계됩니다.",
+                    "handover": handover,
                 }), 409
-
             new_token = secrets.token_urlsafe(32)
             if allow_dup and existing_tokens:
                 # 기존 레거시 평문 항목도 이 시점에 해시로 이관한다.
@@ -246,7 +268,15 @@ def system_login():
                 )
             else:
                 conn.execute("UPDATE table_users SET session_token = ? WHERE user_id = ?", (stored_token_value, user_id))
-            conn.commit()
+            try:
+                from routes.recovery_routes import ensure_recovery_schema, _fmt, _utc_now
+                ensure_recovery_schema(conn)
+                conn.execute(
+                    "UPDATE table_users SET last_seen_at = ? WHERE user_id = ?",
+                    (_fmt(_utc_now()), user_id))
+                conn.commit()
+            except Exception:
+                pass
 
             user_keys = t_user.keys()
             c3_val = t_user['c3_count'] if 'c3_count' in user_keys and t_user['c3_count'] is not None else 1
@@ -331,7 +361,8 @@ def check_session():
             }), 401
         return jsonify({
             "valid": False,
-            "message": "관리자에 의해 해당 당구대의 경기 및 접속이 강제 종료되었습니다."
+            "message": "접속이 종료되었습니다(강제 로그아웃 또는 기기 인계). 진행 중인 경기는 서버에 보관되어 있어 다시 로그인하면 복원할 수 있습니다.",
+            "reason": "forced_logout_or_handover"
         }), 401
 
     live_sync_payload = None
@@ -355,15 +386,44 @@ def check_session():
                     "p1_score": live_row['p1_score'],
                     "p2_score": live_row['p2_score'],
                     "p3_score": live_row['p3_score'],
-                    "p4_score": live_row['p4_score']
+                    "p4_score": live_row['p4_score'],
+                    "p5_score": live_row['p5_score'] if 'p5_score' in live_row.keys() else 0,
+                    "p6_score": live_row['p6_score'] if 'p6_score' in live_row.keys() else 0
                 }
     except sqlite3.OperationalError:
+        pass
+
+    handover_payload = None
+    try:
+        from routes.recovery_routes import (
+            ensure_recovery_schema, pending_handover_for_user, _fmt, _parse, _utc_now,
+        )
+        ensure_recovery_schema(conn)
+        now = _utc_now()
+        seen_row = conn.execute(
+            "SELECT last_seen_at FROM table_users WHERE user_id = ?", (user_id,)
+        ).fetchone()
+        last_seen = _parse(seen_row['last_seen_at']) if seen_row else None
+        if last_seen is None or (now - last_seen).total_seconds() >= 10:
+            conn.execute(
+                "UPDATE table_users SET last_seen_at = ? WHERE user_id = ?",
+                (_fmt(now), user_id))
+            conn.commit()
+        pending = pending_handover_for_user(conn, user_id)
+        if pending:
+            handover_payload = {
+                "request_id": pending['id'],
+                "requested_at": pending['requested_at'],
+            }
+    except Exception:
         pass
 
     conn.close()
     resp = {"valid": True}
     if live_sync_payload:
         resp["live_sync"] = live_sync_payload
+    if handover_payload:
+        resp["handover_pending"] = handover_payload
     return jsonify(resp)
 
 
@@ -372,7 +432,8 @@ def system_logout():
     """
     시스템 로그아웃 API
     - 관리자/동호회 운영자 로그아웃 시 DB 토큰 폐기 및 Flask 세션 초기화
-    - 당구대 사용자 로그아웃 시 해당 기기 토큰만 제거하고, 남은 기기가 없을 때 라이브 상태를 'finished'로 전환
+    - 당구대 사용자 로그아웃 시 해당 기기 토큰만 제거한다. 경기 종료와
+      분리되어 라이브 상태·서버 스냅샷은 유지되며, 다시 로그인하면 복원된다.
     """
     req = request.get_json(silent=True) or {}
     user_id = req.get('user_id', '').strip()
@@ -385,12 +446,7 @@ def system_logout():
 
     if user_id and session_token and role not in ('admin', 'club_admin'):
         conn = get_db_connection()
-        removed = remove_table_token(conn, user_id, session_token)
-        if removed and removed['removed'] and removed['remaining'] == 0:
-            conn.execute(
-                "UPDATE club_live_tables SET status = 'finished' WHERE club_name = ? AND table_no = ?",
-                (removed['club_name'], removed['table_no'])
-            )
+        remove_table_token(conn, user_id, session_token)
         conn.commit()
         conn.close()
 

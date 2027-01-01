@@ -308,33 +308,44 @@
 
     window.lets2OpenTrend = async function () {
         const data = (typeof currentScorecardData !== 'undefined') ? currentScorecardData : null;
-        let historyId = data && data.historyId;
-        if (!historyId && data && data.clubName) {
-            try {
-                const r = await fetch('/api/clubs/history/' + encodeURIComponent(data.clubName),
-                    { cache: 'no-store' });
-                const rows = await r.json();
-                if (Array.isArray(rows) && rows.length) historyId = rows[0].id;
-            } catch (e) { /* 안내로 */ }
-        }
+        const historyId = data && data.historyId;
         if (historyId) window.open('/record/' + historyId + '#trend', '_blank');
         else alert('추이를 볼 경기 기록을 찾지 못했습니다.');
     };
 
-    // 후구: 동점으로 종료하려 하면 연장 이닝을 제안한다.
+    // 후구 정식 규칙: 기본은 후구 없음. 설정에서 켠 경우에만,
+    // 2인전 동점 종료 시 확인 없이 후구 1이닝을 자동 진행한다.
+    // 후구에서도 동점이면 무승부로 확정한다 (연장은 1회만).
     function wrapFinish() {
         if (typeof saveAndFinish !== 'function' || saveAndFinish.__lets2Wrapped) return;
         const original = saveAndFinish;
-        const wrapped = async function () {
+        const wrapped = async function (autoLogoutImmediately, isInningLimitReached) {
             const useExtra = localStorage.getItem('sb_extra_inning') === '1';
             const players = (typeof sbState !== 'undefined' && sbState.players) || [];
-            if (useExtra && players.length === 2 && !sbState.__lets2ExtraPlayed) {
-                const pct = players.map(p => p.score / Math.max(1, p.target || 1));
-                if (Math.abs(pct[0] - pct[1]) < 1e-9 &&
-                    confirm('동점입니다. 후구 1이닝을 더 진행하시겠습니까?')) {
+            const totalScore = players.reduce((sum, p) => sum + (Number(p.score) || 0), 0);
+            if (useExtra && !autoLogoutImmediately && players.length === 2
+                && sbState.isMatchStarted && !sbState.__lets2ExtraPlayed
+                && (totalScore > 0 || isInningLimitReached)) {
+                let isTie = false;
+                if (typeof determineMatchResult === 'function') {
+                    try {
+                        const cfg = sbState.cushionConfig || { c3: 0, free: 0 };
+                        const totalCushions = Math.max(0, (cfg.c3 || 0) + (cfg.free || 0));
+                        isTie = determineMatchResult(sbState, !!isInningLimitReached, totalCushions).matchWinner === '무승부';
+                    } catch (e) { isTie = false; }
+                } else {
+                    const pct = players.map(p => p.score / Math.max(1, p.target || 1));
+                    isTie = Math.abs(pct[0] - pct[1]) < 1e-9;
+                }
+                if (isTie) {
                     sbState.__lets2ExtraPlayed = true;
+                    sbState.extraInningPlayed = true;
+                    sbState.matchFinished = false;
+                    sbState.limitReached = false;
+                    if (typeof clearFinishSaveTimer === 'function') clearFinishSaveTimer();
                     sbState.inning = (sbState.inning || 1) + 1;
-                    if (sbState.inningLimit && sbState.inningLimit < sbState.inning) {
+                    // 후구는 정확히 1이닝: 제한이 없거나 더 작으면 후구 이닝으로 맞춘다.
+                    if (!sbState.inningLimit || sbState.inningLimit < sbState.inning) {
                         sbState.inningLimit = sbState.inning;
                     }
                     sbState.turn = sbState.openingTurn || 1;
@@ -344,8 +355,17 @@
                         p.currentInningRun = 0;
                     });
                     sbState.isMatchStarted = true;
+                    if (typeof recordAction === 'function') {
+                        recordAction(`후구 연장 이닝 시작 (${sbState.inning}이닝 · 동점)`);
+                    }
                     if (typeof updateScoreboardUI === 'function') updateScoreboardUI();
-                    if (typeof speak === 'function') speak('후구 연장 이닝을 시작합니다.');
+                    if (typeof showInlineScoreboardNotice === 'function') {
+                        showInlineScoreboardNotice('🔁 <strong>동점입니다. 후구 1이닝</strong>을 진행합니다.', 4000);
+                    }
+                    if (typeof speak === 'function') speak('동점입니다. 후구 연장 이닝을 시작합니다.');
+                    if (typeof startProMatchClock === 'function') startProMatchClock();
+                    if (typeof resetShotClock === 'function') resetShotClock();
+                    if (typeof resetMatchInactivityTimer === 'function') resetMatchInactivityTimer();
                     return;
                 }
             }

@@ -27,8 +27,7 @@ function logoutSystem() {
         stopMatchInactivityTimer();
     }
 
-    localStorage.removeItem('active_match_session');
-
+    // 로그아웃은 경기 종료와 분리: 복구본(로컬+서버 스냅샷)은 유지한다.
     const roleSnapshot = currentUserRole;
     const tokenSnapshot = currentSessionToken || (typeof getStoredAdminToken === 'function' ? getStoredAdminToken() : '');
 

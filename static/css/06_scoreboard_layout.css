@@ -3,6 +3,9 @@
    프로 당구 점수판 전체화면 + 가로 고정 + 화면 비율 전환(전체화면 / 16:9 / 18:9 / 20:9) 레이아웃
    - 제어판 위치 설정(왼쪽 / 가운데 / 오른쪽) 및 2인 / 3인 / 4인 다인전 지원
    - 득점 영역(2/3) vs 득점 취소·파울 영역(1/3) 비율 구성 · 스크롤 완전 제거
+   - 배경색: 부가기능 설정(sb_bg_color)이 extras.js에서 #scoreModal의
+     --sb-bg 변수로 들어온다. 변수가 없으면 각 기본값(오버레이 검정,
+     셸/보드 #0e1319)을 그대로 쓴다.
    ========================================================================= */
 #scoreModal.sb-fullscreen-overlay {
     position: fixed !important;
@@ -19,7 +22,7 @@
     max-height: 100dvh !important;
     align-items: center !important;
     justify-content: center !important;
-    background: #000000 !important;
+    background: var(--sb-bg, #000000) !important;
     overflow: hidden !important;
     box-sizing: border-box !important;
 }
@@ -34,7 +37,7 @@
     padding: 0 !important;
     border: none;
     border-radius: 0 !important;
-    background: #0e1319 !important;
+    background: var(--sb-bg, #0e1319) !important;
     display: flex !important;
     flex-direction: column !important;
     overflow: hidden !important;
@@ -75,7 +78,7 @@
     grid-template-columns: minmax(0, 1fr) clamp(260px, 31%, 430px) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     gap: 0;
-    background: #0e1319;
+    background: var(--sb-bg, #0e1319);
     overflow: hidden;
     box-sizing: border-box;
 }

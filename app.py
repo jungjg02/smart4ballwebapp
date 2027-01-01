@@ -37,6 +37,7 @@ from routes.viewer_routes import viewer_bp
 from routes.extras_routes import extras_bp
 from routes.lets2_routes import lets2_bp
 from routes.lets3_routes import lets3_bp
+from routes.recovery_routes import recovery_bp
 
 # 자동 버전 관리 서비스 임포트
 from services.version_service import (
@@ -424,6 +425,7 @@ app.register_blueprint(viewer_bp)
 app.register_blueprint(extras_bp)
 app.register_blueprint(lets2_bp)
 app.register_blueprint(lets3_bp)
+app.register_blueprint(recovery_bp)
 
 
 # =========================================================================

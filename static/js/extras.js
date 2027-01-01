@@ -2,15 +2,27 @@
 // 부가기능 연동 (2026-12-20): 스코어카드 이미지 공유, 기록 QR 열기,
 // 점수판 배경색·상단 문구 적용. 설정값은 부가기능 허브(/extras)에서 저장한다.
 
+function _scorecardHistoryId() {
+    const data = (typeof currentScorecardData !== 'undefined') ? currentScorecardData : null;
+    return (data && (data.historyId || data.history_id)) || null;
+}
+
 function shareScorecardImage() {
     const canvas = document.getElementById('scorecardCanvas');
     if (!canvas) return;
+    const data = (typeof currentScorecardData !== 'undefined') ? currentScorecardData : null;
+    const historyId = _scorecardHistoryId();
+    const recordUrl = historyId ? (location.origin + '/record/' + historyId) : '';
+    const filename = (typeof scorecardImageFilename === 'function')
+        ? scorecardImageFilename(data) : '당구스코어.png';
     canvas.toBlob(async function (blob) {
         if (!blob) { alert('이미지를 만들지 못했습니다.'); return; }
-        const file = new File([blob], '당구스코어.png', { type: 'image/png' });
+        const file = new File([blob], filename, { type: 'image/png' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
             try {
-                await navigator.share({ files: [file], title: '경기 스코어카드' });
+                const payload = { files: [file], title: '경기 스코어카드' };
+                if (recordUrl) payload.text = '경기 기록: ' + recordUrl;
+                await navigator.share(payload);
                 return;
             } catch (e) {
                 if (e && e.name === 'AbortError') return;
@@ -21,20 +33,13 @@ function shareScorecardImage() {
     }, 'image/png');
 }
 
-async function openRecordQrPage() {
-    const data = (typeof currentScorecardData !== 'undefined') ? currentScorecardData : null;
-    let historyId = data && data.historyId ? data.historyId : null;
-    if (!historyId && data && data.clubName) {
-        try {
-            const r = await fetch('/api/clubs/history/' + encodeURIComponent(data.clubName) + '?t=' + Date.now(), { cache: 'no-store' });
-            const rows = await r.json();
-            if (Array.isArray(rows) && rows.length) historyId = rows[0].id;
-        } catch (e) { /* 아래에서 안내 */ }
-    }
+function openRecordQrPage() {
+    // 기록번호를 모르면 최신 경기로 추정해 열지 않는다(엉뚱한 경기 QR 방지)
+    const historyId = _scorecardHistoryId();
     if (historyId) {
         window.open('/record/' + historyId, '_blank');
     } else {
-        alert('공유할 경기 기록을 찾지 못했습니다. 부가기능(/extras)에서 기록 주소를 확인하세요.');
+        alert('이 경기의 기록번호를 아직 받지 못해 QR 페이지를 열 수 없습니다. 전적 히스토리에서 해당 경기의 카드를 다시 열어 주세요.');
     }
 }
 
@@ -67,10 +72,17 @@ window.refreshServerBanner = refreshServerBanner;
 function applyScoreboardCustomStyle() {
     const modal = document.getElementById('scoreModal');
     if (!modal) return;
-    const bg = localStorage.getItem('sb_bg_color') || '';
+    const bg = (localStorage.getItem('sb_bg_color') || '').trim();
     const container = modal.querySelector('.modal-container') || modal;
-    container.style.background = bg || '';
-    modal.style.background = bg || '';
+    // CSS의 background !important를 이기도록 인라인 배경이 아닌 --sb-bg
+    // 변수로 넘긴다(06_scoreboard_layout.css가 var(--sb-bg, 기본값) 사용).
+    if (/^#[0-9a-fA-F]{6}$/.test(bg)) {
+        modal.style.setProperty('--sb-bg', bg);
+    } else {
+        modal.style.removeProperty('--sb-bg');
+    }
+    container.style.background = '';
+    modal.style.background = '';
 
     refreshServerBanner();
     const bannerText = (sbServerBanner !== null)

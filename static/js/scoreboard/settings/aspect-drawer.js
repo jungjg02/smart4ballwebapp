@@ -210,7 +210,23 @@ function syncSbDrawerControlsWithConfig() {
     setSbDrawerSegActive('score_announce_format', cfg.score_announce_format || 'number_only');
     setSbDrawerSegActive('replace_18_term', String(Boolean(cfg.replace_18_term)));
     setSbDrawerSegActive('warn_last_10', String(cfg.warn_last_10 !== false));
+    if (typeof syncVoiceCategoryControls === 'function') syncVoiceCategoryControls();
+    const bgPicker = document.getElementById('sbBgColorPicker');
+    if (bgPicker) {
+        try { bgPicker.value = localStorage.getItem('sb_bg_color') || '#0e1319'; } catch (e) {}
+    }
 }
+
+function setScoreboardBgColor(color) {
+    try {
+        if (color) localStorage.setItem('sb_bg_color', color);
+        else localStorage.removeItem('sb_bg_color');
+    } catch (e) {}
+    if (typeof applyScoreboardCustomStyle === 'function') applyScoreboardCustomStyle();
+    const bgPicker = document.getElementById('sbBgColorPicker');
+    if (bgPicker && color) bgPicker.value = color;
+}
+window.setScoreboardBgColor = setScoreboardBgColor;
 
 function updateSbDrawerOption(key, rawVal) {
     if (typeof sbState === 'undefined' || !sbState) return;

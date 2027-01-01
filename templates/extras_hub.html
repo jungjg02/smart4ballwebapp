@@ -13,7 +13,7 @@
   .card{background:#181c20;border:1px solid #333;border-radius:10px;padding:16px;margin:12px 0}
   a.btn{display:inline-block;background:#2196F3;color:#fff;text-decoration:none;font-weight:bold;
     padding:10px 16px;border-radius:8px;margin:4px 4px 4px 0}
-  select,input[type=text]{padding:9px;background:#111;color:#fff;border:1px solid #444;border-radius:6px;font-size:1em}
+  select,input[type=text],input[type=date]{padding:9px;background:#111;color:#fff;border:1px solid #444;border-radius:6px;font-size:1em;color-scheme:dark}
   .sw{display:inline-block;width:44px;height:44px;border-radius:8px;border:3px solid transparent;cursor:pointer;margin:4px}
   .sw.on{border-color:#fff}
   .note{color:#aaa;font-size:.88em;line-height:1.5}
@@ -67,7 +67,13 @@
 
 <div class="card">
   <h3 style="margin-top:0">📥 <span data-i18n="export">엑셀 저장</span></h3>
-  <p class="note">선택한 동호회의 경기 기록·선수 통계·회비 장부·출석을 엑셀(xlsx) 또는 CSV로 내려받습니다. 관리자/동호회 운영자 로그인이 필요합니다.</p>
+  <p class="note">선택한 동호회의 경기 기록·이닝별 기록·선수 통계·회비 장부·출석을 엑셀(xlsx) 또는 CSV로 내려받습니다. 관리자/동호회 운영자 로그인이 필요합니다.</p>
+  <div style="margin:8px 0">
+    <label>기간 시작: <input type="date" id="exportFrom"></label>
+    <label style="margin-left:10px">종료: <input type="date" id="exportTo"></label>
+    <button type="button" style="background:#37474f;color:#fff;margin-left:10px" onclick="clearExportPeriod()">기간 초기화 (전체)</button>
+    <span class="note" id="exportPeriodNote">기간을 비우면 전체 기간을 내려받습니다.</span>
+  </div>
   <div id="exportBtns"></div>
   <p class="note" id="exportMsg" style="display:none;color:#f87171"></p>
 </div>
@@ -274,19 +280,44 @@ renderSwatches();
 loadClubs();
 
 // ---- Lets 잔여 기능 (2026-12-21) ----
+function clearExportPeriod(){
+  document.getElementById('exportFrom').value = '';
+  document.getElementById('exportTo').value = '';
+  document.getElementById('exportPeriodNote').textContent = '기간을 비우면 전체 기간을 내려받습니다.';
+  const msg = document.getElementById('exportMsg');
+  msg.style.display = 'none';
+}
 async function downloadExport(kind, format, label){
   const club = document.getElementById('clubSel').value;
   const msg = document.getElementById('exportMsg');
   msg.style.display = 'none';
+  const from = document.getElementById('exportFrom').value;
+  const to = document.getElementById('exportTo').value;
+  if (from && to && from > to){
+    msg.textContent = '시작일이 종료일보다 늦습니다. 기간을 확인해 주세요.';
+    msg.style.display = 'block';
+    return;
+  }
+  document.getElementById('exportPeriodNote').textContent =
+    (from || to) ? ('적용 기간: ' + (from || '처음') + ' ~ ' + (to || '끝'))
+                 : '기간을 비우면 전체 기간을 내려받습니다.';
   try{
+    const q = new URLSearchParams({kind: kind, format: format});
+    if (from) q.set('from', from);
+    if (to) q.set('to', to);
     const r = await fetch('/api/lets3/export/' + encodeURIComponent(club) +
-      '?kind=' + kind + '&format=' + format, {cache:'no-store', headers: authHeaders()});
+      '?' + q.toString(), {cache:'no-store', headers: authHeaders()});
     if (r.status === 401 || r.status === 403){
       msg.textContent = '관리자/운영자 로그인 후 이용해 주세요.';
       msg.style.display = 'block';
       return;
     }
-    if (!r.ok) throw new Error('HTTP ' + r.status);
+    if (!r.ok){
+      const d = await r.json().catch(() => null);
+      msg.textContent = (d && d.message) || '다운로드에 실패했습니다. 잠시 후 다시 시도해 주세요.';
+      msg.style.display = 'block';
+      return;
+    }
     let name = '';
     const cd = r.headers.get('Content-Disposition') || '';
     const m = cd.match(/filename\*=UTF-8''([^;]+)/i) || cd.match(/filename="?([^";]+)"?/i);
@@ -310,7 +341,7 @@ async function downloadExport(kind, format, label){
 }
 function renderExportBtns(){
   const club = document.getElementById('clubSel').value;
-  const kinds = [['all','전체'],['matches','경기 기록'],['stats','선수 통계'],['ledger','회비 장부'],['attendance','출석']];
+  const kinds = [['all','전체'],['matches','경기 기록'],['innings','이닝별 기록'],['stats','선수 통계'],['ledger','회비 장부'],['attendance','출석']];
   document.getElementById('exportBtns').innerHTML = kinds.map(([k,label]) =>
     `<button class="btn" onclick="downloadExport('${k}','xlsx','${label}')">⬇ ${label} xlsx</button>` +
     `<button class="btn" style="background:#334155" onclick="downloadExport('${k}','csv','${label}')">${label} CSV</button>`

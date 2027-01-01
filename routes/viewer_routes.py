@@ -154,19 +154,19 @@ def get_live_match(match_id):
             game_rule = (d.get('game_rule') or '2p_4ball_1cushion').strip()
             rule_label, is_unlimited = _resolve_game_rule_info(conn, game_rule)
 
+            # 선수 슬롯 p1~p6 (구 DB에 p5/p6 컬럼이 없으면 d.get이 None → 빈 슬롯)
+            names, targets, scores = {}, {}, {}
+            for i in range(1, 7):
+                names[i] = (d.get(f'p{i}_name') or '').strip()
+                targets[i] = int(d.get(f'p{i}_target') or 0)
+                scores[i] = int(d.get(f'p{i}_score') or 0)
             p1_name = d.get('p1_name', '선수 1')
             p2_name = d.get('p2_name', '선수 2')
-            p3_name = (d.get('p3_name') or '').strip()
-            p4_name = (d.get('p4_name') or '').strip()
-
-            p1_target = int(d.get('p1_target') or 0)
-            p1_score = int(d.get('p1_score') or 0)
-            p2_target = int(d.get('p2_target') or 0)
-            p2_score = int(d.get('p2_score') or 0)
-            p3_target = int(d.get('p3_target') or 0)
-            p3_score = int(d.get('p3_score') or 0)
-            p4_target = int(d.get('p4_target') or 0)
-            p4_score = int(d.get('p4_score') or 0)
+            p3_name, p4_name = names[3], names[4]
+            p1_target, p1_score = targets[1], scores[1]
+            p2_target, p2_score = targets[2], scores[2]
+            p3_target, p3_score = targets[3], scores[3]
+            p4_target, p4_score = targets[4], scores[4]
 
             if p1_target >= 999999:
                 is_unlimited = True
@@ -201,15 +201,14 @@ def get_live_match(match_id):
                 }
                 players_list = [p1_obj, p2_obj]
             else:
-                # 2인·3인·4인 개인전: 등록된 모든 참가자 개별 목록 구성
+                # 2~6인 개인전: 등록된 모든 참가자 개별 목록 구성
                 raw_players = [
                     (1, p1_name, p1_target, p1_score),
                     (2, p2_name, p2_target, p2_score),
                 ]
-                if p3_name:
-                    raw_players.append((3, p3_name, p3_target, p3_score))
-                if p4_name:
-                    raw_players.append((4, p4_name, p4_target, p4_score))
+                for i in range(3, 7):
+                    if names[i]:
+                        raw_players.append((i, names[i], targets[i], scores[i]))
 
                 players_list = [
                     {

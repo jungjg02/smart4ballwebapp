@@ -142,7 +142,7 @@ window.onload = function() {
 
             document.getElementById('systemLoginOverlay').style.display = 'none';
             document.getElementById('mainAppContainer').style.display = 'block';
-            if (data.must_change_password || data.must_change) {
+            if (authData.must_change_password || authData.must_change) {
                 alert('초기/기본 비밀번호를 사용 중입니다. 보안을 위해 설정에서 비밀번호를 8자 이상으로 변경해 주세요.');
             }
 
@@ -154,6 +154,86 @@ window.onload = function() {
         }
     }
 };
+
+
+// 기기 인계: 새 기기는 승인/무응답 자동 인계까지 claim을 폴링한다.
+let __handoverPollTimer = null;
+function pollHandoverClaim(handover, userId, message) {
+    alert((message || '기기 인계 승인을 기다리는 중입니다.')
+        + '\n\n승인되면 자동으로 로그인됩니다. 취소하려면 페이지를 새로고침하세요.');
+    const startedAt = Date.now();
+    const tick = () => {
+        fetch('/api/recovery/handover/claim', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                request_id: handover.request_id,
+                claim_token: handover.claim_token
+            })
+        }).then(res => res.json().then(data => ({ status: res.status, data })))
+        .then(({ status, data }) => {
+            if (data.status === 'ok') {
+                if (__handoverPollTimer) clearTimeout(__handoverPollTimer);
+                const idInput = document.getElementById('loginUserId');
+                const pwInput = document.getElementById('loginUserPassword');
+                if (idInput) idInput.value = userId;
+                // 비밀번호는 이미 검증됐으므로 claim 결과로 바로 로그인 처리한다.
+                applyTableHandoverLogin(data, userId);
+                return;
+            }
+            if (status === 202 || data.status === 'pending') {
+                if (Date.now() - startedAt > 10 * 60 * 1000) {
+                    alert('인계 요청이 만료되었습니다. 다시 로그인해 주세요.');
+                    return;
+                }
+                __handoverPollTimer = setTimeout(tick, 3000);
+                return;
+            }
+            alert(data.message || '기기 인계가 승인되지 않았습니다.');
+        }).catch(() => { __handoverPollTimer = setTimeout(tick, 3000); });
+    };
+    tick();
+}
+
+function applyTableHandoverLogin(data, userId) {
+    currentUserRole = data.role;
+    currentLoggedInUserId = userId;
+    currentSessionToken = data.session_token || null;
+    assignedClubName = data.club_name || null;
+    assignedTableNo = data.table_no || null;
+    assignedGameRule = data.game_rule || '2p_4ball_1cushion';
+    assignedCushionConfig = data.cushion_config || null;
+    if (typeof setStoredAdminToken === 'function') setStoredAdminToken('');
+    if (typeof setStoredTableAuth === 'function') {
+        setStoredTableAuth(userId, currentSessionToken);
+    }
+    sessionStorage.setItem('billiards_auth', JSON.stringify({
+        role: currentUserRole,
+        user_id: userId,
+        session_token: currentSessionToken,
+        club_name: assignedClubName,
+        table_no: assignedTableNo,
+        game_rule: assignedGameRule,
+        cushion_config: assignedCushionConfig,
+        is_tv_monitor: false
+    }));
+    document.getElementById('systemLoginOverlay').style.display = 'none';
+    document.getElementById('mainAppContainer').style.display = 'block';
+    initAppByRole();
+}
+
+// 기존 기기: 인계 요청이 오면 한 번만 승인/거절을 묻는다.
+let __handoverPromptedRequestId = null;
+function promptHandoverDecision(pending) {
+    if (!pending || __handoverPromptedRequestId === pending.request_id) return;
+    __handoverPromptedRequestId = pending.request_id;
+    const approve = confirm('다른 기기에서 이 당구대로 접속을 인계받으려 합니다.\n\n승인하면 이 기기는 로그아웃되고, 진행 중인 경기는 새 기기에서 이어집니다.\n승인하시겠습니까?');
+    fetch('/api/recovery/handover/device-decide', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ approve: !!approve })
+    }).catch(() => {});
+}
 
 function submitSystemLogin() {
     const userId = document.getElementById('loginUserId').value.trim();
@@ -169,6 +249,10 @@ function submitSystemLogin() {
     })
     .then(res => res.json())
     .then(data => {
+        if (data.status === 'handover_pending' && data.handover) {
+            pollHandoverClaim(data.handover, userId, data.message);
+            return;
+        }
         if (data.status === 'ok') {
             // 체크박스 상태에 따른 ID 보관 또는 삭제 (비밀번호는 평문 저장 금지)
             if (rememberChk && rememberChk.checked) {
@@ -256,15 +340,21 @@ function startSessionHeartbeat() {
                 clearInterval(sessionCheckInterval);
                 sessionCheckInterval = null;
 
-                localStorage.removeItem('active_match_session');
+                // 강제 로그아웃/인계 시에도 경기 복구본은 서버 스냅샷과 함께
+                // 유지한다 (경기 종료와 로그아웃 분리).
                 sessionStorage.removeItem('billiards_auth');
                 if (typeof setStoredAdminToken === 'function') setStoredAdminToken('');
                 if (typeof setStoredTableAuth === 'function') setStoredTableAuth('', '');
 
                 alert(data.message || '세션이 만료되었거나 관리자에 의해 접속이 종료되었습니다.');
                 location.reload();
-            } else if (data.live_sync && typeof applyRemoteAdjustSync === 'function') {
-                applyRemoteAdjustSync(data.live_sync);
+            } else {
+                if (data.live_sync && typeof applyRemoteAdjustSync === 'function') {
+                    applyRemoteAdjustSync(data.live_sync);
+                }
+                if (data.handover_pending) {
+                    promptHandoverDecision(data.handover_pending);
+                }
             }
         })
         .catch(err => {

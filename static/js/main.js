@@ -102,6 +102,44 @@ function switchTab(tabId) {
 // 2. 키보드 단축키 (심판 키패드 및 컨트롤러 연동)
 // =========================================================================
 
+
+const KEYBOARD_SHORTCUTS = [
+    ['↑ 또는 +', '득점 (+1점)'],
+    ['↓ 또는 -', '파울 (-1점)'],
+    ['→ 또는 스페이스', '다음 턴'],
+    ['←', '이전 이닝 취소'],
+    ['Z', '점수 취소 (Undo)'],
+    ['P', '일시정지 / 계속'],
+    ['? 또는 H', '단축키 도움말'],
+    ['Esc', '닫기 / 도움말 닫기']
+];
+
+function toggleKeyboardHelp(forceOpen) {
+    let overlay = document.getElementById('keyboardHelpOverlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'keyboardHelpOverlay';
+        overlay.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(0,0,0,0.72);z-index:4900;align-items:center;justify-content:center;';
+        overlay.innerHTML = '<div style="background:#141a22;color:#fff;border:1px solid #334155;border-radius:14px;padding:22px 26px;max-width:min(92vw,460px);box-shadow:0 18px 50px rgba(0,0,0,.55);">'
+            + '<h3 style="margin:0 0 14px;">⌨️ 키보드 단축키</h3>'
+            + '<table style="border-collapse:collapse;width:100%;font-size:1.02em;">'
+            + KEYBOARD_SHORTCUTS.map(([k, d]) =>
+                `<tr><td style="padding:6px 14px 6px 0;font-weight:900;color:#00e676;white-space:nowrap;">${k}</td><td style="padding:6px 0;">${d}</td></tr>`).join('')
+            + '</table>'
+            + '<button type="button" onclick="toggleKeyboardHelp(false)" style="margin-top:16px;width:100%;padding:11px;border:none;border-radius:8px;background:#00e676;color:#000;font-weight:900;cursor:pointer;">닫기 (Esc)</button>'
+            + '</div>';
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) toggleKeyboardHelp(false);
+        });
+        document.body.appendChild(overlay);
+    }
+    const open = forceOpen !== undefined ? !!forceOpen : overlay.style.display !== 'flex';
+    overlay.style.display = open ? 'flex' : 'none';
+    return open;
+}
+window.toggleKeyboardHelp = toggleKeyboardHelp;
+window.KEYBOARD_SHORTCUTS = KEYBOARD_SHORTCUTS;
+
 function setupKeyboardShortcuts() {
     window.addEventListener('keydown', (e) => {
         // 모달창 또는 폼 입력 중일 때는 기본 키보드 입력 유지
@@ -109,20 +147,50 @@ function setupKeyboardShortcuts() {
         const isInputField = activeElem && (
             activeElem.tagName === 'INPUT' ||
             activeElem.tagName === 'TEXTAREA' ||
-            activeElem.tagName === 'SELECT'
+            activeElem.tagName === 'SELECT' ||
+            activeElem.isContentEditable
         );
 
-        if (isInputField) return;
+        if (isInputField || e.isComposing) return;
+        // Ctrl+Z(점수 취소)만 허용하고 나머지 수정자 조합은 브라우저 기본 동작 유지
+        if ((e.ctrlKey || e.metaKey) && !(e.key === 'z' || e.key === 'Z')) return;
+        if (e.altKey) return;
 
         const scoreModal = document.getElementById('scoreModal');
         const isScoreModalOpen = scoreModal && scoreModal.style.display === 'flex';
 
         if (isScoreModalOpen) {
+            const helpOpen = document.getElementById('keyboardHelpOverlay')?.style.display === 'flex';
+            const drawerOpen = document.getElementById('sbDrawerOverlay')?.style.display === 'flex'
+                || document.getElementById('sbCloseConfirmOverlay')?.style.display === 'flex';
+            if ((helpOpen || drawerOpen) && !['Escape', '?', 'h', 'H'].includes(e.key)) return;
             // 점수판 열림 상태 단축키
             switch (e.key) {
+                case '?':
+                case 'h':
+                case 'H': // ?/H: 단축키 도움말
+                    e.preventDefault();
+                    toggleKeyboardHelp();
+                    break;
+                case 'ArrowUp': // ↑: 득점 (+1점)
+                    e.preventDefault();
+                    addScore(1);
+                    break;
+                case 'ArrowDown': // ↓: 파울 (-1점)
+                    e.preventDefault();
+                    addScore(-1);
+                    break;
+                case 'ArrowRight': // →: 다음 턴
+                    e.preventDefault();
+                    if (!e.repeat) nextTurn();
+                    break;
+                case 'ArrowLeft': // ←: 이전 이닝 취소
+                    e.preventDefault();
+                    if (!e.repeat && typeof cancelInning === 'function') cancelInning();
+                    break;
                 case ' ': // 스페이스바: 다음 턴/이닝 전환
                     e.preventDefault();
-                    nextTurn();
+                    if (!e.repeat) nextTurn();
                     break;
                 case '+':
                 case '=': // + 키: 득점 (+1점)
@@ -144,9 +212,11 @@ function setupKeyboardShortcuts() {
                     e.preventDefault();
                     togglePauseGame();
                     break;
-                case 'Escape': // ESC: 전체화면 유지형 닫기 확인 팝업 연동
+                case 'Escape': // ESC: 도움말/전체화면 유지형 닫기 확인 팝업 연동
                     e.preventDefault();
-                    if (document.getElementById('sbCloseConfirmOverlay')?.style.display === 'flex') {
+                    if (document.getElementById('keyboardHelpOverlay')?.style.display === 'flex') {
+                        toggleKeyboardHelp(false);
+                    } else if (document.getElementById('sbCloseConfirmOverlay')?.style.display === 'flex') {
                         if (typeof cancelCloseScoreboardConfirm === 'function') cancelCloseScoreboardConfirm();
                     } else if (document.getElementById('sbDrawerOverlay')?.style.display === 'flex') {
                         if (typeof closeSbDrawers === 'function') closeSbDrawers();

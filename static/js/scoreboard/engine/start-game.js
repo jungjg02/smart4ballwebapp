@@ -64,7 +64,10 @@ function startAssignedTournamentMatch(clubName, tableNo, matchInfo) {
         const existingLive = activeLive.find(t => Number(t.table_no) === Number(tableNo));
 
         if (existingLive) {
-            const prevDesc = `${existingLive.p1_name || '선수1'} vs ${existingLive.p2_name || '선수2'} (${existingLive.inning || 1}이닝)`;
+            const prevNames = [existingLive.p1_name, existingLive.p2_name, existingLive.p3_name, existingLive.p4_name, existingLive.p5_name, existingLive.p6_name].filter(n => (n || '').trim());
+            const prevDesc = prevNames.length > 2
+                ? `${prevNames[0]} 외 ${prevNames.length - 1}명 (${existingLive.inning || 1}이닝)`
+                : `${existingLive.p1_name || '선수1'} vs ${existingLive.p2_name || '선수2'} (${existingLive.inning || 1}이닝)`;
             if (!confirm(`⚠️ [${clubName}] ${tableNo}번 테이블에 이전 진행 기록(${prevDesc})이 남아 있습니다.\n\n이전 기록을 종료하고 배정된 대회 경기를 바로 시작하시겠습니까?`)) {
                 exitFullscreen();
                 if (typeof refreshClubTableStatus === 'function') refreshClubTableStatus(clubName);
@@ -81,7 +84,7 @@ function startAssignedTournamentMatch(clubName, tableNo, matchInfo) {
         for (let pStr of selectedPlayers) {
             let pInfo = parseNameHandicap(pStr);
             const busyOnOtherTable = otherActiveTables.some(t =>
-                [t.p1_name, t.p2_name, t.p3_name, t.p4_name].some(n => (n || '').trim() === pInfo.name)
+                [t.p1_name, t.p2_name, t.p3_name, t.p4_name, t.p5_name, t.p6_name].some(n => (n || '').trim() === pInfo.name)
             );
             if (busyOnOtherTable) {
                 exitFullscreen();
@@ -205,7 +208,10 @@ function startClubManualGame(clubName, tableNo, ruleOverride, reqCount, timerOve
         const existingLive = activeLive.find(t => Number(t.table_no) === Number(tableNo));
 
         if (existingLive) {
-            const prevDesc = `${existingLive.p1_name || '선수1'} vs ${existingLive.p2_name || '선수2'} (${existingLive.inning || 1}이닝)`;
+            const prevNames = [existingLive.p1_name, existingLive.p2_name, existingLive.p3_name, existingLive.p4_name, existingLive.p5_name, existingLive.p6_name].filter(n => (n || '').trim());
+            const prevDesc = prevNames.length > 2
+                ? `${prevNames[0]} 외 ${prevNames.length - 1}명 (${existingLive.inning || 1}이닝)`
+                : `${existingLive.p1_name || '선수1'} vs ${existingLive.p2_name || '선수2'} (${existingLive.inning || 1}이닝)`;
             if (!confirm(`⚠️ [${clubName}] ${tableNo}번 테이블에 이전 진행 기록(${prevDesc})이 남아 있습니다.\n\n이전 기록을 종료하고 새 경기를 바로 시작하시겠습니까?`)) {
                 exitFullscreen();
                 if (typeof refreshClubTableStatus === 'function') refreshClubTableStatus(clubName);
@@ -232,7 +238,7 @@ function startClubManualGame(clubName, tableNo, ruleOverride, reqCount, timerOve
             let pInfo = parseNameHandicap(slot.value);
             if (pInfo.isGuest) continue;
             const busyOnOtherTable = otherActiveTables.some(t =>
-                [t.p1_name, t.p2_name, t.p3_name, t.p4_name].some(n => (n || '').trim() === pInfo.name)
+                [t.p1_name, t.p2_name, t.p3_name, t.p4_name, t.p5_name, t.p6_name].some(n => (n || '').trim() === pInfo.name)
             );
             if (busyOnOtherTable) {
                 exitFullscreen();
@@ -273,7 +279,7 @@ function startClubManualGame(clubName, tableNo, ruleOverride, reqCount, timerOve
             const usedNames = new Set(explicitNames);
             const busyNamesSet = new Set();
             otherActiveTables.forEach(t => {
-                [t.p1_name, t.p2_name, t.p3_name, t.p4_name].forEach(n => {
+                [t.p1_name, t.p2_name, t.p3_name, t.p4_name, t.p5_name, t.p6_name].forEach(n => {
                     if (n && String(n).trim()) busyNamesSet.add(String(n).trim());
                 });
             });

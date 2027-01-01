@@ -234,8 +234,34 @@ function loadTableUsers() {
                 ? safeUsers.filter(u => u && u.club_name === assignedClubName)
                 : safeUsers;
             renderTableUsers(cachedTableUsers);
+            renderPendingHandovers();
         })
         .catch(err => console.error('당구대 계정 로드 실패:', err));
+}
+
+function renderPendingHandovers() {
+    fetch('/api/recovery/handover/pending', { cache: 'no-store' })
+        .then(res => res.json())
+        .then(data => {
+            const list = (data && data.pending) || [];
+            let box = document.getElementById('handoverPendingBox');
+            if (!list.length) { if (box) box.remove(); return; }
+            const container = document.getElementById('tableUsersList');
+            if (!container) return;
+            if (!box) {
+                box = document.createElement('div');
+                box.id = 'handoverPendingBox';
+                box.style.cssText = 'grid-column:1/-1;background:#3b2f0b;border:1px solid #f59e0b;border-radius:8px;padding:10px;margin-bottom:8px;';
+                container.insertBefore(box, container.firstChild);
+            }
+            box.innerHTML = '<strong style="color:#fbbf24;">📱 기기 인계 승인 대기</strong>' + list.map(r =>
+                `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;color:#fff;font-size:0.9em;">
+                   <span>${r.club_name} #${r.table_no}번 (${r.user_id})</span>
+                   <span><button onclick="decideTableHandover(${r.id}, true)" style="background:#00e676;color:#000;font-weight:bold;padding:4px 10px;border-radius:6px;">승인</button>
+                   <button onclick="decideTableHandover(${r.id}, false)" style="background:#ff5252;color:#fff;font-weight:bold;padding:4px 10px;border-radius:6px;">거절</button></span>
+                 </div>`).join('');
+        })
+        .catch(() => {});
 }
 
 function renderTableUsers(users) {
@@ -293,7 +319,7 @@ function renderTableUsers(users) {
                     <span>룰: <strong style="${customRule ? 'color:#00e676;' : ''}">${ruleName}</strong> (3C:${c3} / 빈C:${free})</span>
                 </div>
                 <div style="display:flex; justify-content:flex-end; gap:4px; margin-top:2px;">
-                    ${isOnline || isPlaying ? `<button onclick="forceTerminateTableUser(${u.id})" style="background:#ff9800; color:#000; font-size:0.75em; padding:2px 6px; font-weight:bold;">강제종료</button>` : ''}
+                    ${isOnline || isPlaying ? `<button onclick="forceLogoutTableUser(${u.id})" title="접속만 끊고 경기는 서버에 보관" style="background:#38bdf8; color:#000; font-size:0.75em; padding:2px 6px; font-weight:bold;">강제 로그아웃</button><button onclick="forceTerminateTableUser(${u.id})" title="경기까지 종료" style="background:#ff9800; color:#000; font-size:0.75em; padding:2px 6px; font-weight:bold;">경기 강제종료</button>` : ''}
                     <button onclick="editTableUser(${u.id})" style="background:#2196F3; color:#fff; font-size:0.75em; padding:2px 6px;">수정</button>
                     <button onclick="deleteTableUser(${u.id})" class="btn-del" style="font-size:0.85em;">✕</button>
                 </div>

@@ -116,25 +116,121 @@ function changeSbInningLimit(val) {
     }
 }
 
+// 비상복구 서버 스냅샷: 액션마다 전체 상태를 서버에도 저장한다.
+// 전송 중 새 액션이 오면 최신본만 이어서 보내고, 실패하면 다음 액션/복귀 때 재전송된다.
+let __snapshotRev = 0;
+let __snapshotInFlight = false;
+let __snapshotPending = null;
+let __snapshotClearedSessionId = '';
+
+function __snapshotClubTable() {
+    const club = (typeof activeClubContext !== 'undefined' && activeClubContext)
+        || (typeof assignedClubName !== 'undefined' && assignedClubName) || '';
+    const table = (typeof activeTableNoContext !== 'undefined' && activeTableNoContext)
+        || (typeof assignedTableNo !== 'undefined' && assignedTableNo) || null;
+    return { club, table };
+}
+
+function __flushServerSnapshot() {
+    if (__snapshotInFlight || !__snapshotPending) return;
+    const job = __snapshotPending;
+    __snapshotPending = null;
+    __snapshotInFlight = true;
+    fetch('/api/recovery/snapshot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(job),
+        keepalive: true
+    }).catch(() => {
+        // 오프라인 등 실패 시 최신본을 보관해 다음 액션 때 다시 보낸다.
+        if (!__snapshotPending) __snapshotPending = job;
+    }).finally(() => {
+        __snapshotInFlight = false;
+        if (__snapshotPending) __flushServerSnapshot();
+    });
+}
+
+function __clearServerSnapshot(club, table, sessionId) {
+    if (!club || !table || __snapshotClearedSessionId === sessionId) return;
+    __snapshotClearedSessionId = sessionId;
+    fetch('/api/recovery/snapshot/clear', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ club_name: club, table_no: table }),
+        keepalive: true
+    }).catch(() => {});
+}
+
 function saveSession() {
     if (window.isSimulationMode) return;
-    localStorage.setItem('active_match_session', JSON.stringify({
+    if (sbState && !sbState.matchSessionId && sbState.isMatchStarted) {
+        sbState.matchSessionId = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    }
+    __snapshotRev += 1;
+    const payload = {
         rIdx: currentRIdx,
         mIdx: currentMIdx,
         activeClubContext: activeClubContext,
         activeTableNoContext: activeTableNoContext,
         sbState: sbState,
         proMatchElapsedSeconds: proMatchElapsedSeconds,
-        shotClockLimit: (typeof shotClockLimit !== 'undefined') ? shotClockLimit : 25
-    }));
+        shotClockLimit: (typeof shotClockLimit !== 'undefined') ? shotClockLimit : 25,
+        snapshotRev: __snapshotRev,
+        matchSessionId: (sbState && sbState.matchSessionId) || ''
+    };
+    localStorage.setItem('active_match_session', JSON.stringify(payload));
+
+    const { club, table } = __snapshotClubTable();
+    if (!club || !table || !sbState || !Array.isArray(sbState.players) || sbState.players.length < 2) return;
+    if (sbState.matchFinished) {
+        __clearServerSnapshot(club, table, payload.matchSessionId || 'finished');
+        return;
+    }
+    __snapshotPending = {
+        club_name: club,
+        table_no: table,
+        match_session_id: payload.matchSessionId,
+        rev: __snapshotRev,
+        payload: payload
+    };
+    __flushServerSnapshot();
 }
 
 function checkSavedSession() {
     let saved = localStorage.getItem('active_match_session');
+    const { club, table } = __snapshotClubTable();
+    if (club && table && typeof fetch === 'function') {
+        // 새 기기(로컬본 없음)거나 서버본이 더 최신이면 서버 스냅샷으로 복원한다.
+        fetch('/api/recovery/snapshot?club_name=' + encodeURIComponent(club)
+            + '&table_no=' + encodeURIComponent(table), { cache: 'no-store' })
+            .then(r => r.json())
+            .then(data => {
+                let localParsed = null;
+                try { localParsed = saved ? JSON.parse(saved) : null; } catch (e) {}
+                const serverPayload = data && data.snapshot ? data.snapshot : null;
+                const localRev = (localParsed && localParsed.snapshotRev) || 0;
+                const serverRev = (data && data.rev) || (serverPayload && serverPayload.snapshotRev) || 0;
+                if (serverPayload && (!localParsed || serverRev > localRev)) {
+                    __snapshotRev = Math.max(__snapshotRev, serverRev);
+                    localStorage.setItem('active_match_session', JSON.stringify(serverPayload));
+                    checkSavedSessionLocal(JSON.stringify(serverPayload));
+                } else if (saved) {
+                    checkSavedSessionLocal(saved);
+                }
+            })
+            .catch(() => { if (saved) checkSavedSessionLocal(saved); });
+        return;
+    }
     if (!saved) return;
+    checkSavedSessionLocal(saved);
+}
 
+function checkSavedSessionLocal(saved) {
     try {
         let parsed = JSON.parse(saved);
+        if (parsed && parsed.snapshotRev) {
+            __snapshotRev = Math.max(__snapshotRev, parsed.snapshotRev);
+        }
         const isTourneySession = Boolean(
             parsed?.sbState?.isTournamentTableMatch || parsed?.sbState?.matchType === 'tournament'
         );

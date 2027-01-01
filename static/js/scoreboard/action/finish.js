@@ -67,8 +67,8 @@ async function saveAndFinish(autoLogoutImmediately = false, isInningLimitReached
     let playersArr = [];
     if (result.gameRule === 'team_2v2_special') {
         playersArr = [
-            { name: result.p1Name, target: result.p1Target, score: result.score1, avg: result.p1Avg, hr: result.p1Hr, cushionStart: result.p1CushionStart, isWinner: result.matchWinner === result.p1Name },
-            { name: result.p2Name, target: result.p2Target, score: result.score2, avg: result.p2Avg, hr: result.p2Hr, cushionStart: result.p2CushionStart, isWinner: result.matchWinner === result.p2Name }
+            { name: result.p1Name, target: result.p1Target, score: result.score1, avg: result.p1Avg, hr: result.p1Hr, cushionStart: result.p1CushionStart, inningsBreakdown: result.p1InningsArr || [], isWinner: result.matchWinner === result.p1Name },
+            { name: result.p2Name, target: result.p2Target, score: result.score2, avg: result.p2Avg, hr: result.p2Hr, cushionStart: result.p2CushionStart, inningsBreakdown: result.p2InningsArr || [], isWinner: result.matchWinner === result.p2Name }
         ];
     } else if (result.participants && result.participants.length >= 3) {
         playersArr = result.participants.map(p => ({
@@ -79,12 +79,13 @@ async function saveAndFinish(autoLogoutImmediately = false, isInningLimitReached
             avg: (p.score / Math.max(1, p.inningsCount || result.innings)).toFixed(3),
             hr: p.highRun || 0,
             cushionStart: p.cushionStartInning || 0,
+            inningsBreakdown: Array.isArray(p.inningsBreakdown) ? p.inningsBreakdown : [],
             isWinner: result.matchWinner === p.name
         }));
     } else {
         playersArr = [
-            { name: result.p1Name, target: result.p1Target, score: result.score1, avg: result.p1Avg, hr: result.p1Hr, cushionStart: result.p1CushionStart, isWinner: result.matchWinner === result.p1Name },
-            { name: result.p2Name, target: result.p2Target, score: result.score2, avg: result.p2Avg, hr: result.p2Hr, cushionStart: result.p2CushionStart, isWinner: result.matchWinner === result.p2Name }
+            { name: result.p1Name, target: result.p1Target, score: result.score1, avg: result.p1Avg, hr: result.p1Hr, cushionStart: result.p1CushionStart, inningsBreakdown: result.p1InningsArr || [], isWinner: result.matchWinner === result.p1Name },
+            { name: result.p2Name, target: result.p2Target, score: result.score2, avg: result.p2Avg, hr: result.p2Hr, cushionStart: result.p2CushionStart, inningsBreakdown: result.p2InningsArr || [], isWinner: result.matchWinner === result.p2Name }
         ];
     }
 

@@ -1,4 +1,4 @@
-<!-- 완료된 경기 기록 수정 모달 (2인전 및 3·4인 개인전 지원) -->
+<!-- 완료된 경기 기록 수정 모달 (2인전 및 3~6인 개인전 지원) -->
 <div id="editHistoryModalOverlay" class="overlay" style="display: none; z-index: 3450;">
     <div class="modal-container" style="max-width: 480px; background: #181c20; border: 2px solid #f59e0b; padding: 20px;">
         <div class="sb-header" style="justify-content: space-between; margin-bottom: 12px; border-bottom: 1px solid #333; padding-bottom: 8px;">
@@ -35,6 +35,16 @@
                 <div id="editHistoryP4Row" style="display: none; flex: 1;">
                     <label id="editHistoryP4Label" style="font-size: 0.85em; color: #cbd5e1; font-weight: bold; display: block; margin-bottom: 4px;">4️⃣ 4위 득점:</label>
                     <input type="number" id="editHistoryScore4" min="-20" max="500" style="width: 100%; box-sizing: border-box; text-align: center; font-weight: bold;">
+                </div>
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <div id="editHistoryP5Row" style="display: none; flex: 1;">
+                    <label id="editHistoryP5Label" style="font-size: 0.85em; color: #69f0ae; font-weight: bold; display: block; margin-bottom: 4px;">5️⃣ 5위 득점:</label>
+                    <input type="number" id="editHistoryScore5" min="-20" max="500" style="width: 100%; box-sizing: border-box; text-align: center; font-weight: bold;">
+                </div>
+                <div id="editHistoryP6Row" style="display: none; flex: 1;">
+                    <label id="editHistoryP6Label" style="font-size: 0.85em; color: #ce93d8; font-weight: bold; display: block; margin-bottom: 4px;">6️⃣ 6위 득점:</label>
+                    <input type="number" id="editHistoryScore6" min="-20" max="500" style="width: 100%; box-sizing: border-box; text-align: center; font-weight: bold;">
                 </div>
             </div>
             <div style="display: flex; gap: 10px;">

@@ -16,7 +16,7 @@
   table{margin:10px auto;border-collapse:collapse;font-size:.92em}
   td,th{border:1px solid #2a2f36;padding:5px 9px}
   .note{color:#aaa;font-size:.9em;line-height:1.5;word-break:break-all}
-  img.qr{background:#fff;padding:8px;border-radius:8px}
+  canvas.qr{background:#fff;padding:8px;border-radius:8px}
 </style>
 </head>
 <body>
@@ -30,15 +30,19 @@
 <p class="note"><a id="exportLink" href="#" style="color:#00e676">기록 JSON 내보내기</a>
 · 다른 동호회에서는 선수·경기 설정(/lets2) 수신함에서 이 링크나 JSON으로 가져올 수 있습니다.</p></div>
 <div class="card">
-  <img class="qr" id="qrImg" width="180" height="180" alt="QR 코드">
+  <canvas class="qr" id="qrImg" width="180" height="180" role="img" aria-label="QR 코드"></canvas>
   <p class="note">이 QR을 스캔하면 이 기록 페이지를 볼 수 있습니다.<br><span id="pageUrl"></span></p>
 </div>
+<script src="{{ url_for('static', filename='js/qr_local.js') }}?v={{ app_version }}"></script>
 <script>
 const ID = {{ history_id }};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 document.getElementById('pageUrl').textContent = location.href;
-document.getElementById('qrImg').src =
-  'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(location.href);
+try {
+  window.renderLocalQr(document.getElementById('qrImg'), location.href, 180);
+} catch (e) {
+  console.error('QR 생성 실패:', e);
+}
 function inningTable(a, b, na, nb){
   const n = Math.max(a.length, b.length);
   if (!n) return '';

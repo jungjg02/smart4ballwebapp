@@ -27,6 +27,22 @@ except ImportError:
     )
 
 
+# 라이브 선수 슬롯은 최대 6인(p1~p6). 스키마가 p5/p6 컬럼을 추가하지만,
+# 구 DB(컬럼 없음)에서도 깨지지 않도록 실제 컬럼 존재 여부를 확인해 슬롯을 정한다.
+_LIVE_MAX_PLAYERS = 6
+
+
+def _live_player_slots(conn):
+    """club_live_tables에 실제로 존재하는 선수 슬롯 번호 목록(1..6, 구 DB는 1..4)."""
+    try:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(club_live_tables)").fetchall()}
+    except Exception:
+        cols = set()
+    if cols and not {'p5_name', 'p6_name'}.issubset(cols):
+        return [i for i in range(1, _LIVE_MAX_PLAYERS + 1) if f'p{i}_name' in cols] or [1, 2, 3, 4]
+    return list(range(1, _LIVE_MAX_PLAYERS + 1))
+
+
 @match_bp.route('/api/live_tables/update', methods=['POST'])
 @match_bp.route('/api/clubs/live/update', methods=['POST'])
 @table_or_club_or_admin_required
@@ -53,89 +69,56 @@ def update_live_table():
         ).fetchone()
         game_rule = (tu_row['game_rule'] if tu_row and tu_row['game_rule'] else '2p_4ball_1cushion')
 
-    p_names = [str(req.get(f'p{i}_name') or '').strip() for i in (1, 2, 3, 4)]
-    p_ids = [
-        resolve_player_id(conn, p_names[i - 1], club_name=club_name, explicit_id=req.get(f'p{i}_id'))
-        if p_names[i - 1] else None
-        for i in (1, 2, 3, 4)
-    ]
+    slots = _live_player_slots(conn)
+    p_names = {i: str(req.get(f'p{i}_name') or '').strip() for i in slots}
+    p_ids = {
+        i: (resolve_player_id(conn, p_names[i], club_name=club_name, explicit_id=req.get(f'p{i}_id'))
+            if p_names[i] else None)
+        for i in slots
+    }
 
-    conn.execute('''
-        INSERT INTO club_live_tables (
-            club_name, table_no, game_rule,
-            p1_id, p2_id, p3_id, p4_id,
-            p1_name, p2_name, p3_name, p4_name,
-            p1_target, p2_target, p3_target, p4_target,
-            p1_score, p2_score, p3_score, p4_score,
-            inning, turn, p1_avg, p2_avg, p3_avg, p4_avg,
-            p1_hr, p2_hr, p3_hr, p4_hr, status,
-            cushion_c3, cushion_free,
-            p1_finishing, p2_finishing, p3_finishing, p4_finishing,
-            p1_cushions_made, p2_cushions_made, p3_cushions_made, p4_cushions_made,
-            p1_cushion_start_inning, p2_cushion_start_inning, p3_cushion_start_inning, p4_cushion_start_inning
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(club_name, table_no) DO UPDATE SET
-            game_rule = excluded.game_rule,
-            p1_id = excluded.p1_id,
-            p2_id = excluded.p2_id,
-            p3_id = excluded.p3_id,
-            p4_id = excluded.p4_id,
-            p1_name = excluded.p1_name,
-            p2_name = excluded.p2_name,
-            p3_name = excluded.p3_name,
-            p4_name = excluded.p4_name,
-            p1_target = excluded.p1_target,
-            p2_target = excluded.p2_target,
-            p3_target = excluded.p3_target,
-            p4_target = excluded.p4_target,
-            p1_score = excluded.p1_score,
-            p2_score = excluded.p2_score,
-            p3_score = excluded.p3_score,
-            p4_score = excluded.p4_score,
-            inning = excluded.inning,
-            turn = excluded.turn,
-            p1_avg = excluded.p1_avg,
-            p2_avg = excluded.p2_avg,
-            p3_avg = excluded.p3_avg,
-            p4_avg = excluded.p4_avg,
-            p1_hr = excluded.p1_hr,
-            p2_hr = excluded.p2_hr,
-            p3_hr = excluded.p3_hr,
-            p4_hr = excluded.p4_hr,
-            status = excluded.status,
-            cushion_c3 = excluded.cushion_c3,
-            cushion_free = excluded.cushion_free,
-            p1_finishing = excluded.p1_finishing,
-            p2_finishing = excluded.p2_finishing,
-            p3_finishing = excluded.p3_finishing,
-            p4_finishing = excluded.p4_finishing,
-            p1_cushions_made = excluded.p1_cushions_made,
-            p2_cushions_made = excluded.p2_cushions_made,
-            p3_cushions_made = excluded.p3_cushions_made,
-            p4_cushions_made = excluded.p4_cushions_made,
-            p1_cushion_start_inning = excluded.p1_cushion_start_inning,
-            p2_cushion_start_inning = excluded.p2_cushion_start_inning,
-            p3_cushion_start_inning = excluded.p3_cushion_start_inning,
-            p4_cushion_start_inning = excluded.p4_cushion_start_inning
-    ''', (
-        club_name, table_no, game_rule,
-        p_ids[0], p_ids[1], p_ids[2], p_ids[3],
-        p_names[0], p_names[1], p_names[2], p_names[3],
-        req.get('p1_target', 0), req.get('p2_target', 0), req.get('p3_target', 0), req.get('p4_target', 0),
-        req.get('p1_score', 0), req.get('p2_score', 0), req.get('p3_score', 0), req.get('p4_score', 0),
-        req.get('inning', 1), req.get('turn', 1),
-        str(req.get('p1_avg', '0.000')), str(req.get('p2_avg', '0.000')), str(req.get('p3_avg', '0.000')), str(req.get('p4_avg', '0.000')),
-        req.get('p1_hr', 0), req.get('p2_hr', 0), req.get('p3_hr', 0), req.get('p4_hr', 0),
+    def _slot_value(i, field, default):
+        # 이름 없는 슬롯(인원 축소 등)은 이전 p5/p6 등 잔여 값을 남기지 않고 비운다.
+        return req.get(f'p{i}_{field}', default) if p_names[i] else default
+
+    columns = ['club_name', 'table_no', 'game_rule']
+    columns += [f'p{i}_id' for i in slots]
+    columns += [f'p{i}_name' for i in slots]
+    columns += [f'p{i}_target' for i in slots]
+    columns += [f'p{i}_score' for i in slots]
+    columns += ['inning', 'turn']
+    columns += [f'p{i}_avg' for i in slots]
+    columns += [f'p{i}_hr' for i in slots]
+    columns += ['status', 'cushion_c3', 'cushion_free']
+    columns += [f'p{i}_finishing' for i in slots]
+    columns += [f'p{i}_cushions_made' for i in slots]
+    columns += [f'p{i}_cushion_start_inning' for i in slots]
+
+    values = [club_name, table_no, game_rule]
+    values += [p_ids[i] for i in slots]
+    values += [p_names[i] for i in slots]
+    values += [_slot_value(i, 'target', 0) for i in slots]
+    values += [_slot_value(i, 'score', 0) for i in slots]
+    values += [req.get('inning', 1), req.get('turn', 1)]
+    values += [str(_slot_value(i, 'avg', '0.000')) for i in slots]
+    values += [_slot_value(i, 'hr', 0) for i in slots]
+    values += [
         req.get('status', 'playing'),
         int((req.get('cushion_config') or {}).get('c3', 0) or 0),
         int((req.get('cushion_config') or {}).get('free', 0) or 0),
-        1 if req.get('p1_finishing') else 0, 1 if req.get('p2_finishing') else 0,
-        1 if req.get('p3_finishing') else 0, 1 if req.get('p4_finishing') else 0,
-        int(req.get('p1_cushions_made', 0) or 0), int(req.get('p2_cushions_made', 0) or 0),
-        int(req.get('p3_cushions_made', 0) or 0), int(req.get('p4_cushions_made', 0) or 0),
-        int(req.get('p1_cushion_start_inning', 0) or 0), int(req.get('p2_cushion_start_inning', 0) or 0),
-        int(req.get('p3_cushion_start_inning', 0) or 0), int(req.get('p4_cushion_start_inning', 0) or 0)
-    ))
+    ]
+    values += [1 if _slot_value(i, 'finishing', 0) else 0 for i in slots]
+    values += [int(_slot_value(i, 'cushions_made', 0) or 0) for i in slots]
+    values += [int(_slot_value(i, 'cushion_start_inning', 0) or 0) for i in slots]
+
+    update_set = ',\n            '.join(
+        f'{col} = excluded.{col}' for col in columns if col not in ('club_name', 'table_no'))
+    conn.execute(f'''
+        INSERT INTO club_live_tables ({', '.join(columns)})
+        VALUES ({', '.join('?' for _ in columns)})
+        ON CONFLICT(club_name, table_no) DO UPDATE SET
+            {update_set}
+    ''', values)
     # 경기명·주관·장소·공 조합·수구·후구 메타 (있을 때만 갱신, 기존 값 보존)
     try:
         from routes.lets2_routes import _ensure
@@ -181,34 +164,30 @@ def remote_adjust_live_table():
         conn.close()
         return jsonify({"status": "error", "message": "해당 테이블의 실시간 경기 정보를 찾을 수 없습니다."}), 404
 
+    slots = _live_player_slots(conn)
+    row_keys = set(row.keys())
     try:
         new_inning = max(1, int(req.get('inning', row['inning'] or 1)))
-        new_turn = max(1, min(4, int(req.get('turn', row['turn'] or 1))))
-        p1_score = int(req.get('p1_score', row['p1_score'] or 0))
-        p2_score = int(req.get('p2_score', row['p2_score'] or 0))
-        p3_score = int(req.get('p3_score', row['p3_score'] or 0))
-        p4_score = int(req.get('p4_score', row['p4_score'] or 0))
+        new_turn = max(1, min(_LIVE_MAX_PLAYERS, int(req.get('turn', row['turn'] or 1))))
+        scores = {
+            i: int(req.get(f'p{i}_score',
+                           (row[f'p{i}_score'] or 0) if f'p{i}_score' in row_keys else 0))
+            for i in slots
+        }
     except (ValueError, TypeError):
         conn.close()
         return jsonify({"status": "error", "message": "점수와 이닝은 올바른 정수여야 합니다."}), 400
 
-    p1_avg = f"{p1_score / new_inning:.3f}"
-    p2_avg = f"{p2_score / new_inning:.3f}"
-    p3_avg = f"{p3_score / new_inning:.3f}"
-    p4_avg = f"{p4_score / new_inning:.3f}"
-
-    conn.execute('''
+    set_parts = ([f'p{i}_score = ?' for i in slots] + ['inning = ?', 'turn = ?']
+                 + [f'p{i}_avg = ?' for i in slots])
+    params = ([scores[i] for i in slots] + [new_inning, new_turn]
+              + [f"{scores[i] / new_inning:.3f}" for i in slots]
+              + [club_name, table_no])
+    conn.execute(f'''
         UPDATE club_live_tables
-        SET p1_score = ?, p2_score = ?, p3_score = ?, p4_score = ?,
-            inning = ?, turn = ?,
-            p1_avg = ?, p2_avg = ?, p3_avg = ?, p4_avg = ?
+        SET {', '.join(set_parts)}
         WHERE TRIM(club_name) = ? AND table_no = ?
-    ''', (
-        p1_score, p2_score, p3_score, p4_score,
-        new_inning, new_turn,
-        p1_avg, p2_avg, p3_avg, p4_avg,
-        club_name, table_no
-    ))
+    ''', params)
 
     adjust_token = str(uuid.uuid4())
     conn.execute(
@@ -266,7 +245,17 @@ def get_live_tables(club_name):
             d.pop(sensitive, None)
         d['game_rule'] = d.get('game_rule') or '2p_4ball_1cushion'
         d['club_mark'] = mark
-        for i in (1, 2, 3, 4):
+        for i in range(1, _LIVE_MAX_PLAYERS + 1):
+            # 구 DB에 p5/p6 컬럼이 없어도 응답 키 형태는 6인 기준으로 맞춘다.
+            d.setdefault(f'p{i}_id', None)
+            d.setdefault(f'p{i}_name', '')
+            d.setdefault(f'p{i}_target', 0)
+            d.setdefault(f'p{i}_score', 0)
+            d.setdefault(f'p{i}_avg', '0.000')
+            d.setdefault(f'p{i}_hr', 0)
+            d.setdefault(f'p{i}_finishing', 0)
+            d.setdefault(f'p{i}_cushions_made', 0)
+            d.setdefault(f'p{i}_cushion_start_inning', 0)
             prof = profiles.get((d.get(f'p{i}_name') or '').strip(), {})
             d[f'p{i}_flag'] = prof.get('flag', '🇰🇷')
             d[f'p{i}_country'] = prof.get('country', 'KR')

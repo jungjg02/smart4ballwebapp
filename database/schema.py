@@ -138,7 +138,26 @@ def create_schema(cursor):
         ("session_token_expires_at", "TEXT DEFAULT NULL"),
         ("c3_count", "INTEGER DEFAULT 1"),
         ("free_count", "INTEGER DEFAULT 0"),
+        # 기기 인계 무응답 판정용 마지막 heartbeat (UTC ISO 문자열)
+        ("last_seen_at", "TEXT DEFAULT NULL"),
     ])
+
+    # 5-1. 기기 인계 요청 (중복 로그인 차단 시 새 기기가 승인 대기)
+    # claim_token에는 평문이 아니라 해시('sha256:<hex>')만 저장한다.
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS table_handover_requests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL,
+            club_name TEXT NOT NULL DEFAULT '',
+            table_no INTEGER DEFAULT NULL,
+            status TEXT NOT NULL DEFAULT 'pending',
+            claim_token_hash TEXT NOT NULL DEFAULT '',
+            requested_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL,
+            decided_by TEXT NOT NULL DEFAULT '',
+            decided_at TEXT NOT NULL DEFAULT ''
+        )
+    ''')
 
     # 6. 토너먼트 대회 상태 테이블
     cursor.execute('''
@@ -234,6 +253,23 @@ def create_schema(cursor):
         ("match_title", "TEXT DEFAULT ''"), ("match_host", "TEXT DEFAULT ''"),
         ("match_place", "TEXT DEFAULT ''"), ("ball_combo", "TEXT DEFAULT ''"),
         ("cue_ball", "TEXT DEFAULT ''"), ("extra_inning_rule", "INTEGER DEFAULT 0"),
+        # 5·6인전 라이브 표시 (TV·오버레이·뷰어·원격 보정)
+        ("p5_id", "INTEGER DEFAULT NULL"), ("p6_id", "INTEGER DEFAULT NULL"),
+        ("p5_name", "TEXT DEFAULT ''"), ("p6_name", "TEXT DEFAULT ''"),
+        ("p5_target", "INTEGER DEFAULT 0"), ("p6_target", "INTEGER DEFAULT 0"),
+        ("p5_score", "INTEGER DEFAULT 0"), ("p6_score", "INTEGER DEFAULT 0"),
+        ("p5_avg", "TEXT DEFAULT '0.000'"), ("p6_avg", "TEXT DEFAULT '0.000'"),
+        ("p5_hr", "INTEGER DEFAULT 0"), ("p6_hr", "INTEGER DEFAULT 0"),
+        ("p5_finishing", "INTEGER DEFAULT 0"), ("p6_finishing", "INTEGER DEFAULT 0"),
+        ("p5_cushions_made", "INTEGER DEFAULT 0"), ("p6_cushions_made", "INTEGER DEFAULT 0"),
+        ("p5_cushion_start_inning", "INTEGER DEFAULT 0"),
+        ("p6_cushion_start_inning", "INTEGER DEFAULT 0"),
+        # 비상복구 서버 스냅샷: 액션마다 전체 점수판 상태를 저장해
+        # 기기 교체·브라우저 종료 후에도 새 기기에서 복원한다.
+        ("snapshot_json", "TEXT DEFAULT ''"),
+        ("snapshot_rev", "INTEGER DEFAULT 0"),
+        ("snapshot_updated_at", "TEXT DEFAULT ''"),
+        ("match_session_id", "TEXT DEFAULT ''"),
     ])
 
     # 9. 상세 이닝별 타점 및 지표 저장 테이블 (KST 기본시각)
