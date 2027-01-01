@@ -24,6 +24,23 @@
 //   - window.updateNetworkSyncBadge = ... (원본 L631-L631)
 
 
+let __offlineProbeInFlight = false;
+let __netFailStreak = 0;
+let __netGeneration = 0;
+function _noteNetworkSuccess() { __netFailStreak = 0; __netGeneration += 1; if (__isAppOffline) _setOfflineFlag(false); }
+function _confirmOfflineBeforeBanner() {
+    __netFailStreak += 1;
+    if (__isAppOffline || __offlineProbeInFlight || !__nativeFetchRef) return;
+    if (__netFailStreak < 2 && !(typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+    const gen = __netGeneration;
+    __offlineProbeInFlight = true;
+    const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
+    __nativeFetchRef('/api/system/check_session', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}', credentials: 'same-origin', cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+        .then(() => { if (gen === __netGeneration) { __netFailStreak = 0; _setOfflineFlag(false); } })
+        .catch(() => { if (gen === __netGeneration && __netFailStreak >= 2) _setOfflineFlag(true); })
+        .finally(() => { if (timer) clearTimeout(timer); __offlineProbeInFlight = false; });
+}
 function _setOfflineFlag(flag) {
     if (__isAppOffline === Boolean(flag)) return;
     __isAppOffline = Boolean(flag);
@@ -36,7 +53,7 @@ function _setOfflineFlag(flag) {
 async function flushOfflineSyncQueue(isManual = false) {
     if (__isFlushingOfflineQueue || !__nativeFetchRef) return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        _setOfflineFlag(true);
+        _confirmOfflineBeforeBanner();
         if (isManual) alert('현재 오프라인 상태입니다. 인터넷 연결 시 자동으로 동기화됩니다.');
         return;
     }
@@ -166,7 +183,8 @@ async function flushOfflineSyncQueue(isManual = false) {
         if (!nextInit.credentials) nextInit.credentials = 'same-origin';
 
         const onNetworkFail = (err) => {
-            _setOfflineFlag(true);
+            if (err && (err.name === 'AbortError' || err.code === 20)) return Promise.reject(err);
+            _confirmOfflineBeforeBanner();
             const okJson = (obj) => new Response(JSON.stringify(obj), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
             if (urlPath === '/api/system/check_session') return okJson({ valid: true, offline: true });
@@ -194,7 +212,8 @@ async function flushOfflineSyncQueue(isManual = false) {
 
         return nativeFetch(input, nextInit)
             .then(response => {
-                if (__isAppOffline) {
+                const wasOffline = __isAppOffline; _noteNetworkSuccess();
+                if (wasOffline) {
                     setTimeout(() => flushOfflineSyncQueue(false), 300);
                 }
                 if (
@@ -244,7 +263,7 @@ async function promptPwaInstall() {
         const btn = document.getElementById('btnPwaInstall');
         if (btn) btn.style.display = 'none';
     });
-    window.addEventListener('offline', () => _setOfflineFlag(true));
+    window.addEventListener('offline', () => _confirmOfflineBeforeBanner());
     window.addEventListener('online', () => flushOfflineSyncQueue(false));
 
     document.addEventListener('DOMContentLoaded', () => {

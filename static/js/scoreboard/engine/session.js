@@ -136,11 +136,12 @@ function __flushServerSnapshot() {
     const job = __snapshotPending;
     __snapshotPending = null;
     __snapshotInFlight = true;
+    const __snapBody = JSON.stringify(job);
     fetch('/api/recovery/snapshot', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(job),
-        keepalive: true
+        body: __snapBody,
+        keepalive: __snapBody.length < 60000
     }).catch(() => {
         // 오프라인 등 실패 시 최신본을 보관해 다음 액션 때 다시 보낸다.
         if (!__snapshotPending) __snapshotPending = job;
@@ -161,6 +162,82 @@ function __clearServerSnapshot(club, table, sessionId) {
     }).catch(() => {});
 }
 
+
+// 경기 닫기 복귀 경로 (2027-01-02): 진입 전 페이지/탭을 저장해 닫을 때 명시적으로 복귀한다.
+// 우선순위: 검증된 ?next -> sessionStorage 저장본 -> 기본 경로(아래 깔린 화면).
+// referrer/history.back() 단독 사용 금지, 외부 URL은 검증에서 차단한다.
+let __sbReturnContext = null;
+
+function validateSbReturnPath(raw) {
+    if (typeof raw !== 'string') return null;
+    const p = raw.trim();
+    if (!p || p[0] !== '/' || p.startsWith('//') || p.includes('\\') || /[\u0000-\u001f\u007f]/.test(p)) return null;
+    try {
+        const u = new URL(p, window.location.origin);
+        if (u.origin !== window.location.origin) return null;
+        return u.pathname + u.search + u.hash;
+    } catch (e) { return null; }
+}
+
+function __normalizeSbReturnContext(ctx) {
+    if (!ctx || typeof ctx !== 'object') return null;
+    const path = validateSbReturnPath(ctx.path);
+    if (!path) return null;
+    const tabId = (typeof ctx.tabId === 'string' && /^[^\s\"'<>]+$/.test(ctx.tabId)) ? ctx.tabId : null;
+    const scrollY = Number.isFinite(Number(ctx.scrollY)) ? Math.max(0, Number(ctx.scrollY)) : 0;
+    return { path, tabId, scrollY };
+}
+
+function setScoreboardReturnContext(ctx) {
+    const norm = __normalizeSbReturnContext(ctx);
+    if (!norm) return null;
+    __sbReturnContext = norm;
+    try { sessionStorage.setItem('sb_return_context', JSON.stringify(norm)); } catch (e) {}
+    return norm;
+}
+
+function getScoreboardReturnContext() {
+    if (__sbReturnContext) return __sbReturnContext;
+    try {
+        const raw = sessionStorage.getItem('sb_return_context');
+        if (raw) __sbReturnContext = __normalizeSbReturnContext(JSON.parse(raw));
+    } catch (e) {}
+    return __sbReturnContext;
+}
+
+function captureScoreboardReturnContext() {
+    // 검증된 ?next가 있으면 그 경로가 복귀지, 없으면 현재 페이지+활성 탭이 복귀지다.
+    let nextPath = null;
+    try { nextPath = validateSbReturnPath(new URLSearchParams(window.location.search).get('next')); } catch (e) {}
+    if (nextPath) return setScoreboardReturnContext({ path: nextPath, tabId: null, scrollY: 0 });
+    const active = document.querySelector('.tab-content.active');
+    const tabId = active && active.id && active.id.startsWith('tab-') ? active.id.slice(4) : null;
+    return setScoreboardReturnContext({
+        path: window.location.pathname + window.location.search + window.location.hash,
+        tabId,
+        scrollY: window.scrollY || 0
+    });
+}
+
+function returnFromScoreboardClose() {
+    const ctx = getScoreboardReturnContext();
+    __sbReturnContext = null;
+    try { sessionStorage.removeItem('sb_return_context'); } catch (e) {}
+    if (!ctx) return false; // 직접 URL 진입 등 저장본 없음: 기본 화면 유지
+    const here = window.location.pathname + window.location.search;
+    const target = ctx.path.split('#')[0];
+    if (target && target !== here) {
+        window.location.href = ctx.path; // 명시적 이동 (history.back 아님)
+        return true;
+    }
+    if (ctx.tabId && document.getElementById('tab-' + ctx.tabId) && typeof switchTab === 'function') {
+        switchTab(ctx.tabId);
+        if (ctx.scrollY) window.scrollTo(0, ctx.scrollY);
+        return true;
+    }
+    return false;
+}
+
 function saveSession() {
     if (window.isSimulationMode) return;
     if (sbState && !sbState.matchSessionId && sbState.isMatchStarted) {
@@ -176,7 +253,8 @@ function saveSession() {
         proMatchElapsedSeconds: proMatchElapsedSeconds,
         shotClockLimit: (typeof shotClockLimit !== 'undefined') ? shotClockLimit : 25,
         snapshotRev: __snapshotRev,
-        matchSessionId: (sbState && sbState.matchSessionId) || ''
+        matchSessionId: (sbState && sbState.matchSessionId) || '',
+        returnContext: getScoreboardReturnContext()
     };
     localStorage.setItem('active_match_session', JSON.stringify(payload));
 
@@ -245,6 +323,7 @@ function checkSavedSessionLocal(saved) {
                 if (typeof enableScreenWakeLock === 'function') enableScreenWakeLock();
                 currentRIdx = parsed.rIdx;
                 currentMIdx = parsed.mIdx;
+                if (parsed.returnContext) setScoreboardReturnContext(parsed.returnContext);
                 activeClubContext = parsed.activeClubContext;
                 activeTableNoContext = parsed.activeTableNoContext;
                 sbState = parsed.sbState;

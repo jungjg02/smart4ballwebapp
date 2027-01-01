@@ -3,6 +3,7 @@
 // 그룹: proceedGameStart/open/close + headless sim
 
 function proceedGameStart(clubName, tableNo, rule, selectedPlayers, matchType = 'official', tableCushionCfg = null, customRuleCfgOverride = null) {
+    if (typeof captureScoreboardReturnContext === 'function') captureScoreboardReturnContext();
     clearFinishSaveTimer();
     if (typeof resetScoreboardWindowedMode === 'function') resetScoreboardWindowedMode();
     activeClubContext = clubName;
@@ -105,6 +106,7 @@ function proceedGameStart(clubName, tableNo, rule, selectedPlayers, matchType = 
 }
 
 function openScoreboard(rIdx, mIdx) {
+    if (typeof captureScoreboardReturnContext === 'function') captureScoreboardReturnContext();
     clearFinishSaveTimer();
     if (typeof resetScoreboardWindowedMode === 'function') resetScoreboardWindowedMode();
     currentRIdx = rIdx;
@@ -234,6 +236,7 @@ function closeScoreboard() {
     document.getElementById('scoreModal').style.display = 'none';
     exitFullscreen();
     if (typeof resetIdleTimer === 'function') resetIdleTimer();
+    if (typeof returnFromScoreboardClose === 'function') returnFromScoreboardClose();
 }
 
 // =========================================================================
